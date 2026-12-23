@@ -1,0 +1,17 @@
+[Unit]
+Description=One isolated ParkCraft script process
+CollectMode=inactive-or-failed
+
+[Service]
+Slice=octopark.slice
+User=octopark-script
+Group=octopark-script
+ExecStart=/opt/octopark/resort
+Environment=OCTOPARK_WORKER=1 GOMAXPROCS=1 GOMEMLIMIT=512MiB
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+Nice=15
+MemoryMax=1G
+TasksMax=64
+RuntimeMaxSec=2h

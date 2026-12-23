@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>排名 · 八爪樂園 ParkCraft</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/results.css">
+<main class="layout">
+  <header class="masthead">
+    <a href="/" class="brand">八爪樂園 ParkCraft</a>
+    <nav aria-label="導覽"><a href="/results">戰績</a><a href="/">回大廳</a></nav>
+  </header>
+  <section class="results">
+    <h1>排名</h1>
+    <p class="lead">這裡是現場賽的積分排名，每場播完後更新。單場循環賽的紀錄在<a href="/results">戰績頁</a>。</p>
+    <div id="games" class="tabs" role="group" aria-label="選擇遊戲"></div>
+    <p id="message" role="status"></p>
+    <section id="ranking" class="panel" aria-label="排名" hidden></section>
+    <section id="avatar" class="panel" aria-label="旅客成績" hidden></section>
+  </section>
+</main>
+<script defer src="/tables.js"></script>
+<script defer src="/ranking.js"></script>
+</html>

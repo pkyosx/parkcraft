@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>後台 · 八爪樂園 ParkCraft</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/results.css">
+<link rel="stylesheet" href="/admin/admin.css">
+<link rel="stylesheet" href="/admin/desk.css">
+<main class="layout">
+  <header class="masthead">
+    <span class="brand">八爪樂園後台</span>
+    <nav aria-label="帳號"><span id="signedIn"></span><button id="logout" type="button" hidden>登出</button></nav>
+  </header>
+  <p id="message" role="alert"></p>
+  <form id="login" class="panel" hidden>
+    <h1>登入後台</h1>
+    <label for="who">你是誰</label>
+    <select id="who" aria-describedby="whoNote"></select>
+    <small id="whoNote">名字由登入的人自己選，會記在操作紀錄。</small>
+    <label for="password">密碼</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button type="submit">登入</button>
+  </form>
+  <div id="console" class="results" hidden>
+    <div id="views" class="tabs" role="group" aria-label="選擇清單"></div>
+    <section id="list" class="panel" aria-live="polite"></section>
+    <section id="summary" class="summary" aria-label="總數"></section>
+  </div>
+  <dialog id="confirm" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle"></h2>
+    <ul id="confirmEffects"></ul>
+    <div id="confirmAffected"></div>
+    <div id="confirmRemark"></div>
+    <div class="actions"><button id="confirmNo" type="button">返回</button><button id="confirmYes" type="button" class="danger"></button></div>
+  </dialog>
+</main>
+<script defer src="/tables.js"></script>
+<script defer src="/admin/desk.js"></script>
+<script defer src="/admin/admin.js"></script>
+</html>

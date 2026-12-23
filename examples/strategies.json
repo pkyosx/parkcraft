@@ -1,0 +1,5 @@
+{
+  "game": "lighthouse",
+  "first": {"name": "採光隊", "prefer": ["score", "nearest_point"]},
+  "second": {"name": "環島隊", "prefer": ["edge", "score"]}
+}

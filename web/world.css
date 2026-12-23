@@ -1,0 +1,87 @@
+@font-face { font-family: "Octo Sans"; src: url("/octo-sans.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+:root { --panel: #1b1838; --gold: #ffc862; --cream: #fff4dc; --ink: #231b1e; --lilac: #b9a7e8; font-family: "Octo Sans", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #17143a; color: var(--cream); overflow: hidden; }
+.world { position: fixed; inset: 0; overflow: hidden; }
+.world > canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline-offset: -4px; }
+.world > canvas:active { cursor: grabbing; }
+:focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
+.world button { min-height: 44px; border: 0; border-radius: 22px; padding: 0 16px; background: rgb(27 24 56 / .85); color: var(--cream); font: inherit; font-weight: 700; cursor: pointer; }
+.world button:disabled { cursor: default; color: var(--lilac); }
+.world > header { position: absolute; inset: 12px 12px auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; pointer-events: none; }
+.world > header nav { display: flex; flex-wrap: wrap; gap: 6px; }
+.world > header nav button { pointer-events: auto; }
+.world > header p { padding: 10px 16px; border-radius: 22px; background: rgb(27 24 56 / .85); font-weight: 700; }
+.marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.marks > * { position: absolute; left: 0; top: 0; pointer-events: auto; white-space: nowrap; will-change: transform; }
+.marks > button { min-height: 36px; background: var(--gold); color: var(--ink); }
+.marks > span { padding: 10px 14px; border-radius: 22px; background: rgb(27 24 56 / .6); color: var(--lilac); font-weight: 700; pointer-events: none; }
+.marks small { margin-left: .5em; font-weight: 400; }
+/* The map below answers to taps and drags, so a name must not be in their way. */
+.island .marks > button, .cell .marks > button { pointer-events: none; }
+.island .marks > button { opacity: 0; }
+.island .marks > button:focus-visible { opacity: 1; }
+.island .marks > button, .cell .marks > button { min-height: 30px; padding: 0 12px; font-size: .85rem; background: rgb(255 244 220 / .92); }
+.cell .marks > [aria-current] { background: var(--gold); }
+.islands { position: relative; pointer-events: auto; }
+.islands ul { position: absolute; left: 0; top: 50px; z-index: 2; display: grid; gap: 4px; width: 250px; max-height: min(60vh, 460px); overflow: auto; padding: 8px; border-radius: 22px; background: rgb(27 24 56 / .95); list-style: none; }
+.islands li button { display: flex; align-items: center; gap: 8px; width: 100%; background: none; text-align: left; }
+.islands li button:not(:disabled):hover, .islands [aria-current] { background: #37315f; }
+.islands em { padding: 1px 8px; border-radius: 10px; background: #c93a5c; font-size: .75rem; font-style: normal; }
+.islands small { margin-left: auto; font-weight: 400; }
+.minimap { position: absolute; right: 72px; bottom: 12px; display: grid; justify-items: end; gap: 6px; }
+/* The whole park is on the screen already, and islands lie in that corner. */
+.park .minimap { display: none; }
+.minimap .fold { min-height: 32px; padding: 0 12px; font-size: .75rem; }
+.minimap .people-map { width: 256px; border: 2px solid var(--cream); border-radius: 12px; cursor: pointer; }
+.minimap.tall .people-map { width: 168px; }
+.people-map { position: relative; width: 100%; overflow: hidden; background-size: 100% 100%; }
+.people-map > button, .people-map > [role="img"] { position: absolute; display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; margin: -20px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.people-map > button { cursor: pointer; }
+.people-map i { display: grid; place-items: center; border-radius: 50%; background: #6d6796; box-shadow: 0 0 0 1.5px var(--ink); color: var(--ink); font: 700 13px/1 "Octo Sans", "Noto Sans TC", sans-serif; font-variant-numeric: tabular-nums; }
+.people-map .lit { background: var(--gold); box-shadow: 0 0 0 1.5px var(--ink), 0 0 14px 5px rgb(255 200 98 / .75); }
+.people-map .soon i { opacity: .7; }
+.people-map > .frame { position: absolute; border: 2px solid #fff; border-radius: 4px; box-shadow: 0 0 0 300px rgb(23 20 58 / .35); pointer-events: none; }
+.zoom { position: absolute; right: 12px; bottom: 12px; display: grid; gap: 6px; }
+.zoom button { width: 48px; height: 48px; padding: 0; font-size: 1.4rem; }
+.world > aside { position: absolute; left: 12px; bottom: 12px; width: min(340px, 100% - 90px); max-height: 38%; overflow: auto; padding: 14px 16px; border-radius: 22px; background: rgb(27 24 56 / .92); line-height: 1.5; }
+.world > aside h2 { font-size: 1.1rem; }
+.world > aside ul { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 0; list-style: none; }
+.world > aside li button { background: #37315f; font-weight: 400; }
+.world > aside li button[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
+.world > aside .all { display: none; }
+.world > aside small { margin-left: .5em; opacity: .8; }
+.picked b { margin-right: .6em; color: var(--gold); }
+.zones { position: absolute; right: 12px; top: 68px; display: grid; gap: 6px; }
+.zones button[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
+.zones small { margin-left: .5em; font-weight: 400; }
+@media (max-width: 600px) {
+  .marks > button, .marks > span { min-height: 30px; padding: 3px 9px; font-size: .75rem; }
+  .world > header p { padding: 10px 12px; }
+  .world > aside { max-height: 46%; }
+  .world > aside .all { display: block; min-height: 44px; margin-top: 4px; padding: 0; background: none; color: var(--gold); font-size: .85rem; }
+  .world > aside ul:not(.listed) { flex-wrap: nowrap; overflow-x: auto; padding-top: 4px; }
+  .world > aside li { flex: none; }
+  .minimap .fold { min-height: 44px; }
+  .cell .minimap { display: none; }
+  /* Islands lie along the bottom of the tall picture; the sky at its top is empty. */
+  .park .zoom { top: 116px; bottom: auto; }
+  .zones { left: 12px; right: auto; top: 116px; grid-auto-flow: column; overflow-x: auto; max-width: calc(100% - 24px); }
+  .zones button { padding: 0 11px; font-size: .8rem; white-space: nowrap; }
+}
+.marks > .match { min-height: 0; padding: 5px 12px; border: 2px solid var(--cream); border-radius: 18px; background: #c93a5c; color: #fff; font-size: .85rem; font-weight: 700; pointer-events: none; }
+.marks > button.match { min-height: 36px; pointer-events: auto; }
+/* The same picture on the home page: the container gives the size. */
+.panorama { position: relative; width: 100%; height: 100%; overflow: hidden; }
+.panorama > canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; outline-offset: -4px; }
+.panorama.near > canvas { touch-action: none; cursor: grab; }
+.panorama .zoom button { border: 0; border-radius: 50%; background: rgb(27 24 56 / .85); color: var(--cream); font-weight: 700; cursor: pointer; }
+.panorama .zoom button:disabled { opacity: .45; cursor: default; }
+.panorama .marks > button { min-height: 44px; border: 0; border-radius: 22px; padding: 0 16px; font: inherit; font-weight: 700; cursor: pointer; }
+.panorama .marks > .soon { background: rgb(27 24 56 / .7); color: #d9cdf5; }
+.panorama .marks > .match { border: 2px solid var(--cream); background: #c93a5c; color: #fff; }
+@media (max-width: 600px) {
+  .panorama .marks > button { min-height: 28px; padding: 2px 10px; font-size: .74rem; }
+  /* Small to look at, large enough for a finger. */
+  .panorama .marks > button::after { content: ""; position: absolute; inset: -6px -2px; }
+}

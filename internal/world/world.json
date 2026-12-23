@@ -1,0 +1,2581 @@
+{
+ "version": 4,
+ "islands": [
+  {
+   "id": "gate",
+   "name": "入口島",
+   "status": "open",
+   "intro": "所有旅程的起點。霧散開時，最先看到的是那座掛滿燈的大拱門。",
+   "cells": [
+    {
+     "id": "breeze",
+     "name": "海風步道",
+     "col": 0,
+     "row": 0,
+     "ground": "木棧道",
+     "things": [
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "wall",
+      "東": "arch"
+     },
+     "text": {
+      "day": "海風把木棧道吹得暖暖的，欄杆上停著一隻假裝沒看你的海鷗。",
+      "dusk": "夕陽把欄杆的影子拉得好長，海鷗把頭埋進翅膀裡。",
+      "night": "浪聲在腳下輕輕拍，欄杆上的小燈一路亮到盡頭。"
+     }
+    },
+    {
+     "id": "arch",
+     "name": "大拱門",
+     "col": 1,
+     "row": 0,
+     "ground": "石板",
+     "things": [
+      "拱門"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "plaza",
+      "東": "belltower",
+      "西": "breeze"
+     },
+     "text": {
+      "day": "高高的拱門掛著「八爪樂園 ParkCraft」，抬頭要看好一會兒才看得完。",
+      "dusk": "拱門上的燈一盞接一盞亮起來，像在數今天來了多少人。",
+      "night": "整座拱門亮著金色的光，遠遠的船都朝這裡來。"
+     }
+    },
+    {
+     "id": "belltower",
+     "name": "鐘樓",
+     "col": 2,
+     "row": 0,
+     "ground": "石板",
+     "things": [
+      "大鐘"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "juice",
+      "西": "arch"
+     },
+     "text": {
+      "day": "白色鐘樓站得筆直，大鐘被擦得發亮，照得出你的臉。",
+      "dusk": "鐘面染成橘色，時針慢吞吞的，一點也不趕時間。",
+      "night": "鐘樓的窗透著暖光，大鐘在夜裡安靜得像睡著了。"
+     }
+    },
+    {
+     "id": "wall",
+     "name": "旅人留言牆",
+     "col": 0,
+     "row": 1,
+     "ground": "草地",
+     "things": [
+      "留言板"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "breeze",
+      "東": "plaza"
+     },
+     "text": {
+      "day": "整面牆貼滿了紙條，有人寫「來對了」，有人只畫了一隻章魚。",
+      "dusk": "風吹得紙條沙沙響，像好多人同時在小聲說話。",
+      "night": "小燈照著一張張紙條，有幾張的邊角被海風吹得捲了起來。"
+     }
+    },
+    {
+     "id": "plaza",
+     "name": "歡迎廣場",
+     "col": 1,
+     "row": 1,
+     "ground": "石板",
+     "things": [
+      "噴水池",
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "arch",
+      "南": "pier",
+      "東": "juice",
+      "西": "wall"
+     },
+     "text": {
+      "day": "噴水池的水花在陽光下閃，地上的章魚拼圖正揮著八隻手歡迎你。",
+      "dusk": "噴水池映著粉紅色的天，剛到的旅客都忍不住放慢腳步。",
+      "night": "水池底的燈亮了，水花變成一顆顆會跳的星星。"
+     }
+    },
+    {
+     "id": "juice",
+     "name": "果汁吧",
+     "col": 2,
+     "row": 1,
+     "ground": "木棧道",
+     "things": [
+      "飲料攤"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "belltower",
+      "南": "luggage",
+      "西": "plaza"
+     },
+     "text": {
+      "day": "條紋棚子下擺著一排冰涼的果汁，杯緣都插著小紙傘。",
+      "dusk": "杯子裡的冰塊映著夕陽，每一杯看起來都像橘子口味。",
+      "night": "棚子掛起燈串，冰塊叮叮噹噹，是這裡最小聲的音樂。"
+     }
+    },
+    {
+     "id": "jail",
+     "name": "監獄",
+     "col": 3,
+     "row": 1,
+     "ground": "石板",
+     "things": [
+      "鐵欄杆"
+     ],
+     "visitors": false,
+     "exits": {},
+     "text": {
+      "day": "小小的石屋有圓圓的欄杆窗，從裡面看得到海，但走不出去。",
+      "dusk": "夕陽從欄杆間照進來，在地上畫出一格一格的影子。",
+      "night": "石屋點著一盞小燈，浪聲聽得很清楚。"
+     }
+    },
+    {
+     "id": "pier",
+     "name": "碼頭",
+     "col": 1,
+     "row": 2,
+     "ground": "木棧道",
+     "things": [
+      "小船",
+      "船班看板"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "plaza",
+      "東": "luggage"
+     },
+     "text": {
+      "day": "小船一艘艘靠在岸邊，船班看板寫著下一站要去哪座島。",
+      "dusk": "歸來的小船拖著金色的水痕，纜繩輕輕敲著木樁。",
+      "night": "船頭的燈籠在水面晃，黑黑的海上還有幾點光正在靠近。"
+     }
+    },
+    {
+     "id": "luggage",
+     "name": "行李沙灘",
+     "col": 2,
+     "row": 2,
+     "ground": "沙地",
+     "things": [
+      "椅子",
+      "行李箱"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "juice",
+      "東": "cliff",
+      "西": "pier"
+     },
+     "text": {
+      "day": "沙灘上堆著五顏六色的行李箱，有一個貼滿了章魚貼紙。",
+      "dusk": "行李箱在沙上排成一列長長的影子，沒有人急著打開。",
+      "night": "月光照著行李箱的扣環，一閃一閃，像在眨眼。"
+     }
+    },
+    {
+     "id": "cliff",
+     "name": "觀海崖",
+     "col": 3,
+     "row": 2,
+     "ground": "草地",
+     "things": [
+      "望遠鏡",
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "西": "luggage"
+     },
+     "text": {
+      "day": "從這裡能看到整片群島，城堡和帳篷小得像玩具。",
+      "dusk": "一座座島變成剪影，燈光正從最近的那座開始亮。",
+      "night": "滿海都是島上的燈火，最遠的那座還暗著，好像在等什麼。"
+     }
+    }
+   ]
+  },
+  {
+   "id": "reversi",
+   "name": "黑白棋島",
+   "status": "open",
+   "intro": "紫色城堡守著一座座棋桌。這裡的人相信，輸贏常常在最後一步才翻面。",
+   "cells": [
+    {
+     "id": "garden",
+     "name": "花園",
+     "col": 0,
+     "row": 0,
+     "ground": "草地",
+     "things": [
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "signup",
+      "東": "castlegate"
+     },
+     "text": {
+      "day": "花圃種成黑白相間的格子，蜜蜂飛得比下棋的人還認真。",
+      "dusk": "白花被夕陽染成粉紅，黑色的鬱金香看起來更神祕了。",
+      "night": "花都闔上了，只剩白色的那幾朵在月光下發亮。"
+     }
+    },
+    {
+     "id": "castlegate",
+     "name": "城堡大門",
+     "col": 1,
+     "row": 0,
+     "ground": "石板",
+     "things": [
+      "城堡",
+      "旗子"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "lawntable",
+      "東": "cloister",
+      "西": "garden"
+     },
+     "text": {
+      "day": "紫色城堡高得擋住半片天，兩面旗子被風吹得啪啪響。",
+      "dusk": "城堡的窗一扇扇亮起，門口的影子一路伸到你腳邊。",
+      "night": "城堡亮著紫色和金色的光，像一顆放大的寶石。"
+     }
+    },
+    {
+     "id": "cloister",
+     "name": "城牆迴廊",
+     "col": 2,
+     "row": 0,
+     "ground": "石板",
+     "things": [
+      "棋子雕像"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "gardentable",
+      "西": "castlegate"
+     },
+     "text": {
+      "day": "迴廊立著一排比你還高的棋子雕像，一面黑，一面白。",
+      "dusk": "夕陽只照亮雕像的一面，每一顆都像正翻到一半。",
+      "night": "燭光在雕像間晃，總覺得剛才那顆是白的。"
+     }
+    },
+    {
+     "id": "signup",
+     "name": "報名處",
+     "col": 0,
+     "row": 1,
+     "ground": "石板",
+     "things": [
+      "報名櫃台"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "garden",
+      "南": "pier",
+      "東": "lawntable"
+     },
+     "text": {
+      "day": "櫃台後面的牌子寫著今天的場次，旁邊有一罐免費的加油糖。",
+      "dusk": "櫃台亮起檯燈，還在猶豫的人繞著它走了第三圈。",
+      "night": "夜場的牌子掛出來了，字寫得特別大。"
+     }
+    },
+    {
+     "id": "lawntable",
+     "name": "草地棋桌",
+     "col": 1,
+     "row": 1,
+     "ground": "草地",
+     "things": [
+      "比賽桌 1"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "castlegate",
+      "南": "seatable",
+      "東": "gardentable",
+      "西": "signup"
+     },
+     "text": {
+      "day": "圓桌擺在剛修過的草地上，棋盤乾淨得像還沒想好第一步。",
+      "dusk": "棋子的影子拖得好長，黑的白的都疊在一起。",
+      "night": "桌邊的燈照著棋盤，周圍暗下來，只剩這 64 格。"
+     }
+    },
+    {
+     "id": "gardentable",
+     "name": "樹蔭棋桌",
+     "col": 2,
+     "row": 1,
+     "ground": "草地",
+     "things": [
+      "比賽桌 2"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "cloister",
+      "南": "beach",
+      "東": "snacks",
+      "西": "lawntable"
+     },
+     "text": {
+      "day": "大樹撐開一片涼涼的影子，葉子偶爾掉在棋盤上，不算一步。",
+      "dusk": "葉縫漏下橘色的光點，在棋盤上慢慢移動。",
+      "night": "樹上掛滿小燈籠，風一吹，整張桌子都在輕輕晃。"
+     }
+    },
+    {
+     "id": "snacks",
+     "name": "點心攤",
+     "col": 3,
+     "row": 1,
+     "ground": "沙地",
+     "things": [
+      "飲料攤",
+      "爆米花攤"
+     ],
+     "visitors": true,
+     "exits": {
+      "西": "gardentable"
+     },
+     "text": {
+      "day": "爆米花劈哩啪啦地跳，整條路都是奶油味。",
+      "dusk": "排隊的影子彎彎曲曲，爆米花機還在劈哩啪啦。",
+      "night": "攤子的燈是全島最亮的，看完比賽的人都往這裡走。"
+     }
+    },
+    {
+     "id": "pier",
+     "name": "碼頭",
+     "col": 0,
+     "row": 2,
+     "ground": "木棧道",
+     "things": [
+      "小船",
+      "船班看板"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "signup",
+      "東": "seatable"
+     },
+     "text": {
+      "day": "木棧道被太陽曬得暖暖的，小船隨著浪一上一下。",
+      "dusk": "最後幾班船的燈亮了，船身染成和天空一樣的顏色。",
+      "night": "水面映著城堡的紫光，小船像停在另一座城堡上。"
+     }
+    },
+    {
+     "id": "seatable",
+     "name": "海邊棋桌",
+     "col": 1,
+     "row": 2,
+     "ground": "沙地",
+     "things": [
+      "比賽桌 3"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "lawntable",
+      "東": "beach",
+      "西": "pier"
+     },
+     "text": {
+      "day": "浪花差一點就碰到桌腳，這裡下棋要小心腳濕。",
+      "dusk": "海面閃著金光，讓人很難專心看棋盤。",
+      "night": "浪聲一陣一陣，像在替下棋的人倒數。"
+     }
+    },
+    {
+     "id": "beach",
+     "name": "沙灘",
+     "col": 2,
+     "row": 2,
+     "ground": "沙地",
+     "things": [
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "gardentable",
+      "西": "seatable"
+     },
+     "text": {
+      "day": "沙子細細軟軟的，坐下來就不太想站起來。",
+      "dusk": "整片沙灘變成蜜糖色，椅子上還留著太陽的溫度。",
+      "night": "躺下來就是滿天的星星，浪聲剛好蓋過所有煩惱。"
+     }
+    }
+   ]
+  },
+  {
+   "id": "hearts",
+   "name": "傷心小棧島",
+   "status": "open",
+   "intro": "紅白大帳篷裡從早到晚都在打牌。誰也不想收下黑桃 Q，可是總有人要收。",
+   "cells": [
+    {
+     "id": "balloon",
+     "name": "熱氣球草坡",
+     "col": 0,
+     "row": 0,
+     "ground": "草地",
+     "things": [
+      "熱氣球"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "signup",
+      "東": "tentdoor"
+     },
+     "text": {
+      "day": "一顆愛心圖案的熱氣球綁在草坡上，隨時都像要飄走。",
+      "dusk": "熱氣球被夕陽照得通紅，像草坡上長出一顆大蘋果。",
+      "night": "熱氣球裡的火光一亮一暗，像很慢很慢的心跳。"
+     }
+    },
+    {
+     "id": "tentdoor",
+     "name": "大帳篷門口",
+     "col": 1,
+     "row": 0,
+     "ground": "草地",
+     "things": [
+      "大帳篷",
+      "旗子"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "hearttable",
+      "東": "backstage",
+      "西": "balloon"
+     },
+     "text": {
+      "day": "紅白條紋的帳篷鼓著風，裡面傳出洗牌的聲音。",
+      "dusk": "帳篷透出暖暖的光，走動的人影映在布上。",
+      "night": "整座帳篷像一盞大燈籠，亮得連海面都是紅的。"
+     }
+    },
+    {
+     "id": "backstage",
+     "name": "後台",
+     "col": 2,
+     "row": 0,
+     "ground": "木棧道",
+     "things": [
+      "大撲克牌",
+      "鏡子"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "spadetable",
+      "西": "tentdoor"
+     },
+     "text": {
+      "day": "比人還高的撲克牌靠在牆邊，鏡子前散著幾頂帽子。",
+      "dusk": "燈泡繞著鏡子亮了一圈，每頂帽子都像大明星戴過的。",
+      "night": "後台安靜下來，黑桃 Q 的紙板在角落微微笑著。"
+     }
+    },
+    {
+     "id": "signup",
+     "name": "報名處",
+     "col": 0,
+     "row": 1,
+     "ground": "草地",
+     "things": [
+      "報名櫃台"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "balloon",
+      "南": "pier",
+      "東": "hearttable"
+     },
+     "text": {
+      "day": "櫃台做成一張大大的梅花 2，因為每一局都從它開始。",
+      "dusk": "櫃台上的燈泡排成梅花形，正好少亮了一顆。",
+      "night": "夜裡的櫃台亮著綠光，等著湊滿四個人。"
+     }
+    },
+    {
+     "id": "hearttable",
+     "name": "紅心牌桌",
+     "col": 1,
+     "row": 1,
+     "ground": "草地",
+     "things": [
+      "比賽桌 1"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "tentdoor",
+      "南": "moontable",
+      "東": "spadetable",
+      "西": "signup"
+     },
+     "text": {
+      "day": "綠絨桌面四周畫著紅心，坐下前記得深呼吸。",
+      "dusk": "桌邊的紅心在夕陽下更紅了，像剛剛才傷心過。",
+      "night": "吊燈只照著牌桌，四把椅子圍著一圈安靜。"
+     }
+    },
+    {
+     "id": "spadetable",
+     "name": "黑桃牌桌",
+     "col": 2,
+     "row": 1,
+     "ground": "草地",
+     "things": [
+      "比賽桌 2"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "backstage",
+      "南": "picnic",
+      "東": "snacks",
+      "西": "hearttable"
+     },
+     "text": {
+      "day": "桌子中央刻著黑桃 Q，坐這裡的人都說自己不迷信。",
+      "dusk": "黑桃的影子被拉得又尖又長，伸到對面的椅子上。",
+      "night": "燭光照著刻在桌上的黑桃 Q，它看起來心情很好。"
+     }
+    },
+    {
+     "id": "snacks",
+     "name": "點心攤",
+     "col": 3,
+     "row": 1,
+     "ground": "沙地",
+     "things": [
+      "飲料攤",
+      "爆米花攤"
+     ],
+     "visitors": true,
+     "exits": {
+      "西": "spadetable"
+     },
+     "text": {
+      "day": "草莓汁和爆米花擺滿攤子，招牌寫著「專治傷心」。",
+      "dusk": "攤子的燈串剛亮，草莓汁看起來像裝著夕陽。",
+      "night": "剛輸牌的人多加了一匙糖，攤子的燈亮得特別溫柔。"
+     }
+    },
+    {
+     "id": "pier",
+     "name": "碼頭",
+     "col": 0,
+     "row": 2,
+     "ground": "木棧道",
+     "things": [
+      "小船",
+      "船班看板"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "signup",
+      "東": "moontable"
+     },
+     "text": {
+      "day": "小船的帆上畫著四種花色，看板上的班次排得滿滿的。",
+      "dusk": "帆收起來了，四種花色疊在一起，像握著一手牌。",
+      "night": "帳篷的紅光鋪在海上，像替小船鋪了一條地毯。"
+     }
+    },
+    {
+     "id": "moontable",
+     "name": "月光牌桌",
+     "col": 1,
+     "row": 2,
+     "ground": "沙地",
+     "things": [
+      "比賽桌 3"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "hearttable",
+      "東": "picnic",
+      "西": "pier"
+     },
+     "text": {
+      "day": "牌桌就擺在沙灘上，每張牌都要用貝殼壓住才不會飛走。",
+      "dusk": "壓牌的貝殼閃著珍珠光，海風想偷看每個人的手牌。",
+      "night": "月亮正好照在桌上，不用點燈也看得清花色。"
+     }
+    },
+    {
+     "id": "picnic",
+     "name": "野餐草地",
+     "col": 2,
+     "row": 2,
+     "ground": "草地",
+     "things": [
+      "野餐墊",
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "spadetable",
+      "西": "moontable"
+     },
+     "text": {
+      "day": "格子野餐墊上放著半個西瓜，旁邊的位子還空著。",
+      "dusk": "野餐墊上的影子越來越長，西瓜只剩下皮。",
+      "night": "螢火蟲在野餐墊上方繞圈，飛得比牌局還悠閒。"
+     }
+    }
+   ]
+  },
+  {
+   "id": "lighthouse",
+   "name": "燈塔島",
+   "status": "open",
+   "intro": "沒有比賽，也沒有報名處。來這裡只要做一件事：什麼都不做。",
+   "cells": [
+    {
+     "id": "base",
+     "name": "燈塔腳下",
+     "col": 1,
+     "row": 0,
+     "ground": "石板",
+     "things": [
+      "燈塔"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "shells",
+      "東": "top"
+     },
+     "text": {
+      "day": "白色燈塔直直插進藍天，門口的貓腳印是水泥還沒乾時留下的。",
+      "dusk": "燈塔把長長的影子放到海上，像一根指向遠方的手指。",
+      "night": "巨大的光束從頭頂掃過，一圈又一圈，從不迷路。"
+     }
+    },
+    {
+     "id": "top",
+     "name": "燈塔頂",
+     "col": 2,
+     "row": 0,
+     "ground": "石板",
+     "things": [
+      "大燈",
+      "望遠鏡"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "meadow",
+      "西": "base"
+     },
+     "text": {
+      "day": "整片海都在腳下，連風都要爬一段樓梯才上得來。",
+      "dusk": "太陽就在眼睛的高度，慢慢沉進海裡。",
+      "night": "站在大燈旁邊，你也變成了別人遠遠看見的那道光。"
+     }
+    },
+    {
+     "id": "pier",
+     "name": "碼頭",
+     "col": 0,
+     "row": 1,
+     "ground": "木棧道",
+     "things": [
+      "小船",
+      "船班看板"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "tidepool",
+      "東": "shells"
+     },
+     "text": {
+      "day": "這裡的船班很少，看板上寫著「不急」。",
+      "dusk": "一艘小船在金色的水面打轉，好像捨不得靠岸。",
+      "night": "燈塔的光掃過水面，小船亮了一下，又暗下去。"
+     }
+    },
+    {
+     "id": "shells",
+     "name": "貝殼步道",
+     "col": 1,
+     "row": 1,
+     "ground": "沙地",
+     "things": [
+      "貝殼"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "base",
+      "南": "campfire",
+      "東": "meadow",
+      "西": "pier"
+     },
+     "text": {
+      "day": "步道鋪滿貝殼，撿一個放到耳邊，聽到的是一樣的海。",
+      "dusk": "貝殼內側泛著粉紅的光，跟天空配成一套。",
+      "night": "貝殼反射著星光，像有人把銀河鋪在地上。"
+     }
+    },
+    {
+     "id": "meadow",
+     "name": "星空草原",
+     "col": 2,
+     "row": 1,
+     "ground": "草地",
+     "things": [
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "top",
+      "南": "hammock",
+      "東": "observatory",
+      "西": "shells"
+     },
+     "text": {
+      "day": "草長得剛好蓋住腳踝，風一來，整片草原一起彎腰。",
+      "dusk": "草尖都沾上金色，第一顆星星已經偷偷出來了。",
+      "night": "抬頭全是星星，低頭還有螢火蟲，分不清哪邊是天空。"
+     }
+    },
+    {
+     "id": "observatory",
+     "name": "觀星台",
+     "col": 3,
+     "row": 1,
+     "ground": "石板",
+     "things": [
+      "天文望遠鏡"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "farbench",
+      "西": "meadow"
+     },
+     "text": {
+      "day": "圓頂還關著，門上掛著牌子：「星星還在睡」。",
+      "dusk": "圓頂慢慢打開，望遠鏡伸了個懶腰。",
+      "night": "望遠鏡對著最亮的那顆星，看久了會覺得它也在看你。"
+     }
+    },
+    {
+     "id": "tidepool",
+     "name": "潮池",
+     "col": 0,
+     "row": 2,
+     "ground": "石頭",
+     "things": [
+      "潮池"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "pier",
+      "東": "campfire"
+     },
+     "text": {
+      "day": "清澈的潮池裡住著小螃蟹，牠們忙得沒空理你。",
+      "dusk": "潮池裝著一小片晚霞，小螃蟹在雲上走來走去。",
+      "night": "潮池泛著藍藍的螢光，輕輕一碰就散開。"
+     }
+    },
+    {
+     "id": "campfire",
+     "name": "營火沙灘",
+     "col": 1,
+     "row": 2,
+     "ground": "沙地",
+     "things": [
+      "營火",
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "shells",
+      "東": "hammock",
+      "西": "tidepool"
+     },
+     "text": {
+      "day": "昨晚的營火剩下一圈石頭，沙上還留著大家圍坐的痕跡。",
+      "dusk": "有人把木頭疊好了，火苗剛剛探出頭來。",
+      "night": "營火劈啪作響，每張臉都被照成暖暖的橘色。"
+     }
+    },
+    {
+     "id": "hammock",
+     "name": "吊床林",
+     "col": 2,
+     "row": 2,
+     "ground": "草地",
+     "things": [
+      "吊床"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "meadow",
+      "東": "farbench",
+      "西": "campfire"
+     },
+     "text": {
+      "day": "吊床掛在椰子樹間，搖啊搖，連椰子都昏昏欲睡。",
+      "dusk": "夕陽穿過吊床的網，在沙上織出一張金色的影子。",
+      "night": "吊床在夜風裡輕輕晃，椰子樹沙沙地唱著搖籃曲。"
+     }
+    },
+    {
+     "id": "farbench",
+     "name": "世界盡頭的長椅",
+     "col": 3,
+     "row": 2,
+     "ground": "草地",
+     "things": [
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "observatory",
+      "西": "hammock"
+     },
+     "text": {
+      "day": "一張長椅面對沒有盡頭的海，坐兩個人剛剛好。",
+      "dusk": "海平線燒成一條紅線，長椅上的木紋都發著光。",
+      "night": "前面是黑黑的海，後面是燈塔的光，心裡很安靜。"
+     }
+    }
+   ]
+  },
+  {
+   "id": "snow",
+   "name": "雪人島",
+   "status": "open",
+   "intro": "全樂園只有這裡下雪。大家都說冷，可是沒有人想先回去。",
+   "cells": [
+    {
+     "id": "pines",
+     "name": "雪松小徑",
+     "col": 0,
+     "row": 0,
+     "ground": "雪地",
+     "things": [
+      "雪松",
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "snowmen",
+      "東": "bigtree"
+     },
+     "text": {
+      "day": "雪壓得松樹彎下腰，走過去時，它會抖你一身白。",
+      "dusk": "夕陽把雪染成粉紅色，看起來有點像可以吃。",
+      "night": "松樹掛滿小燈，雪地上的影子一閃一閃。"
+     }
+    },
+    {
+     "id": "bigtree",
+     "name": "大聖誕樹",
+     "col": 1,
+     "row": 0,
+     "ground": "雪地",
+     "things": [
+      "聖誕樹",
+      "禮物"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "rink",
+      "東": "cabin",
+      "西": "pines"
+     },
+     "text": {
+      "day": "樹頂的星星是小章魚爬上去掛的，牠說只滑下來七次。",
+      "dusk": "燈一圈一圈往上亮，亮到星星時，大家一起喔了一聲。",
+      "night": "整棵樹都在發光，雪花飄過來，也變成了裝飾。"
+     }
+    },
+    {
+     "id": "cabin",
+     "name": "暖爐小屋",
+     "col": 2,
+     "row": 0,
+     "ground": "木棧道",
+     "things": [
+      "暖爐",
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "cocoa",
+      "西": "bigtree"
+     },
+     "text": {
+      "day": "推開門，眼鏡先起霧。沒戴眼鏡的，螢幕也會起霧。",
+      "dusk": "暖爐噼啪響，濕襪子在旁邊排成一排。",
+      "night": "窗外下著雪，屋裡的人圍著火，話越說越小聲。"
+     }
+    },
+    {
+     "id": "snowmen",
+     "name": "雪人廣場",
+     "col": 0,
+     "row": 1,
+     "ground": "雪地",
+     "things": [
+      "雪人"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "pines",
+      "南": "pier",
+      "東": "rink"
+     },
+     "text": {
+      "day": "雪人站了一整排，每個都說自己是最早來的。",
+      "dusk": "有個雪人的圍巾換了人戴，沒有人承認是誰換的。",
+      "night": "月光下的雪人像在開會，走近一看，又都不動了。"
+     }
+    },
+    {
+     "id": "rink",
+     "name": "結冰的湖",
+     "col": 1,
+     "row": 1,
+     "ground": "冰面",
+     "things": [
+      "溜冰場"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "bigtree",
+      "南": "igloo",
+      "東": "cocoa",
+      "西": "snowmen"
+     },
+     "text": {
+      "day": "湖面滑得像鏡子，學會停下來的人還不多。",
+      "dusk": "冰上畫滿一圈圈的線，最歪的那條特別有自信。",
+      "night": "星星映在冰上，滑過去的時候，好像踩著夜空。"
+     }
+    },
+    {
+     "id": "cocoa",
+     "name": "熱可可攤",
+     "col": 2,
+     "row": 1,
+     "ground": "雪地",
+     "things": [
+      "飲料攤"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "cabin",
+      "南": "wishbell",
+      "東": "sledhill",
+      "西": "rink"
+     },
+     "text": {
+      "day": "熱可可上浮著棉花糖，棉花糖上又坐著一隻小小的雪人。",
+      "dusk": "攤子排著長長的隊，每個人呼出來的白煙都是甜的。",
+      "night": "最後一鍋可可咕嘟咕嘟，老闆說喝完會夢到夏天。"
+     }
+    },
+    {
+     "id": "sledhill",
+     "name": "雪橇坡",
+     "col": 3,
+     "row": 1,
+     "ground": "雪地",
+     "things": [
+      "雪橇"
+     ],
+     "visitors": true,
+     "exits": {
+      "西": "cocoa"
+     },
+     "text": {
+      "day": "上坡要走三分鐘，滑下來只要三秒，大家還是一直排隊。",
+      "dusk": "雪橇衝過去，後面追著一頂沒跟上的帽子。",
+      "night": "坡邊插著火把，滑下來的人像一顆小流星。"
+     }
+    },
+    {
+     "id": "pier",
+     "name": "碼頭",
+     "col": 0,
+     "row": 2,
+     "ground": "木棧道",
+     "things": [
+      "小船",
+      "船班看板"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "snowmen",
+      "東": "igloo"
+     },
+     "text": {
+      "day": "船一靠岸就會發圍巾，顏色不能挑，但每條都很暖。",
+      "dusk": "船頭結了一層薄冰，船夫用熱可可把它融掉。",
+      "night": "船燈照出一圈雪花，小船像是從雪裡開出來的。"
+     }
+    },
+    {
+     "id": "igloo",
+     "name": "冰屋",
+     "col": 1,
+     "row": 2,
+     "ground": "雪地",
+     "things": [
+      "冰屋"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "rink",
+      "東": "wishbell",
+      "西": "pier"
+     },
+     "text": {
+      "day": "冰屋裡比外面還暖，住過的人都說不出為什麼。",
+      "dusk": "冰磚透著橘色的光，像一顆大大的燈籠。",
+      "night": "躺在冰屋裡往上看，剛好有一個洞留給星星。"
+     }
+    },
+    {
+     "id": "wishbell",
+     "name": "許願鐘",
+     "col": 2,
+     "row": 2,
+     "ground": "雪地",
+     "things": [
+      "許願鐘",
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "cocoa",
+      "西": "igloo"
+     },
+     "text": {
+      "day": "許願前先敲一下鐘，敲太大聲的話，全島都會知道。",
+      "dusk": "鐘聲傳得很遠，海上的船也跟著應了一聲。",
+      "night": "夜裡的鐘聲輕輕的，像怕把別人的願望吵醒。"
+     }
+    }
+   ]
+  },
+  {
+   "id": "onsen",
+   "name": "溫泉島",
+   "status": "closed",
+   "intro": "整座島都在冒煙，不用擔心，只是水很熱。泡進去的人，通常會忘記原本在煩什麼。",
+   "seen_from_afar": "遠遠的海面上飄著一團白煙，風吹過來，聞得到熱熱的水氣。",
+   "cells": [
+    {
+     "id": "cedar",
+     "name": "杉木步道",
+     "col": 0,
+     "row": 0,
+     "ground": "木棧道",
+     "things": [
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "towels",
+      "東": "bathhouse"
+     },
+     "text": {
+      "day": "杉木香一路跟著你走，木板縫裡還冒著細細的白煙。",
+      "dusk": "夕陽從樹幹間漏下來，白煙都變成淡淡的金色。",
+      "night": "步道兩旁的石燈亮了，走慢一點，霧會先讓路。"
+     }
+    },
+    {
+     "id": "bathhouse",
+     "name": "湯屋大門",
+     "col": 1,
+     "row": 0,
+     "ground": "石板",
+     "things": [
+      "湯屋",
+      "布簾"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "bigpool",
+      "東": "source",
+      "西": "cedar"
+     },
+     "text": {
+      "day": "木造湯屋掛著藍布簾，上面畫著一隻頭頂毛巾的章魚。",
+      "dusk": "布簾被熱氣吹得鼓鼓的，裡面傳來木桶碰撞的聲音。",
+      "night": "湯屋每扇窗都亮著，像一座冒著煙的大燈籠。"
+     }
+    },
+    {
+     "id": "source",
+     "name": "泉源",
+     "col": 2,
+     "row": 0,
+     "ground": "石頭",
+     "things": [
+      "泉源"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "footbath",
+      "西": "bathhouse"
+     },
+     "text": {
+      "day": "泉水咕嘟咕嘟冒上來，牌子寫著「很燙，不要逞強」。",
+      "dusk": "熱氣被晚霞染成粉紅色，像地底有人在煮棉花糖。",
+      "night": "四周都睡了，只有泉源還在咕嘟咕嘟地自言自語。"
+     }
+    },
+    {
+     "id": "towels",
+     "name": "毛巾小屋",
+     "col": 0,
+     "row": 1,
+     "ground": "木棧道",
+     "things": [
+      "毛巾架"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "cedar",
+      "南": "pier",
+      "東": "bigpool"
+     },
+     "text": {
+      "day": "白毛巾疊得像一座小雪山，抽中間那條的人要負責重疊。",
+      "dusk": "剛曬好的毛巾收進來了，整間小屋都是太陽的味道。",
+      "night": "最後幾條毛巾捲成小章魚，排排坐在架子上。"
+     }
+    },
+    {
+     "id": "bigpool",
+     "name": "露天大池",
+     "col": 1,
+     "row": 1,
+     "ground": "石頭",
+     "things": [
+      "溫泉池"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "bathhouse",
+      "南": "sandbath",
+      "東": "footbath",
+      "西": "towels"
+     },
+     "text": {
+      "day": "大池子冒著白煙，大家只露出一顆頭，誰也不急著說話。",
+      "dusk": "池水映著橘色的天，泡久了，連影子都軟綿綿的。",
+      "night": "星星掉進池子裡，伸手去撈，只撈到一圈漣漪。"
+     }
+    },
+    {
+     "id": "footbath",
+     "name": "足湯長廊",
+     "col": 2,
+     "row": 1,
+     "ground": "木棧道",
+     "things": [
+      "足湯",
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "source",
+      "南": "bamboo",
+      "東": "milk",
+      "西": "bigpool"
+     },
+     "text": {
+      "day": "一整排腳丫泡在熱水裡，不認識的人也會一起嘆口氣。",
+      "dusk": "長廊掛起燈籠，水面上的腳丫一晃一晃，像在聊天。",
+      "night": "燈籠照著空出來的位子，熱水還替你留著。"
+     }
+    },
+    {
+     "id": "milk",
+     "name": "牛奶攤",
+     "col": 3,
+     "row": 1,
+     "ground": "木棧道",
+     "things": [
+      "飲料攤"
+     ],
+     "visitors": true,
+     "exits": {
+      "西": "footbath"
+     },
+     "text": {
+      "day": "玻璃瓶裝的冰牛奶排成一列，老闆說喝之前要先叉腰。",
+      "dusk": "剛泡完的人圍在攤子前，叉腰的姿勢一個比一個認真。",
+      "night": "瓶子上的水珠映著燈光，最後一瓶是咖啡口味。"
+     }
+    },
+    {
+     "id": "pier",
+     "name": "碼頭",
+     "col": 0,
+     "row": 2,
+     "ground": "木棧道",
+     "things": [
+      "小船",
+      "船班看板"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "towels",
+      "東": "sandbath"
+     },
+     "text": {
+      "day": "還沒靠岸就聞到溫泉的味道，船班看板被蒸氣燻得霧霧的。",
+      "dusk": "小船載著紅通通的臉離開，每個人都說下次還要來。",
+      "night": "霧裡亮著一盞船燈，船夫把手伸進海裡試水溫。"
+     }
+    },
+    {
+     "id": "sandbath",
+     "name": "熱沙灘",
+     "col": 1,
+     "row": 2,
+     "ground": "沙地",
+     "things": [
+      "沙浴"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "bigpool",
+      "東": "bamboo",
+      "西": "pier"
+     },
+     "text": {
+      "day": "把自己埋進暖暖的沙子裡，只剩一張臉在曬太陽。",
+      "dusk": "沙子留著一整天的熱，躺下去像被誰抱了一下。",
+      "night": "沙灘還是溫的，海風卻涼涼的，剛剛好不想動。"
+     }
+    },
+    {
+     "id": "bamboo",
+     "name": "竹林涼亭",
+     "col": 2,
+     "row": 2,
+     "ground": "草地",
+     "things": [
+      "涼亭",
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "footbath",
+      "西": "sandbath"
+     },
+     "text": {
+      "day": "竹葉沙沙響，亭子裡的竹筒接滿水，叩的一聲又空了。",
+      "dusk": "夕陽把竹影畫在地上，風一吹，整幅畫就重畫一次。",
+      "night": "月光落在竹葉上，竹筒叩一聲，夜就更安靜一點。"
+     }
+    }
+   ]
+  },
+  {
+   "id": "ninetynine",
+   "name": "九九島",
+   "status": "closed",
+   "intro": "骰子燈架下，數字一路往上爬。大家都笑著出牌，直到有人說出九十九。",
+   "seen_from_afar": "骰子形狀的燈架剛搭好，遠遠聽得到有人在數「九十七、九十八……」。",
+   "cells": [
+    {
+     "id": "dicelamp",
+     "name": "骰子燈架",
+     "col": 0,
+     "row": 0,
+     "ground": "石板",
+     "things": [
+      "骰子燈架"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "signup",
+      "東": "bignumber"
+     },
+     "text": {
+      "day": "大骰子疊成一座燈架，每一面的點數都不一樣，沒人數得清。",
+      "dusk": "骰子一顆一顆亮起來，好像有人在天上擲了一把。",
+      "night": "整座燈架亮著，點點的光灑在地上，踩到幾點算幾點。"
+     }
+    },
+    {
+     "id": "bignumber",
+     "name": "數字塔",
+     "col": 1,
+     "row": 0,
+     "ground": "石板",
+     "things": [
+      "數字塔",
+      "旗子"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "reversetable",
+      "東": "steps",
+      "西": "dicelamp"
+     },
+     "text": {
+      "day": "高塔上掛著大大的 99，風一吹，兩個 9 會互相敲一下。",
+      "dusk": "夕陽照在 99 上，影子倒過來，變成了長長的 66。",
+      "night": "塔上的數字發著紅光，遠遠看，像島在倒數。"
+     }
+    },
+    {
+     "id": "steps",
+     "name": "九十九階",
+     "col": 2,
+     "row": 0,
+     "ground": "石頭",
+     "things": [
+      "石階"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "cliffedge",
+      "西": "bignumber"
+     },
+     "text": {
+      "day": "石階每一階都刻著數字，走到第九十八階，大家都會停一下。",
+      "dusk": "有人坐在第五十階看海，說爬到一半的風景最好。",
+      "night": "石階邊亮著小燈，最後一階的燈一閃一閃，像在使壞。"
+     }
+    },
+    {
+     "id": "signup",
+     "name": "報名處",
+     "col": 0,
+     "row": 1,
+     "ground": "石板",
+     "things": [
+      "報名櫃台"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "dicelamp",
+      "南": "pier",
+      "東": "reversetable"
+     },
+     "text": {
+      "day": "櫃台是一顆切開的大骰子，報名的人要先猜今天幾點。",
+      "dusk": "櫃台後面的人打著算盤，噠噠噠，比海浪還快。",
+      "night": "夜場報名開始，骰子櫃台的每個點都亮成小燈。"
+     }
+    },
+    {
+     "id": "reversetable",
+     "name": "迴轉牌桌",
+     "col": 1,
+     "row": 1,
+     "ground": "草地",
+     "things": [
+      "比賽桌 1"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "bignumber",
+      "南": "domino",
+      "東": "cliffedge",
+      "西": "signup"
+     },
+     "text": {
+      "day": "圓桌會慢慢轉，才剛想好要害誰，那個人就轉走了。",
+      "dusk": "桌邊的箭頭燈亮了，一下往左，一下又往右。",
+      "night": "燈光跟著牌桌轉圈，四個影子追來追去。"
+     }
+    },
+    {
+     "id": "cliffedge",
+     "name": "崖邊牌桌",
+     "col": 2,
+     "row": 1,
+     "ground": "石頭",
+     "things": [
+      "比賽桌 2"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "steps",
+      "南": "calmbench",
+      "東": "snacks",
+      "西": "reversetable"
+     },
+     "text": {
+      "day": "牌桌擺在崖邊，點數越高，海風好像也跟著越大。",
+      "dusk": "浪打上崖壁，濺起的水花剛好落在空著的椅子上。",
+      "night": "底下黑黑的看不見海，只聽到浪在說：再加一點。"
+     }
+    },
+    {
+     "id": "snacks",
+     "name": "點心攤",
+     "col": 3,
+     "row": 1,
+     "ground": "沙地",
+     "things": [
+      "飲料攤",
+      "爆米花攤"
+     ],
+     "visitors": true,
+     "exits": {
+      "西": "cliffedge"
+     },
+     "text": {
+      "day": "爆米花一份剛好九十九顆，老闆說多一顆就會爆掉。",
+      "dusk": "老闆數到九十七，被客人一喊，只好從頭再數。",
+      "night": "攤子的招牌燈壞了一個 9，剩下的那個特別努力地亮。"
+     }
+    },
+    {
+     "id": "pier",
+     "name": "碼頭",
+     "col": 0,
+     "row": 2,
+     "ground": "木棧道",
+     "things": [
+      "小船",
+      "船班看板"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "signup",
+      "東": "domino"
+     },
+     "text": {
+      "day": "木樁上寫著號碼，小船都想搶第一號，結果全擠在一起。",
+      "dusk": "最後一班船的牌子上寫著九十九號，其實今天才九班。",
+      "night": "骰子燈的倒影在水裡搖，每搖一次就換一個點數。"
+     }
+    },
+    {
+     "id": "domino",
+     "name": "骨牌沙灘",
+     "col": 1,
+     "row": 2,
+     "ground": "沙地",
+     "things": [
+      "骨牌",
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "reversetable",
+      "東": "calmbench",
+      "西": "pier"
+     },
+     "text": {
+      "day": "沙灘上排著長長的骨牌，大家走路都特別輕。",
+      "dusk": "不知道是誰打了個噴嚏，骨牌嘩啦啦倒成一朵花。",
+      "night": "倒下的骨牌排成一條路，月光從第一張走到最後一張。"
+     }
+    },
+    {
+     "id": "calmbench",
+     "name": "冷靜長椅",
+     "col": 2,
+     "row": 2,
+     "ground": "草地",
+     "things": [
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "cliffedge",
+      "西": "domino"
+     },
+     "text": {
+      "day": "出局的人都來這裡坐坐，椅背上刻著：「歸零也很好」。",
+      "dusk": "海風把臉吹涼了，剛才那張牌好像也沒那麼氣人。",
+      "night": "坐在這裡聽別人數數，數著數著就睏了。"
+     }
+    }
+   ]
+  },
+  {
+   "id": "bluff",
+   "name": "吹牛島",
+   "status": "closed",
+   "intro": "布條寫著「已經完工」，繞到後面全是鷹架。這裡的話，聽聽就好。",
+   "seen_from_afar": "島上掛著「已經完工」的布條，仔細看，後面全是鷹架。",
+   "cells": [
+    {
+     "id": "facade",
+     "name": "豪華大門",
+     "col": 0,
+     "row": 0,
+     "ground": "石板",
+     "things": [
+      "紙板城牆",
+      "布條"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "signup",
+      "東": "scaffold"
+     },
+     "text": {
+      "day": "正面是雄偉的城牆，走近一敲，叩叩兩聲，是紙板。",
+      "dusk": "夕陽從紙板的縫裡漏出來，城牆多了幾道金色的裂痕。",
+      "night": "燈光從後面打過來，紙板城牆看起來竟然跟真的一樣。"
+     }
+    },
+    {
+     "id": "scaffold",
+     "name": "鷹架後台",
+     "col": 1,
+     "row": 0,
+     "ground": "木棧道",
+     "things": [
+      "鷹架",
+      "油漆桶"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "masktable",
+      "東": "statue",
+      "西": "facade"
+     },
+     "text": {
+      "day": "鷹架上掛著「下週完工」，底下還壓著好幾張一樣的牌子。",
+      "dusk": "工人收工了，油漆桶還開著，剛漆好的天空藍沾到了真的天空。",
+      "night": "鷹架上的小燈一格一格亮著，像一棟透明的房子。"
+     }
+    },
+    {
+     "id": "statue",
+     "name": "傳說銅像",
+     "col": 2,
+     "row": 0,
+     "ground": "草地",
+     "things": [
+      "銅像"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "truthtable",
+      "西": "scaffold"
+     },
+     "text": {
+      "day": "銅像底座寫著「釣過比島還大的魚」，手裡卻只拿著一隻蝦。",
+      "dusk": "銅像的影子越拉越長，影子裡的那隻蝦總算像條大魚。",
+      "night": "有人給銅像戴了睡帽，底座上又多了一行：「從不睡覺」。"
+     }
+    },
+    {
+     "id": "signup",
+     "name": "報名處",
+     "col": 0,
+     "row": 1,
+     "ground": "木棧道",
+     "things": [
+      "報名櫃台"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "facade",
+      "南": "pier",
+      "東": "masktable"
+     },
+     "text": {
+      "day": "櫃台寫著「只剩最後一個位子」，這塊牌子掛了一整年。",
+      "dusk": "櫃台的人眨眨眼說：你看起來就是很誠實的樣子。",
+      "night": "夜裡的牌子換成「保證會贏」，下面有一行很小很小的字。"
+     }
+    },
+    {
+     "id": "masktable",
+     "name": "面具牌桌",
+     "col": 1,
+     "row": 1,
+     "ground": "草地",
+     "things": [
+      "比賽桌 1"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "scaffold",
+      "南": "drytable",
+      "東": "truthtable",
+      "西": "signup"
+     },
+     "text": {
+      "day": "桌邊掛著一排笑臉面具，手氣不好的時候可以借一張。",
+      "dusk": "面具被晚霞照得紅紅的，分不出是誰在臉紅。",
+      "night": "燭光一晃，每張面具都像在忍笑。"
+     }
+    },
+    {
+     "id": "truthtable",
+     "name": "真心牌桌",
+     "col": 2,
+     "row": 1,
+     "ground": "草地",
+     "things": [
+      "比賽桌 2"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "statue",
+      "南": "confess",
+      "東": "snacks",
+      "西": "masktable"
+     },
+     "text": {
+      "day": "桌上刻著「這裡只說實話」，刻字的人說他刻得很快。",
+      "dusk": "桌邊的鸚鵡學會了一句話，整個下午都在喊：騙人！",
+      "night": "鸚鵡睡著了，說夢話的時候還是那一句：騙人。"
+     }
+    },
+    {
+     "id": "snacks",
+     "name": "點心攤",
+     "col": 3,
+     "row": 1,
+     "ground": "沙地",
+     "things": [
+      "飲料攤",
+      "爆米花攤"
+     ],
+     "visitors": true,
+     "exits": {
+      "西": "truthtable"
+     },
+     "text": {
+      "day": "招牌寫著「全宇宙第一好喝」，老闆說他問過一個人。",
+      "dusk": "超大杯果汁其實是普通杯，只是旁邊擺了很小的杯子。",
+      "night": "攤子說今晚賣完就不賣了，昨晚也是這樣說的。"
+     }
+    },
+    {
+     "id": "pier",
+     "name": "碼頭",
+     "col": 0,
+     "row": 2,
+     "ground": "木棧道",
+     "things": [
+      "小船",
+      "船班看板"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "signup",
+      "東": "drytable"
+     },
+     "text": {
+      "day": "看板寫著船「馬上就到」，旁邊的人已經開始野餐。",
+      "dusk": "船夫說他能閉著眼睛開船，乘客都請他把眼睛張開。",
+      "night": "船燈慢慢靠近，看板這次總算說了實話。"
+     }
+    },
+    {
+     "id": "drytable",
+     "name": "海底牌桌",
+     "col": 1,
+     "row": 2,
+     "ground": "沙地",
+     "things": [
+      "比賽桌 3"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "masktable",
+      "東": "confess",
+      "西": "pier"
+     },
+     "text": {
+      "day": "號稱在海底的牌桌，其實是沙灘上畫了幾條魚。",
+      "dusk": "漲潮的水剛好碰到桌腳，現在總算有一點像海底了。",
+      "night": "月光照得沙灘藍藍的，畫上去的魚好像游了一下。"
+     }
+    },
+    {
+     "id": "confess",
+     "name": "說實話的樹洞",
+     "col": 2,
+     "row": 2,
+     "ground": "草地",
+     "things": [
+      "大樹",
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "truthtable",
+      "西": "drytable"
+     },
+     "text": {
+      "day": "大樹有個圓圓的洞，大家偷偷把真話說給它聽。",
+      "dusk": "風吹過樹洞，嗚嗚的，像在說：好，我不告訴別人。",
+      "night": "樹洞裡住著螢火蟲，每聽到一句真話，就亮一下。"
+     }
+    }
+   ]
+  },
+  {
+   "id": "market",
+   "name": "夜市島",
+   "status": "closed",
+   "intro": "白天看起來空空的，天一黑，整座島都是香味。來的人都說只吃一攤。",
+   "cells": [
+    {
+     "id": "lanterns",
+     "name": "燈籠街",
+     "col": 0,
+     "row": 0,
+     "ground": "石板",
+     "things": [
+      "燈籠"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "stage",
+      "東": "noodles"
+     },
+     "text": {
+      "day": "燈籠還沒亮，一顆顆掛著，像在天上睡午覺。",
+      "dusk": "第一顆燈籠亮了，後面的一顆接一顆跟上。",
+      "night": "滿街都是紅通通的光，每張臉看起來都很餓。"
+     }
+    },
+    {
+     "id": "noodles",
+     "name": "麵攤",
+     "col": 1,
+     "row": 0,
+     "ground": "石板",
+     "things": [
+      "麵攤",
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "square",
+      "東": "games",
+      "西": "lanterns"
+     },
+     "text": {
+      "day": "老闆在切蔥，切得比時鐘還準，一秒三下。",
+      "dusk": "第一鍋湯滾了，白煙順著街走，替他招客人。",
+      "night": "碗疊得比人高，老闆說那是昨天的，沒有人相信。"
+     }
+    },
+    {
+     "id": "games",
+     "name": "撈金魚攤",
+     "col": 2,
+     "row": 0,
+     "ground": "木棧道",
+     "things": [
+      "撈魚池"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "snacks",
+      "西": "noodles"
+     },
+     "text": {
+      "day": "紙網薄得透光，金魚早就練好了怎麼躲。",
+      "dusk": "有人撈了二十次，魚都快跟他變成朋友了。",
+      "night": "水面映著燈籠，分不出哪個紅點才是金魚。"
+     }
+    },
+    {
+     "id": "stage",
+     "name": "街頭舞台",
+     "col": 0,
+     "row": 1,
+     "ground": "木棧道",
+     "things": [
+      "舞台",
+      "燈串"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "lanterns",
+      "南": "pier",
+      "東": "square"
+     },
+     "text": {
+      "day": "舞台空著，誰想上去都可以，下來時記得鞠躬。",
+      "dusk": "有人在試音，喂了三聲，海浪回了他一聲。",
+      "night": "燈打在台上，唱走音的那句，掌聲反而最大。"
+     }
+    },
+    {
+     "id": "square",
+     "name": "夜市廣場",
+     "col": 1,
+     "row": 1,
+     "ground": "石板",
+     "things": [
+      "長桌",
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "noodles",
+      "南": "mystery",
+      "東": "snacks",
+      "西": "stage"
+     },
+     "text": {
+      "day": "長桌擦得很乾淨，等著晚上被大家弄亂。",
+      "dusk": "大家端著不同的小吃坐下，最後都在吃別人的。",
+      "night": "桌上擺滿空盤子，還有人說：再去買一份就好。"
+     }
+    },
+    {
+     "id": "snacks",
+     "name": "點心攤",
+     "col": 2,
+     "row": 1,
+     "ground": "石板",
+     "things": [
+      "飲料攤",
+      "爆米花攤"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "games",
+      "南": "seawall",
+      "東": "fortune",
+      "西": "square"
+     },
+     "text": {
+      "day": "珍珠在鍋裡滾來滾去，像一群不想起床的小石頭。",
+      "dusk": "爆米花有八種口味，第八種是「老闆推薦」，沒寫是什麼。",
+      "night": "吸管啵的一聲插下去，整條街都知道你買了什麼。"
+     }
+    },
+    {
+     "id": "fortune",
+     "name": "占卜小屋",
+     "col": 3,
+     "row": 1,
+     "ground": "木棧道",
+     "things": [
+      "水晶球"
+     ],
+     "visitors": true,
+     "exits": {
+      "西": "snacks"
+     },
+     "text": {
+      "day": "水晶球裡一片霧，占卜的人說：「你等一下會餓。」",
+      "dusk": "布簾後面點起蠟燭，水晶球裡的霧轉了個彎。",
+      "night": "占卜的人閉上眼睛說：「你剛剛吃了兩攤。」好準。"
+     }
+    },
+    {
+     "id": "pier",
+     "name": "碼頭",
+     "col": 0,
+     "row": 2,
+     "ground": "木棧道",
+     "things": [
+      "小船",
+      "船班看板"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "stage",
+      "東": "mystery"
+     },
+     "text": {
+      "day": "看板寫著「天黑才開始」，還是有人中午就來排隊。",
+      "dusk": "一船一船的人靠岸，船都還沒停好，鼻子就先到了。",
+      "night": "回程的船吃水特別深，大家都說是浪的關係。"
+     }
+    },
+    {
+     "id": "mystery",
+     "name": "秘密攤位",
+     "col": 1,
+     "row": 2,
+     "ground": "草地",
+     "things": [
+      "秘密攤位"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "square",
+      "東": "seawall",
+      "西": "pier"
+     },
+     "text": {
+      "day": "攤子蓋著布，底下露出一雙拖鞋，好像有人在睡覺。",
+      "dusk": "布掀開一個角，伸出一隻手，放上「準備中」的牌子。",
+      "night": "攤子今晚賣的是故事，聽完一個，要用一個來換。"
+     }
+    },
+    {
+     "id": "seawall",
+     "name": "看海堤防",
+     "col": 2,
+     "row": 2,
+     "ground": "石頭",
+     "things": [
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "snacks",
+      "西": "mystery"
+     },
+     "text": {
+      "day": "堤防被太陽曬得暖暖的，躺下來剛好是一個人的長度。",
+      "dusk": "吃飽的人在這裡排排坐，一起看著太陽掉進海裡。",
+      "night": "熱鬧在背後，海在前面，肚子圓圓的，心也是。"
+     }
+    }
+   ]
+  },
+  {
+   "id": "football",
+   "name": "足球島",
+   "status": "closed",
+   "intro": "這裡的球是圓的，走的路線卻不一定。跌倒不丟臉，跌得好看還會有掌聲。",
+   "seen_from_afar": "遠遠聽得到一陣歡呼，接著有一顆球飛過海面，又被浪送了回去。",
+   "cells": [
+    {
+     "id": "gate",
+     "name": "球門拱門",
+     "col": 0,
+     "row": 0,
+     "ground": "沙地",
+     "things": [
+      "球門拱門",
+      "旗子"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "signup",
+      "東": "lockers"
+     },
+     "text": {
+      "day": "入口就是一座球門，每個走進來的人都算進了一球。",
+      "dusk": "風把球網吹得鼓鼓的，好像剛剛真的進了一球。",
+      "night": "球網上掛滿小燈，走過去的時候，有人在遠處喊：進啦！"
+     }
+    },
+    {
+     "id": "lockers",
+     "name": "更衣小屋",
+     "col": 1,
+     "row": 0,
+     "ground": "木棧道",
+     "things": [
+      "置物櫃",
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "pitch",
+      "東": "trophy",
+      "西": "gate"
+     },
+     "text": {
+      "day": "牆上貼著戰術圖，箭頭畫到最後變成一隻章魚。",
+      "dusk": "隊員把沙子從鞋裡倒出來，一人倒出一座小沙丘。",
+      "night": "櫃子都關好了，只剩一隻襪子在等另一隻。"
+     }
+    },
+    {
+     "id": "trophy",
+     "name": "獎盃亭",
+     "col": 2,
+     "row": 0,
+     "ground": "石板",
+     "things": [
+      "獎盃",
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "stands",
+      "西": "lockers"
+     },
+     "text": {
+      "day": "最大的獎盃頒給跌得最好看的人，得獎的人當場又跌了一次。",
+      "dusk": "獎盃被夕陽照得亮亮的，每個人都湊過來照鏡子。",
+      "night": "月光裝滿了獎盃，看起來像一杯誰也沒喝的牛奶。"
+     }
+    },
+    {
+     "id": "signup",
+     "name": "報名處",
+     "col": 0,
+     "row": 1,
+     "ground": "木棧道",
+     "things": [
+      "報名櫃台"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "gate",
+      "南": "pier",
+      "東": "pitch"
+     },
+     "text": {
+      "day": "櫃台的人吹哨子叫號，害練球的人每次都停下來。",
+      "dusk": "哨子吹啞了，現在改用拍手叫人。",
+      "night": "櫃台點著燈，報名單上壓著一顆消了氣的球。"
+     }
+    },
+    {
+     "id": "pitch",
+     "name": "沙灘球場",
+     "col": 1,
+     "row": 1,
+     "ground": "沙地",
+     "things": [
+      "比賽桌 1",
+      "球門"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "lockers",
+      "南": "practice",
+      "東": "stands",
+      "西": "signup"
+     },
+     "text": {
+      "day": "沙子燙燙的，球員跑得特別快，有一半是因為腳燙。",
+      "dusk": "影子比球員長三倍，看起來像巨人在踢一顆小豆子。",
+      "night": "四盞大燈照著球場，守門員對著自己的影子練撲球。"
+     }
+    },
+    {
+     "id": "stands",
+     "name": "貝殼看台",
+     "col": 2,
+     "row": 1,
+     "ground": "石頭",
+     "things": [
+      "看台",
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "trophy",
+      "南": "hammocks",
+      "東": "snacks",
+      "西": "pitch"
+     },
+     "text": {
+      "day": "看台是一片大貝殼，坐在裡面，加油聲會多繞一圈。",
+      "dusk": "兩邊的加油歌撞在一起，結果大家唱起了同一首。",
+      "night": "人散了，貝殼裡還留著一點點歡呼，貼近就聽得到。"
+     }
+    },
+    {
+     "id": "snacks",
+     "name": "點心攤",
+     "col": 3,
+     "row": 1,
+     "ground": "沙地",
+     "things": [
+      "飲料攤",
+      "爆米花攤"
+     ],
+     "visitors": true,
+     "exits": {
+      "西": "stands"
+     },
+     "text": {
+      "day": "每進一球，老闆就灑一把爆米花，海鳥都是忠實球迷。",
+      "dusk": "中場休息只有一下子，隊伍卻排得比球場還長。",
+      "night": "老闆把最後一杯留給守門員，說他今天站得最久。"
+     }
+    },
+    {
+     "id": "pier",
+     "name": "碼頭",
+     "col": 0,
+     "row": 2,
+     "ground": "木棧道",
+     "things": [
+      "小船",
+      "船班看板"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "signup",
+      "東": "practice"
+     },
+     "text": {
+      "day": "船夫用腳把纜繩勾上木樁，得意地看看有沒有人在看。",
+      "dusk": "輸的和贏的坐同一班船，聊的都是那個踢空的球。",
+      "night": "海面上漂著一顆球，明天它會自己跟著浪回來。"
+     }
+    },
+    {
+     "id": "practice",
+     "name": "練習沙坑",
+     "col": 1,
+     "row": 2,
+     "ground": "沙地",
+     "things": [
+      "足球",
+      "沙坑"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "pitch",
+      "東": "hammocks",
+      "西": "pier"
+     },
+     "text": {
+      "day": "沙坑裡都是屁股的形狀，旁邊插著牌子：踢空練習區。",
+      "dusk": "有人對著夕陽射門，說今天總算有一球沒偏。",
+      "night": "球在沙坑裡睡著了，輕一點，不要吵醒它。"
+     }
+    },
+    {
+     "id": "hammocks",
+     "name": "傷兵吊床",
+     "col": 2,
+     "row": 2,
+     "ground": "草地",
+     "things": [
+      "吊床"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "stands",
+      "西": "practice"
+     },
+     "text": {
+      "day": "跌倒的人都躺在這裡，其實不痛，只是吊床太舒服。",
+      "dusk": "吊床一晃一晃，躺著的人還在用手比剛才那一球。",
+      "night": "星星一顆一顆出來，有人說那顆最亮的是被踢飛的球。"
+     }
+    }
+   ]
+  },
+  {
+   "id": "armies",
+   "name": "泡泡島",
+   "status": "closed",
+   "intro": "珊瑚隊和海浪隊吵了好久，誰也不記得為什麼。輸了只會變成泡泡，飄一圈就回來。",
+   "seen_from_afar": "海平線上飄著好多泡泡，有紅有藍，隱約聽得到有人在喊衝。",
+   "cells": [
+    {
+     "id": "coralcamp",
+     "name": "珊瑚隊營地",
+     "col": 0,
+     "row": 0,
+     "ground": "沙地",
+     "things": [
+      "帳篷",
+      "珊瑚旗"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "signup",
+      "東": "lookout"
+     },
+     "text": {
+      "day": "紅色帳篷排得整整齊齊，隊長說這樣看起來人比較多。",
+      "dusk": "營地在煮紅豆湯，對面聞到了，派人來談和。",
+      "night": "帳篷裡傳來打呼聲，一長一短，聽起來像暗號。"
+     }
+    },
+    {
+     "id": "lookout",
+     "name": "瞭望台",
+     "col": 1,
+     "row": 0,
+     "ground": "石頭",
+     "things": [
+      "望遠鏡"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "battlefield",
+      "東": "wavecamp",
+      "西": "coralcamp"
+     },
+     "text": {
+      "day": "望遠鏡輪流看，看得最久的人，其實是在看點心攤。",
+      "dusk": "從這裡看下去，兩邊的影子早就混在一起了。",
+      "night": "瞭望的人打起瞌睡，望遠鏡自己看著月亮。"
+     }
+    },
+    {
+     "id": "wavecamp",
+     "name": "海浪隊營地",
+     "col": 2,
+     "row": 0,
+     "ground": "沙地",
+     "things": [
+      "帳篷",
+      "海浪旗"
+     ],
+     "visitors": true,
+     "exits": {
+      "南": "bubblepool",
+      "西": "lookout"
+     },
+     "text": {
+      "day": "藍色帳篷故意排得歪歪的，隊長說這叫做波浪陣。",
+      "dusk": "有人在補旗子，補丁是跟珊瑚隊借的紅布。",
+      "night": "營火邊的人在練加油歌，對面也跟著哼了起來。"
+     }
+    },
+    {
+     "id": "signup",
+     "name": "招兵處",
+     "col": 0,
+     "row": 1,
+     "ground": "木棧道",
+     "things": [
+      "報名櫃台"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "coralcamp",
+      "南": "pier",
+      "東": "battlefield"
+     },
+     "text": {
+      "day": "櫃台問你想加入哪一隊，還沒回答，兩頂帽子都戴上來了。",
+      "dusk": "招兵的人喊啞了，改舉牌子：「有供餐」。",
+      "night": "櫃台上的貝殼數了三遍，每一遍都多一枚。"
+     }
+    },
+    {
+     "id": "battlefield",
+     "name": "三旗沙洲",
+     "col": 1,
+     "row": 1,
+     "ground": "沙地",
+     "things": [
+      "比賽桌 1",
+      "三支旗子"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "lookout",
+      "南": "shellmarket",
+      "東": "bubblepool",
+      "西": "signup"
+     },
+     "text": {
+      "day": "三支旗子插在沙洲上，風一來就換方向，誰都不得罪。",
+      "dusk": "沙地上滿是腳印，去的回的，早就分不出是哪一隊。",
+      "night": "旗子在月光下都變成銀色，今晚暫時算大家的。"
+     }
+    },
+    {
+     "id": "bubblepool",
+     "name": "泡泡池",
+     "col": 2,
+     "row": 1,
+     "ground": "石頭",
+     "things": [
+      "泡泡池",
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "wavecamp",
+      "南": "puffer",
+      "東": "snacks",
+      "西": "battlefield"
+     },
+     "text": {
+      "day": "變成泡泡的人都飄到這裡，啵的一聲，又是一條好漢。",
+      "dusk": "泡泡映著晚霞，一顆紅一顆藍，碰在一起就變成紫的。",
+      "night": "池子安靜下來，偶爾啵一聲，是有人睡過頭才回來。"
+     }
+    },
+    {
+     "id": "snacks",
+     "name": "停戰點心攤",
+     "col": 3,
+     "row": 1,
+     "ground": "石板",
+     "things": [
+      "飲料攤",
+      "爆米花攤"
+     ],
+     "visitors": true,
+     "exits": {
+      "西": "bubblepool"
+     },
+     "text": {
+      "day": "攤子前畫了一條線，過了線不准打架，只准插隊。",
+      "dusk": "兩隊隊長搶最後一包爆米花，最後一人一半。",
+      "night": "老闆說他才是贏家，因為兩隊都欠他錢。"
+     }
+    },
+    {
+     "id": "pier",
+     "name": "碼頭",
+     "col": 0,
+     "row": 2,
+     "ground": "木棧道",
+     "things": [
+      "小船",
+      "船班看板"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "signup",
+      "東": "shellmarket"
+     },
+     "text": {
+      "day": "小船左邊漆紅、右邊漆藍，船夫說他只負責不要沉。",
+      "dusk": "剛剛還在對打的人擠上同一班船，互相幫忙拿帽子。",
+      "night": "船燈照著水面，一串小泡泡跟在後面，不想那麼早回家。"
+     }
+    },
+    {
+     "id": "shellmarket",
+     "name": "貝殼市集",
+     "col": 1,
+     "row": 2,
+     "ground": "木棧道",
+     "things": [
+      "貝殼攤"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "battlefield",
+      "東": "puffer",
+      "西": "pier"
+     },
+     "text": {
+      "day": "鯊魚要價七枚貝殼，牠自己站在旁邊，覺得賣便宜了。",
+      "dusk": "攤子快收了，飛魚還是賣不完，因為牠們一直飛走。",
+      "night": "老闆聽著貝殼裡的海浪聲算帳，算到一半就聽入迷了。"
+     }
+    },
+    {
+     "id": "puffer",
+     "name": "河豚草坡",
+     "col": 2,
+     "row": 2,
+     "ground": "草地",
+     "things": [
+      "河豚",
+      "椅子"
+     ],
+     "visitors": true,
+     "exits": {
+      "北": "bubblepool",
+      "西": "shellmarket"
+     },
+     "text": {
+      "day": "河豚在草坡上練習鼓起來，鼓得太滿就自己滾下去。",
+      "dusk": "收操的河豚一隻隻消氣，整片草坡都是呼的聲音。",
+      "night": "靠著河豚看星星很舒服，只要別說會嚇到牠的話。"
+     }
+    }
+   ]
+  }
+ ],
+ "coming_soon": [],
+ "actions": {
+  "arrive": "{名字}從{方向}走了過來。",
+  "leave": "{名字}往{方向}的{地點}走去。",
+  "pass": "{名字}從{方向}走來，往{地點}去了。",
+  "sit": "{名字}在{物品}坐下休息。",
+  "stand": "{名字}伸了個懶腰，站起來了。",
+  "sleep": "{名字}頭一點一點的，打起瞌睡。",
+  "wake": "{名字}揉揉眼睛，醒了。",
+  "take": "{名字}拿了一份{物品}。",
+  "finish": "{名字}把{物品}吃得一乾二淨。",
+  "signup": "{名字}走到櫃台，報名了下一場比賽。",
+  "morph": "一道光閃過，{名字}變成了化身「{化身}」，坐到第 {桌號} 桌。",
+  "back": "{名字}從第 {桌號} 桌起身，變回原本的樣子。",
+  "boat_in": "一艘小船靠岸，{名字}跳上碼頭。",
+  "boat_out": "{名字}搭上小船，往{島}去了。",
+  "shuttle_in": "步道車叮的一聲停下，{名字}跳下車。",
+  "shuttle_out": "{名字}坐上步道車，往{島}的另一頭去了。",
+  "first": "{名字}第一次穿過大拱門，正抬著頭看。",
+  "crowd": "有 {人數} 個人來到這裡。",
+  "jailed": "{名字}被帶走了。",
+  "skate": "{名字}在冰上滑了一圈，差點停不下來。",
+  "sled": "{名字}坐上雪橇，咻地滑到坡底。",
+  "soak": "{名字}慢慢泡進{物品}，呼地吐了一口長長的氣。"
+ },
+ "uses": {
+  "拱門": "你從拱門底下走過去，又走回來，還是覺得第一次最好。",
+  "大鐘": "你輕輕敲了一下，噹的一聲，整座島好像都抬起頭來。",
+  "噴水池": "你丟了一枚硬幣進去，水花濺起來，剛好濺到你自己。",
+  "行李箱": "你打開一個行李箱，裡面只有泳衣、拖鞋和三頂帽子。",
+  "城堡": "你把手貼在城牆上，石頭厚厚的，好像在慢慢呼吸。",
+  "旗子": "你拉了拉繩子，旗子啪地展開，在風裡站得很神氣。",
+  "棋子雕像": "你推了推雕像，它一動也不動，看來還沒輪到它走。",
+  "熱氣球": "你拉了一下繩子，熱氣球升高一點點，又慢慢坐回草地上。",
+  "大帳篷": "你掀開帳篷一角，裡面傳來洗牌的聲音，唰唰唰的。",
+  "大撲克牌": "你繞到大撲克牌背面偷看，背面畫著一隻也在偷看的章魚。",
+  "鏡子": "你對著鏡子擺了張撲克臉，鏡子裡的你先笑了出來。",
+  "燈塔": "你抬頭數燈塔有幾圈白漆，數到一半，脖子先投降了。",
+  "大燈": "你在大燈前揮揮手，海面上出現一隻好大好大的手影。",
+  "貝殼": "你撿起一個貝殼放到耳邊，裡面的海浪剛好在換氣。",
+  "潮池": "你蹲下來看，小螃蟹舉起鉗子，像在跟你收門票。",
+  "營火": "你把手伸到火堆旁邊，掌心慢慢暖了起來。",
+  "雪松": "你碰了一下樹枝，整棵樹的雪都落到你頭上。",
+  "聖誕樹": "你把一顆歪掉的彩球扶正，另一顆馬上歪給你看。",
+  "禮物": "你搖了搖禮物，裡面叮叮咚咚，標籤寫著「還不能拆」。",
+  "暖爐": "你靠近暖爐烤了烤手，手指頭一根一根醒過來。",
+  "雪人": "你幫雪人把鼻子裝正，它看起來聰明多了。",
+  "冰屋": "你鑽進冰屋坐了一下，外面的風聲忽然變得好遠。",
+  "許願鐘": "你敲了一下鐘，在心裡許了一個願，誰也沒說。"
+ },
+ "ambient": [
+  {
+   "id": "octopus",
+   "name": "小章魚探頭",
+   "periods": [
+    "day",
+    "dusk"
+   ],
+   "scope": "cells",
+   "cells": {
+    "gate": [
+     "breeze",
+     "jail",
+     "pier",
+     "luggage",
+     "cliff"
+    ],
+    "reversi": [
+     "pier",
+     "seatable",
+     "beach"
+    ],
+    "hearts": [
+     "pier",
+     "moontable"
+    ],
+    "lighthouse": [
+     "top",
+     "pier",
+     "tidepool",
+     "campfire",
+     "farbench"
+    ]
+   },
+   "every_minutes": [
+    20,
+    40
+   ],
+   "text": "小章魚從海裡探出頭，看了大家一眼，又咕嚕沉下去。"
+  },
+  {
+   "id": "shower",
+   "name": "太陽雨",
+   "periods": [
+    "day"
+   ],
+   "scope": "island",
+   "every_minutes": [
+    90,
+    180
+   ],
+   "text": "下起一陣太陽雨，海面冒出好多小圓圈，沒多久就停了。"
+  },
+  {
+   "id": "fireworks",
+   "name": "煙火",
+   "periods": [
+    "night"
+   ],
+   "scope": "park",
+   "per_day": 1,
+   "text": "碰！海上升起煙火，散開成一隻八隻手的章魚。"
+  },
+  {
+   "id": "lights",
+   "name": "燈串晃動",
+   "periods": [
+    "dusk",
+    "night"
+   ],
+   "scope": "cells",
+   "cells": {
+    "gate": [
+     "arch",
+     "juice"
+    ],
+    "reversi": [
+     "gardentable",
+     "snacks"
+    ],
+    "hearts": [
+     "tentdoor",
+     "snacks"
+    ]
+   },
+   "every_minutes": [
+    15,
+    30
+   ],
+   "text": "風吹過，整排燈串一起晃了一下。"
+  },
+  {
+   "id": "meteor",
+   "name": "流星",
+   "periods": [
+    "night"
+   ],
+   "scope": "island",
+   "every_minutes": [
+    30,
+    60
+   ],
+   "text": "一顆流星劃過夜空，快得來不及許願。"
+  },
+  {
+   "id": "ship",
+   "name": "路過的船",
+   "periods": [
+    "day",
+    "dusk"
+   ],
+   "scope": "island",
+   "every_minutes": [
+    40,
+    90
+   ],
+   "text": "遠遠有一艘大船經過，慢吞吞地鳴了一聲笛，像在打招呼。"
+  }
+ ]
+}

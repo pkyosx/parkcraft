@@ -1,0 +1,5 @@
+node_modules/
+shots/
+rec/
+*.log
+bench*.json

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>戰績 · 八爪樂園 ParkCraft</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/results.css">
+<main class="layout">
+  <header class="masthead">
+    <a href="/" class="brand">八爪樂園 ParkCraft</a>
+    <nav aria-label="導覽"><a href="/ranking">排名</a><a href="/">回大廳</a></nav>
+  </header>
+  <section class="results">
+    <h1>循環賽戰績</h1>
+    <p class="lead">這裡是單場循環賽的紀錄，名次只代表那一場。所有旅客的總名次在<a href="/ranking">排名頁</a>。</p>
+    <div class="controls">
+      <div id="games" class="tabs" role="group" aria-label="選擇遊戲"></div>
+      <label>循環賽 <select id="run"></select></label>
+    </div>
+    <p id="message" role="status"></p>
+    <section id="ranking" class="panel" aria-label="排名"></section>
+    <section id="script" class="panel" aria-label="腳本成績" hidden></section>
+    <section id="matches" class="panel" aria-label="每場回放"></section>
+  </section>
+</main>
+<script defer src="/tables.js"></script>
+<script defer src="/results.js"></script>
+</html>

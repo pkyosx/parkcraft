@@ -1,0 +1,42 @@
+// Records a visit of about 25 seconds: the park, into the castle island, another zone, one cell and back. node record.mjs <name> <wide|phone>
+import {chromium} from "playwright-core";
+import {execFileSync} from "node:child_process";
+import {mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync} from "node:fs";
+import {homedir, tmpdir} from "node:os";
+import {join} from "node:path";
+const [name, kind] = process.argv.slice(2);
+const size = kind === "phone" ? {width: 390, height: 760} : {width: 1280, height: 720};
+const deep = (dir) => readdirSync(dir, {withFileTypes: true}).flatMap((item) => item.isDirectory() ? deep(join(dir, item.name)) : [join(dir, item.name)]);
+const executablePath = deep(join(homedir(), "Library/Caches/ms-playwright/chromium-1260")).find((path) => /\/MacOS\/(Chromium|Google Chrome for Testing)$/.test(path));
+const b = await chromium.launch({executablePath, args: ["--headless=new", ...(kind === "phone" ? ["--force-device-scale-factor=2"] : []), "--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"], ignoreDefaultArgs: ["--headless"]});
+mkdirSync("rec", {recursive: true});
+const scale = kind === "phone" ? 2 : 1;
+const c = await b.newContext({viewport: size, deviceScaleFactor: scale});
+const g = await c.newPage();
+await g.goto(`http://127.0.0.1:${process.env.PORT}/`);
+await g.waitForFunction("window.park?.frames > 0 && !park.art.loading");
+// The recorder of the browser tool ignores the sharper screen of a phone, so the frames are kept here.
+const frames = mkdtempSync(join(tmpdir(), "octopark-"));
+const list = [];
+const cdp = await c.newCDPSession(g);
+cdp.on("Page.screencastFrame", ({data, metadata, sessionId}) => {
+  const name = `${String(list.length).padStart(5, "0")}.jpg`;
+  writeFileSync(join(frames, name), Buffer.from(data, "base64"));
+  list.push({name, at: metadata.timestamp});
+  void cdp.send("Page.screencastFrameAck", {sessionId}).catch(() => {});
+});
+await cdp.send("Page.startScreencast", {format: "jpeg", quality: 88, maxWidth: size.width * scale, maxHeight: size.height * scale});
+const rest = (ms) => g.waitForTimeout(ms);
+await rest(4500);
+await g.evaluate("park.go({island: 'reversi'})"); await rest(6000);
+await g.evaluate("park.go({island: 'reversi', zone: 3})"); await rest(3000);
+await g.evaluate("park.go({island: 'reversi', zone: 3, cell: 'gardentable'})"); await rest(5000);
+await g.evaluate("park.out()"); await rest(3000);
+await g.evaluate("park.out()"); await rest(3500);
+console.log(kind, "frames per second", Math.round(await g.evaluate("park.frames / (performance.now() / 1000)")));
+await cdp.send("Page.stopScreencast");
+await b.close();
+writeFileSync(join(frames, "list.txt"), list.map(({name, at}, n) => `file '${name}'\nduration ${Math.max(0.001, (list[n + 1]?.at ?? at + 0.03) - at).toFixed(4)}`).join("\n"));
+execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", join(frames, "list.txt"), "-vf", "fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-threads", "2", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", `rec/${name}-${kind}.mp4`]);
+rmSync(frames, {recursive: true});
+console.log(list.length, "frames kept");

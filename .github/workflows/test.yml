@@ -1,0 +1,156 @@
+name: test
+# Other branches only check format and compile, to save runner time. For all tests
+# put [ci] into the message of the last commit, or start this by hand.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "**"
+      - "!**.md"
+      - "!**.png"
+      - "!**.jpg"
+      - "!**.webp"
+      - "!**.svg"
+      - "!**.mp4"
+      # The server hands this one out, and a test runs its example.
+      - docs/AGENTS.md
+      - docs/games/*.md
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  GOTOOLCHAIN: local
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.26.4
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          echo "$unformatted"
+          test -z "$unformatted"
+      - run: go build ./...
+      - run: go vet ./...
+        if: github.event_name == 'workflow_dispatch' || contains(fromJSON('["main"]'), github.ref_name) || contains(github.event.head_commit.message, '[ci]')
+      - run: go test ./internal/...
+        if: github.event_name == 'workflow_dispatch' || contains(fromJSON('["main"]'), github.ref_name) || contains(github.event.head_commit.message, '[ci]')
+
+  # web/show.js is built from show/ and must match it.
+  show:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rebuild
+        working-directory: show
+        run: |
+          npm ci --ignore-scripts
+          npx tsc --noEmit
+          npm run build
+          git diff --exit-code ../web
+
+  server:
+    if: github.event_name == 'workflow_dispatch' || contains(fromJSON('["main"]'), github.ref_name) || contains(github.event.head_commit.message, '[ci]')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: live show
+            select: -test.run=^Test(New)?Stage
+          - name: console and entrants
+            select: -test.run=^Test(Admin|Arena|NewArena|LoadEntrants|Sources|OriginOf|ResortRouterEntrants)
+          # Skips what the groups above run, so that a new test always has a group.
+          - name: everything else
+            select: -test.skip=^Test((New)?Stage|Admin|Arena|NewArena|LoadEntrants|Sources|OriginOf|ResortRouterEntrants|Pages)
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.26.4
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          mkdir /tmp/server /tmp/tests
+          go build -trimpath -o /tmp/server/resort .
+          go test -trimpath -c -o /tmp/tests/resort.test .
+          cp -r specs examples avatars /tmp/tests/
+          echo '{}' >/tmp/server/identities.json
+      - name: Install the isolated script service
+        run: sudo deploy/linux/install.sh /tmp/server --scripts-only
+      - name: Test
+        env:
+          SELECT: ${{ matrix.select }}
+        run: sudo deploy/linux/test.sh /tmp/tests "$SELECT"
+
+  # Starts the installed server and looks at the machine from inside it.
+  service:
+    if: github.event_name == 'workflow_dispatch' || contains(fromJSON('["main"]'), github.ref_name) || contains(github.event.head_commit.message, '[ci]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.26.4
+      - name: Install
+        run: |
+          mkdir /tmp/server
+          CGO_ENABLED=0 go build -trimpath -o /tmp/server/resort .
+          echo '[]' >/tmp/server/identities.json
+          sudo deploy/linux/install.sh /tmp/server
+      - name: Check
+        run: |
+          curl -sf --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:18742/api/live >/dev/null || { sudo journalctl -u octopark.service --no-pager | tail -40; exit 1; }
+          sudo deploy/linux/check-server.sh
+          # A first exhibition proves that the script service and the data folder work.
+          for _ in $(seq 60); do sudo find /opt/octopark/data/live/logs -name '*.json' | grep -q . && exit 0; sleep 1; done
+          sudo journalctl -u octopark.service --no-pager | tail -40
+          exit 1
+
+  # Opens every page in a real browser, with names that try to become HTML.
+  pages:
+    if: github.event_name == 'workflow_dispatch' || contains(fromJSON('["main"]'), github.ref_name) || contains(github.event.head_commit.message, '[ci]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.26.4
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          mkdir /tmp/server /tmp/tests
+          go build -trimpath -o /tmp/server/resort .
+          go test -trimpath -c -o /tmp/tests/resort.test .
+          cp -r specs examples avatars /tmp/tests/
+          echo '{}' >/tmp/server/identities.json
+      - name: Install the isolated script service
+        run: sudo deploy/linux/install.sh /tmp/server --scripts-only
+      - name: Test
+        run: |
+          cd /tmp/tests
+          sudo env CHROME="$(command -v google-chrome)" ./resort.test -test.run='^TestPages' -test.v -test.timeout 480s | tee /tmp/pages.txt
+          grep -q '^--- PASS: TestPagesHostileNames' /tmp/pages.txt

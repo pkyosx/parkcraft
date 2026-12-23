@@ -1,0 +1,18 @@
+[Unit]
+Description=ParkCraft server
+After=network.target octopark-script.socket nftables.service
+Requires=octopark-script.socket nftables.service
+
+[Service]
+Slice=octopark.slice
+User=octopark
+Group=octopark
+WorkingDirectory=/opt/octopark
+EnvironmentFile=/etc/octopark/server.env
+ExecStart=/opt/octopark/resort -listen ${LISTEN} -identities /etc/octopark/identities.json -data /opt/octopark/data $PUBLIC
+Restart=on-failure
+RestartSec=2
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
