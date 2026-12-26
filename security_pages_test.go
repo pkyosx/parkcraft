@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -33,6 +34,21 @@ const offlineHarness = `<!doctype html><meta charset="utf-8"><p id="verdict">wai
   }, 500);
   document.body.append(frame);
 })()</script>`
+
+// waitForName opens the list of AIs on the 3D page and keeps the page loading until the
+// name is in it, however slow the computer. The name is in two pieces, so that this
+// script is not taken for the name itself.
+const waitForName = `<img src="/hold-3d" alt=""><script>{
+  const name = "<b id=" + "pwn>名one";
+  const look = setInterval(() => {
+    const finder = document.getElementById("finder");
+    if (finder?.hidden) document.getElementById("find").click();
+    const shown = [...finder?.querySelectorAll("li b") ?? []].some((b) => b.textContent === name);
+    if (!shown && !document.getElementById("pwn")) return;
+    clearInterval(look);
+    fetch("/named");
+  }, 300);
+}</script>`
 
 // TestPagesHostileNames opens every page in a real browser. CHROME names it; the
 // pages job in CI sets it, and that job fails if this test did not run.
@@ -111,6 +127,7 @@ func TestPagesHostileNames(t *testing.T) {
 	isles.sleep(isles.residents["writer"], c.clock)
 	isles.mu.Unlock()
 
+	named, once := make(chan struct{}), sync.Once{}
 	public := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.URL.Path == "/offline-harness" {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -121,6 +138,17 @@ func TestPagesHostileNames(t *testing.T) {
 			time.Sleep(3 * time.Second)
 			return
 		}
+		if req.URL.Path == "/hold-3d" {
+			select {
+			case <-named:
+			case <-time.After(90 * time.Second):
+			}
+			return
+		}
+		if req.URL.Path == "/named" {
+			once.Do(func() { close(named) })
+			return
+		}
 		if req.URL.Path == "/" || req.URL.Path == "/reversi" || req.URL.Path == "/postcards" {
 			// These pages draw themselves after loading. The browser waits for the
 			// picture in real time, so that they can.
@@ -128,7 +156,11 @@ func TestPagesHostileNames(t *testing.T) {
 			req.Header.Del("Accept-Encoding")
 			c.park.handler.ServeHTTP(page, req)
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			_, _ = w.Write([]byte(page.Body.String() + `<img src="/hold" alt="">`))
+			wait := `<img src="/hold" alt="">`
+			if req.URL.RequestURI() == "/" {
+				wait = waitForName
+			}
+			_, _ = w.Write([]byte(page.Body.String() + wait))
 			return
 		}
 		c.park.handler.ServeHTTP(w, req)
@@ -147,19 +179,23 @@ func TestPagesHostileNames(t *testing.T) {
 	}
 	c.handler = newAdminAt(c, strings.TrimPrefix(desk.URL, "http://"))
 
-	open := func(address string) string {
+	open := func(address string, more ...string) string {
 		t.Helper()
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		clock := []string{"--virtual-time-budget=6000", "--disable-3d-apis"}
+		if len(more) > 0 {
+			clock = more
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
-		page, err := exec.CommandContext(ctx, chrome, "--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--force-prefers-reduced-motion",
-			"--user-data-dir="+t.TempDir(), "--window-size=1400,1600", "--virtual-time-budget=6000", "--dump-dom", address).Output()
+		page, err := exec.CommandContext(ctx, chrome, append([]string{"--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--force-prefers-reduced-motion",
+			"--user-data-dir=" + t.TempDir(), "--window-size=1400,1600", "--dump-dom"}, append(clock, address)...)...).Output()
 		if err != nil {
 			t.Fatalf("%s: %v", address, err)
 		}
 		return string(page)
 	}
 	for name, address := range map[string]string{
-		"home":               public.URL + "/",
+		"map":                public.URL + flatFront,
 		"live match":         public.URL + "/reversi",
 		"ranking":            public.URL + "/ranking?game=reversi&avatar=one-reversi",
 		"postcards":          public.URL + "/postcards",
@@ -186,6 +222,17 @@ func TestPagesHostileNames(t *testing.T) {
 		if !strings.Contains(page, "&lt;b id=pwn&gt;") {
 			t.Errorf("%s: the name is not on the page", name)
 		}
+	}
+	// The 3D page in real time: with a virtual clock the browser would have to draw every
+	// picture of those seconds, which takes minutes without a graphics card.
+	began := time.Now()
+	page := open(public.URL+"/", "--timeout=95000", "--window-size=500,500", "--enable-unsafe-swiftshader", "--use-angle=swiftshader")
+	t.Logf("home in 3D took %.0f s", time.Since(began).Seconds())
+	if strings.Contains(page, `id="pwn"`) || strings.Contains(page, "<title>pwn") {
+		t.Error("home in 3D: a name became part of the page")
+	}
+	if !strings.Contains(page, `id="finder"`) || !strings.Contains(page, "<b>&lt;b id=pwn&gt;名one</b>") {
+		t.Error("home in 3D: it is not the 3D page, or the name is not in its list")
 	}
 	if page := open(desk.URL + "/admin/#court"); !strings.Contains(page, "<dt>為什麼停下</dt><dd class=\"wrap\">法院關閉了</dd>") {
 		t.Error("the court does not tell why the trial waits for the owner")
