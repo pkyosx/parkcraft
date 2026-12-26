@@ -6,6 +6,41 @@ let cursor = null;
 let linked = null;
 let closed = false;
 let notesKey = "";
+/** The match on the page. One that is over starts once, when it is opened. */
+let opened = "";
+let playing = false;
+let ticking;
+
+const PACE = 1200;
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+function setPlaying(on) {
+  playing = on;
+  clearInterval(ticking);
+  if (on) ticking = setInterval(() => { if (!document.hidden) advance(); }, PACE);
+}
+
+function advance() {
+  const last = match.events.length - 1;
+  cursor = Math.min(last, (cursor ?? last) + 1);
+  if (cursor === last) setPlaying(false);
+  display();
+}
+
+/** Somebody who picks a step wants to look at it. */
+function goTo(step) {
+  setPlaying(false);
+  cursor = step;
+  display();
+}
+
+/** Until the next match has been read, the old one must not go on in its place. */
+function leave() {
+  setPlaying(false);
+  opened = "";
+  cursor = null;
+  closed = false;
+}
 
 function button(game) {
   const node = document.createElement("button");
@@ -20,8 +55,7 @@ function button(game) {
   node.onclick = () => {
     activeGame = game.id;
     activeMatch = "";
-    cursor = null;
-    closed = false;
+    leave();
     refresh();
   };
   return node;
@@ -89,17 +123,13 @@ function drawJumps(index) {
   const steps = markedSteps();
   const jump = (id, step) => {
     select(id).disabled = step === undefined;
-    select(id).onclick = () => { cursor = step; display(); };
+    select(id).onclick = () => goTo(step);
   };
   jump("previousMark", steps.findLast((step) => step < index));
   jump("nextMark", steps.find((step) => step > index));
 }
 
-function scriptGoal(goal, limits) {
-  const rules = goal.split("。").filter((sentence) => sentence && !/分鐘|\d 秒/.test(sentence));
-  if (limits) rules.push(`腳本每回合最多 ${limits.steps / 10000} 萬步、記憶體 ${limits.memory_bytes / 2 ** 20} MB，超出就中斷`);
-  return rules.join("。") + "。";
-}
+const scriptGoal = (goal) => goal.split("。").filter((sentence) => sentence && !/分鐘|\d 秒/.test(sentence)).join("。") + "。";
 
 // The offline copy of this page leaves these parts out.
 function drawOnlineParts(game) {
@@ -133,8 +163,13 @@ function display() {
     clock(Date.parse(position.turn_deadline) - Date.now()) : null;
   select("roomTitle").textContent = game.kind === "board" ? rules.title : game.rules.title;
   select("roomInfo").textContent = `規則第 ${match?.version ?? game.version} 版`;
-  select("goal").textContent = match?.simulation ? scriptGoal(rules.goal, match.limits) : rules.goal;
+  select("goal").textContent = match?.simulation ? scriptGoal(rules.goal) : rules.goal;
+  const limits = match?.simulation && match.limits;
+  select("limits").hidden = !limits;
+  if (limits) select("limitsText").textContent = `腳本每回合最多 ${limits.steps / 10000} 萬步、記憶體 ${limits.memory_bytes / 2 ** 20} MB，超出就中斷。`;
   drawOnlineParts(game);
+  // A screen reader would read out every step.
+  select("matchStatus").setAttribute("aria-live", playing ? "off" : "polite");
   select("matchStatus").textContent = match ?
     renderer.status(match, position, names, remaining) + (match.show ? "" : match.simulation ? " · 模擬" : "") : "這款遊戲還沒有可看的比賽，循環賽的回放在戰績頁。";
   drawScores(select("scoreboard"), renderer, position, names, remaining);
@@ -146,6 +181,10 @@ function display() {
   select("scrub").max = Math.max(0, events.length-1);
   select("scrub").value = cursor ?? events.length-1;
   const index = events.indexOf(event);
+  const finished = Boolean(match?.position.result);
+  select("play").hidden = !finished;
+  select("play").textContent = playing ? "暫停" : index === events.length - 1 ? "重播" : "播放";
+  select("live").textContent = finished ? "看結果" : "最新局面";
   const label = event ? incidentLabel(event) : "";
   select("event").textContent = event ?
     (label ? `${label}（${renderer.step(index, event, names)}）：` : "") + renderer.event(event, names) : "";
@@ -161,7 +200,7 @@ function display() {
 
 // Played to check the server before the park opened. A link still opens it.
 const UNLISTED = new Set(["DOAZSRS33Z5AIWKXGM7PRYTZDO"]);
-const KINDS = {live: "現場賽", exhibition: "表演賽"};
+const KINDS = {live: "現場賽", exhibition: "表演賽", challenge: "挑戰賽", rematch: "再來一場"};
 const PAGE = 20;
 let listed = PAGE;
 let listedAt = 0;
@@ -197,7 +236,8 @@ async function drawFinished() {
   const draw = () => {
     select("finishedList").replaceChildren(...(rows.length ? rows.slice(0, listed).map((item) => {
       const time = new Date(item.ended_at).toLocaleString("zh-TW", {month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false});
-      const link = el("a", {href: `/watch?match=${encodeURIComponent(item.match)}`},
+      // The replay page sends games without a stage of their own back here.
+      const link = el("a", {href: `/replay?match=${encodeURIComponent(item.match)}`},
         el("strong", {}, `${item.title} · ${KINDS[item.kind] ?? item.kind}`), el("time", {}, time),
         el("span", {}, ...item.players.map((player) => el("span", {}, player.name))));
       return el("li", {}, link);
@@ -229,8 +269,8 @@ async function refresh() {
     const list = tables.filter((item) => item.game === activeGame);
     if (!list.some((item) => item.id === activeMatch)) {
       if (activeMatch) {
+        leave();
         closed = true;
-        cursor = null;
       }
       activeMatch = list[0]?.id ?? "";
     }
@@ -241,6 +281,12 @@ async function refresh() {
     select("catalog").replaceChildren(...lobby.games.map(button));
     if (!activeMatch) match = null;
     else if (match?.id !== activeMatch || !match.position.result) match = await json("/api/matches/" + encodeURIComponent(activeMatch));
+    if (match && match.id !== opened) {
+      opened = match.id;
+      const over = Boolean(match.position.result) && match.events?.length > 1;
+      cursor = over ? 0 : null;
+      setPlaying(over && !calm.matches);
+    }
     display();
     const finished = select("finished");
     if (finished) {
@@ -253,16 +299,20 @@ async function refresh() {
     select("error").textContent = error.message;
   }
 }
-select("tables").onchange = (event) => { activeMatch = event.target.value; cursor = null; closed = false; refresh(); };
-select("scrub").oninput = (event) => { cursor = Number(event.target.value); display(); };
+select("tables").onchange = (event) => { activeMatch = event.target.value; leave(); refresh(); };
+select("scrub").oninput = (event) => goTo(Number(event.target.value));
 select("marks").onclick = ({clientX}) => {
   const distance = (mark) => Math.abs(mark.getBoundingClientRect().x - clientX);
   const nearest = [...select("marks").children].sort((a, b) => distance(a) - distance(b))[0];
-  cursor = Number(nearest.dataset.step);
+  goTo(Number(nearest.dataset.step));
+};
+select("previous").onclick = () => goTo(Math.max(0, (cursor ?? match.events.length-1)-1));
+select("next").onclick = () => goTo(Math.min(match.events.length-1, (cursor ?? match.events.length-1)+1));
+select("live").onclick = () => goTo(null);
+select("play").onclick = () => {
+  if (!playing && (cursor ?? match.events.length-1) === match.events.length-1) cursor = 0;
+  setPlaying(!playing);
   display();
 };
-select("previous").onclick = () => { cursor = Math.max(0, (cursor ?? match.events.length-1)-1); display(); };
-select("next").onclick = () => { cursor = Math.min(match.events.length-1, (cursor ?? match.events.length-1)+1); display(); };
-select("live").onclick = () => { cursor = null; display(); };
 refresh();
 if (!window.archive) setInterval(() => { if (!document.hidden) refresh(); }, 5000);

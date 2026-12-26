@@ -1,0 +1,513 @@
+{
+ "waves": {
+  "layer": "loop",
+  "seconds": 52.0,
+  "lufs": -23.0,
+  "peak": -8.0,
+  "bytes": 424532
+ },
+ "disc": {
+  "layer": "effect",
+  "seconds": 0.5,
+  "lufs": -23.0,
+  "peak": -3.9,
+  "bytes": 5540
+ },
+ "flip": {
+  "layer": "effect",
+  "seconds": 0.9,
+  "lufs": -23.0,
+  "peak": -12.3,
+  "bytes": 9620
+ },
+ "corner": {
+  "layer": "moment",
+  "seconds": 2.0,
+  "lufs": -20.0,
+  "peak": -5.9,
+  "bytes": 20660
+ },
+ "flips": {
+  "layer": "moment",
+  "seconds": 2.2,
+  "lufs": -20.0,
+  "peak": -7.5,
+  "bytes": 22580
+ },
+ "lead": {
+  "layer": "moment",
+  "seconds": 1.6,
+  "lufs": -20.0,
+  "peak": -11.6,
+  "bytes": 16580
+ },
+ "card": {
+  "layer": "effect",
+  "seconds": 0.5,
+  "lufs": -23.0,
+  "peak": -5.8,
+  "bytes": 5540
+ },
+ "deal": {
+  "layer": "effect",
+  "seconds": 1.1,
+  "lufs": -23.0,
+  "peak": -11.3,
+  "bytes": 11540
+ },
+ "give": {
+  "layer": "effect",
+  "seconds": 0.7,
+  "lufs": -23.0,
+  "peak": -14.4,
+  "bytes": 7700
+ },
+ "gather": {
+  "layer": "effect",
+  "seconds": 0.8,
+  "lufs": -23.0,
+  "peak": -12.8,
+  "bytes": 8660
+ },
+ "queen_out": {
+  "layer": "moment",
+  "seconds": 2.0,
+  "lufs": -20.0,
+  "peak": -8.0,
+  "bytes": 20660
+ },
+ "queen": {
+  "layer": "moment",
+  "seconds": 2.4,
+  "lufs": -20.0,
+  "peak": -13.9,
+  "bytes": 24500
+ },
+ "moon": {
+  "layer": "moment",
+  "seconds": 2.2,
+  "lufs": -20.0,
+  "peak": -11.1,
+  "bytes": 22580
+ },
+ "moon_broken": {
+  "layer": "moment",
+  "seconds": 2.2,
+  "lufs": -20.0,
+  "peak": -11.3,
+  "bytes": 22580
+ },
+ "moon_done": {
+  "layer": "moment",
+  "seconds": 2.8,
+  "lufs": -20.0,
+  "peak": -13.8,
+  "bytes": 28580
+ },
+ "finish": {
+  "layer": "moment",
+  "seconds": 2.8,
+  "lufs": -20.0,
+  "peak": -7.1,
+  "bytes": 28580
+ },
+ "snow": {
+  "layer": "loop",
+  "seconds": 40.0,
+  "lufs": -23.6,
+  "peak": -3.0,
+  "bytes": 328532
+ },
+ "snow_step": {
+  "layer": "effect",
+  "seconds": 0.45,
+  "lufs": -23.0,
+  "peak": -7.7,
+  "bytes": 5060
+ },
+ "bells": {
+  "layer": "effect",
+  "seconds": 1.3,
+  "lufs": -23.0,
+  "peak": -10.6,
+  "bytes": 13700
+ },
+ "birds": {
+  "layer": "loop",
+  "seconds": 44.0,
+  "lufs": -23.1,
+  "peak": -3.1,
+  "bytes": 360404
+ },
+ "crickets": {
+  "layer": "loop",
+  "seconds": 36.0,
+  "lufs": -23.0,
+  "peak": -8.4,
+  "bytes": 296468
+ },
+ "chimes": {
+  "layer": "loop",
+  "seconds": 40.0,
+  "lufs": -27.3,
+  "peak": -3.0,
+  "bytes": 328532
+ },
+ "onsen": {
+  "layer": "loop",
+  "seconds": 38.0,
+  "lufs": -23.0,
+  "peak": -11.8,
+  "bytes": 312404
+ },
+ "market": {
+  "layer": "loop",
+  "seconds": 42.0,
+  "lufs": -23.1,
+  "peak": -3.4,
+  "bytes": 344468
+ },
+ "parade": {
+  "layer": "loop",
+  "seconds": 30.0,
+  "lufs": -23.0,
+  "peak": -10.1,
+  "bytes": 248468
+ },
+ "gasp": {
+  "layer": "effect",
+  "seconds": 0.65,
+  "lufs": -23.0,
+  "peak": -12.7,
+  "bytes": 7220
+ },
+ "count": {
+  "layer": "effect",
+  "seconds": 0.5,
+  "lufs": -23.0,
+  "peak": -9.0,
+  "bytes": 5540
+ },
+ "limit": {
+  "layer": "moment",
+  "seconds": 1.8,
+  "lufs": -20.0,
+  "peak": -9.6,
+  "bytes": 18500
+ },
+ "relief": {
+  "layer": "effect",
+  "seconds": 1.1,
+  "lufs": -23.0,
+  "peak": -14.5,
+  "bytes": 11540
+ },
+ "bonk": {
+  "layer": "moment",
+  "seconds": 1.7,
+  "lufs": -20.0,
+  "peak": -6.7,
+  "bytes": 17540
+ },
+ "munch": {
+  "layer": "effect",
+  "seconds": 1.0,
+  "lufs": -23.0,
+  "peak": -7.4,
+  "bytes": 10580
+ },
+ "call": {
+  "layer": "effect",
+  "seconds": 0.8,
+  "lufs": -23.0,
+  "peak": -5.5,
+  "bytes": 8660
+ },
+ "hush": {
+  "layer": "effect",
+  "seconds": 1.5,
+  "lufs": -23.0,
+  "peak": -7.1,
+  "bytes": 15620
+ },
+ "caught": {
+  "layer": "moment",
+  "seconds": 1.9,
+  "lufs": -20.0,
+  "peak": -12.9,
+  "bytes": 19700
+ },
+ "honest": {
+  "layer": "moment",
+  "seconds": 2.0,
+  "lufs": -20.0,
+  "peak": -10.8,
+  "bytes": 20660
+ },
+ "sly": {
+  "layer": "moment",
+  "seconds": 1.7,
+  "lufs": -20.0,
+  "peak": -11.4,
+  "bytes": 17540
+ },
+ "kick": {
+  "layer": "effect",
+  "seconds": 0.35,
+  "lufs": -23.0,
+  "peak": -8.5,
+  "bytes": 4100
+ },
+ "whoosh": {
+  "layer": "moment",
+  "seconds": 1.3,
+  "lufs": -20.0,
+  "peak": -12.5,
+  "bytes": 13700
+ },
+ "boing": {
+  "layer": "effect",
+  "seconds": 0.7,
+  "lufs": -23.0,
+  "peak": -15.6,
+  "bytes": 7700
+ },
+ "clang": {
+  "layer": "moment",
+  "seconds": 1.6,
+  "lufs": -20.0,
+  "peak": -8.2,
+  "bytes": 16580
+ },
+ "thud": {
+  "layer": "effect",
+  "seconds": 0.4,
+  "lufs": -23.0,
+  "peak": -4.1,
+  "bytes": 4580
+ },
+ "whistle": {
+  "layer": "effect",
+  "seconds": 0.7,
+  "lufs": -23.0,
+  "peak": -18.6,
+  "bytes": 7700
+ },
+ "whistle_long": {
+  "layer": "effect",
+  "seconds": 1.6,
+  "lufs": -23.0,
+  "peak": -21.7,
+  "bytes": 16580
+ },
+ "laugh": {
+  "layer": "effect",
+  "seconds": 1.7,
+  "lufs": -23.0,
+  "peak": -14.0,
+  "bytes": 17540
+ },
+ "cheer": {
+  "layer": "moment",
+  "seconds": 3.0,
+  "lufs": -20.0,
+  "peak": -10.7,
+  "bytes": 30500
+ },
+ "ting": {
+  "layer": "effect",
+  "seconds": 0.4,
+  "lufs": -23.0,
+  "peak": -9.1,
+  "bytes": 4580
+ },
+ "blub": {
+  "layer": "effect",
+  "seconds": 0.4,
+  "lufs": -23.0,
+  "peak": -11.0,
+  "bytes": 4580
+ },
+ "bubble": {
+  "layer": "effect",
+  "seconds": 0.8,
+  "lufs": -23.0,
+  "peak": -14.2,
+  "bytes": 8660
+ },
+ "flag": {
+  "layer": "effect",
+  "seconds": 1.0,
+  "lufs": -23.0,
+  "peak": -14.0,
+  "bytes": 10580
+ },
+ "pier": {
+  "layer": "loop",
+  "seconds": 36.0,
+  "lufs": -23.0,
+  "peak": -6.3,
+  "bytes": 296468
+ },
+ "plaza": {
+  "layer": "loop",
+  "seconds": 32.0,
+  "lufs": -23.0,
+  "peak": -12.8,
+  "bytes": 264404
+ },
+ "step_wood": {
+  "layer": "effect",
+  "seconds": 0.3,
+  "lufs": -23.0,
+  "peak": -5.8,
+  "bytes": 3620
+ },
+ "step_stone": {
+  "layer": "effect",
+  "seconds": 0.22,
+  "lufs": -23.0,
+  "peak": -7.9,
+  "bytes": 2900
+ },
+ "boat_land": {
+  "layer": "effect",
+  "seconds": 2.6,
+  "lufs": -23.0,
+  "peak": -7.2,
+  "bytes": 26660
+ },
+ "drink": {
+  "layer": "effect",
+  "seconds": 2.1,
+  "lufs": -23.0,
+  "peak": -18.1,
+  "bytes": 21620
+ },
+ "promenade": {
+  "layer": "loop",
+  "seconds": 47.0,
+  "lufs": -23.1,
+  "peak": -7.5,
+  "bytes": 384404
+ },
+ "arch": {
+  "layer": "loop",
+  "seconds": 43.0,
+  "lufs": -23.0,
+  "peak": -7.0,
+  "bytes": 352532
+ },
+ "belltower": {
+  "layer": "loop",
+  "seconds": 49.0,
+  "lufs": -23.6,
+  "peak": -3.0,
+  "bytes": 400532
+ },
+ "notes": {
+  "layer": "loop",
+  "seconds": 41.0,
+  "lufs": -23.1,
+  "peak": -4.0,
+  "bytes": 336404
+ },
+ "juicebar": {
+  "layer": "loop",
+  "seconds": 39.0,
+  "lufs": -23.1,
+  "peak": -4.0,
+  "bytes": 320468
+ },
+ "beach": {
+  "layer": "loop",
+  "seconds": 46.0,
+  "lufs": -23.1,
+  "peak": -8.1,
+  "bytes": 376532
+ },
+ "cliff": {
+  "layer": "loop",
+  "seconds": 51.0,
+  "lufs": -23.0,
+  "peak": -6.7,
+  "bytes": 416468
+ },
+ "jail": {
+  "layer": "loop",
+  "seconds": 45.0,
+  "lufs": -23.1,
+  "peak": -3.7,
+  "bytes": 368468
+ },
+ "crowd_walk": {
+  "layer": "loop",
+  "seconds": 37.0,
+  "lufs": -23.0,
+  "peak": -6.4,
+  "bytes": 304532
+ },
+ "step_grass": {
+  "layer": "effect",
+  "seconds": 0.36,
+  "lufs": -23.0,
+  "peak": -8.4,
+  "bytes": 4100
+ },
+ "step_sand": {
+  "layer": "effect",
+  "seconds": 0.42,
+  "lufs": -23.0,
+  "peak": -13.3,
+  "bytes": 4820
+ },
+ "step_rock": {
+  "layer": "effect",
+  "seconds": 0.34,
+  "lufs": -23.0,
+  "peak": -7.0,
+  "bytes": 4100
+ },
+ "step_ice": {
+  "layer": "effect",
+  "seconds": 0.4,
+  "lufs": -23.0,
+  "peak": -5.2,
+  "bytes": 4580
+ },
+ "boat_leave": {
+  "layer": "effect",
+  "seconds": 2.8,
+  "lufs": -23.0,
+  "peak": -5.7,
+  "bytes": 28580
+ },
+ "sit": {
+  "layer": "effect",
+  "seconds": 0.85,
+  "lufs": -23.0,
+  "peak": -12.5,
+  "bytes": 9140
+ },
+ "stand": {
+  "layer": "effect",
+  "seconds": 0.75,
+  "lufs": -23.0,
+  "peak": -10.5,
+  "bytes": 8180
+ },
+ "finished": {
+  "layer": "effect",
+  "seconds": 1.2,
+  "lufs": -23.0,
+  "peak": -13.0,
+  "bytes": 12500
+ },
+ "bell": {
+  "layer": "effect",
+  "seconds": 4.0,
+  "lufs": -23.0,
+  "peak": -12.5,
+  "bytes": 40580
+ }
+}

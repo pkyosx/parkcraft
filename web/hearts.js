@@ -1,24 +1,9 @@
 (window.renderers ??= {}).hearts = (() => {
-  const glyphs = {C: "♣", D: "♦", S: "♠", H: "♥"};
-  const suitNames = {C: "梅花", D: "方塊", S: "黑桃", H: "紅心"};
-  const rank = (card) => card.slice(0, -1);
-  const suit = (card) => card.at(-1);
-  const label = (card) => glyphs[suit(card)] + rank(card);
-
-  function element(className, text = "") {
-    const node = document.createElement("div");
-    node.className = className;
-    node.textContent = text;
-    return node;
-  }
+  const {element, known, label} = cards;
 
   function face(play, winner) {
-    const card = element(`card from-${play.seat}`);
-    if ("DH".includes(suit(play.card))) card.classList.add("red");
+    const card = cards.face(play.card, `from-${play.seat}`);
     if (play.seat === winner) card.classList.add("won");
-    card.setAttribute("role", "img");
-    card.setAttribute("aria-label", suitNames[suit(play.card)] + rank(play.card));
-    card.append(element("rank", rank(play.card)), element("suit", glyphs[suit(play.card)]));
     return card;
   }
 
@@ -69,9 +54,9 @@
       for (const play of position.trick?.plays ?? []) trick.append(face(play, position.trick.winner));
       board.replaceChildren(...seats, trick);
     },
-    action({card, cards}) {
-      const show = (name) => /^(10|[2-9JQKA])[CDSH]$/.test(name) ? label(name) : name;
-      if (Array.isArray(cards) && cards.length && cards.every((name) => typeof name === "string")) return `傳 ${cards.map(show).join("、")}`;
+    action({card, cards: passed}) {
+      const show = (name) => known(name) ? label(name) : name;
+      if (Array.isArray(passed) && passed.length && passed.every((name) => typeof name === "string")) return `傳 ${passed.map(show).join("、")}`;
       return typeof card === "string" ? `打出 ${show(card)}` : "";
     },
     step: (index, event, names) => `${names[event.seat - 1]} ${event.action === "pass" ? "傳牌" : `第 ${event.position.trick.number} 墩`}`,

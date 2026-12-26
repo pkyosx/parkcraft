@@ -143,7 +143,7 @@ func TestSecurityLargeRun(t *testing.T) {
 	}
 }
 
-// A reverse proxy may cover exactly /mcp, so no other spelling may lead there.
+// Tailscale covers exactly /mcp, so no other spelling may lead there.
 func TestSecurityEntrancePath(t *testing.T) {
 	p := openPark(t, t.TempDir())
 	token := p.issue(t, "one", "model-a")
@@ -161,16 +161,14 @@ func TestSecurityEntrancePath(t *testing.T) {
 // Viewers and other players tell avatars apart by their names.
 func TestSecurityLookalikeNames(t *testing.T) {
 	p := openPark(t, t.TempDir())
-	token := p.issue(t, "one", "model-a")
+	p.issue(t, "one", "model-a")
 	script, err := p.arena.find("reversi-corner")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{script.Name + "\u3164", script.Name + "\u2800", script.Name + "\ufe0f", "\u3164\u3164"} {
-		var up Uploaded
-		if problem := p.use(t, token, "submit_avatar", UploadInput{"reversi", name, "測試", lastLegal}, &up); problem == "" && up.Version > 0 {
-			t.Errorf("%+q was accepted; it looks like %q", name, strings.TrimRight(name, "\u3164\u2800\ufe0f"))
-			break
+	for _, name := range []string{script.Name, script.Name + "\u3164", script.Name + "\u2800", script.Name + "\ufe0f", "\u3164\u3164", "AI one", "ai one"} {
+		if _, err := p.entrants.issue(IssueInput{ID: "two", Name: name, Model: "model-a", Effort: "low"}); err == nil {
+			t.Errorf("%+q was accepted; it looks like the name of another", name)
 		}
 	}
 }

@@ -4,7 +4,8 @@ package hearts
 import (
 	"errors"
 	"slices"
-	"strings"
+
+	"ai-resort/internal/cards"
 )
 
 const (
@@ -17,45 +18,19 @@ const (
 	allTaken      = 26
 )
 
-// Card is a rank followed by a suit, such as "2C", "10H" or "QS".
-type Card string
+type Card = cards.Card
 
-const (
-	suits = "CDSH"
-	ranks = "2 3 4 5 6 7 8 9 10 J Q K A"
-)
+func Deck() []Card { return cards.Deck() }
 
-func Deck() []Card {
-	var deck []Card
-	for _, suit := range suits {
-		for rank := range strings.FieldsSeq(ranks) {
-			deck = append(deck, Card(rank+string(suit)))
-		}
-	}
-	return deck
-}
-
-var order = func() map[Card]int {
-	index := make(map[Card]int)
-	for i, card := range Deck() {
-		index[card] = i
-	}
-	return index
-}()
-
-func (c Card) suit() byte { return c[len(c)-1] }
-
-func (c Card) points() int {
+func points(c Card) int {
 	switch {
 	case c == queen:
 		return 13
-	case c.suit() == 'H':
+	case c.Suit() == 'H':
 		return 1
 	}
 	return 0
 }
-
-func compare(a, b Card) int { return order[a] - order[b] }
 
 type Play struct {
 	Seat int  `json:"seat"`
@@ -92,8 +67,7 @@ type Hand struct {
 
 // Deal gives out the shuffled deck one card at a time, starting with seat 1.
 func Deal(deck []Card) (*Hand, error) {
-	sorted := slices.SortedFunc(slices.Values(deck), compare)
-	if !slices.Equal(sorted, Deck()) {
+	if !cards.Complete(deck) {
 		return nil, errors.New("a hand needs the standard 52-card deck")
 	}
 	h := &Hand{phase: Passing}
@@ -101,7 +75,7 @@ func Deal(deck []Card) (*Hand, error) {
 		h.cards[i%Seats] = append(h.cards[i%Seats], card)
 	}
 	for seat := range h.cards {
-		slices.SortFunc(h.cards[seat], compare)
+		slices.SortFunc(h.cards[seat], cards.Compare)
 	}
 	return h, nil
 }
@@ -156,14 +130,14 @@ func (h *Hand) Counts() [Seats]int {
 
 // Pass commits three cards for the player on the left. The fourth commitment
 // exchanges the cards and gives the lead to the holder of the 2 of clubs.
-func (h *Hand) Pass(seat int, cards []Card) error {
+func (h *Hand) Pass(seat int, passed []Card) error {
 	if h.phase != Passing {
 		return errors.New("passing is over")
 	}
 	if h.Passed(seat) {
 		return errors.New("you have already passed")
 	}
-	chosen := slices.SortedFunc(slices.Values(cards), compare)
+	chosen := slices.SortedFunc(slices.Values(passed), cards.Compare)
 	if len(chosen) != PassSize || len(slices.Compact(slices.Clone(chosen))) != PassSize {
 		return errors.New("pass exactly three different cards")
 	}
@@ -183,7 +157,7 @@ func (h *Hand) Pass(seat int, cards []Card) error {
 		to := (from + 1) % Seats
 		h.received[to] = slices.Clone(h.sent[from])
 		h.cards[to] = append(h.cards[to], h.sent[from]...)
-		slices.SortFunc(h.cards[to], compare)
+		slices.SortFunc(h.cards[to], cards.Compare)
 	}
 	h.phase = Playing
 	for seat := range h.cards {
@@ -217,13 +191,13 @@ func (h *Hand) Legal(seat int) []Card {
 		return []Card{opening}
 	case trick == nil:
 		if !h.broken {
-			legal = only(func(card Card) bool { return card.suit() != 'H' })
+			legal = only(func(card Card) bool { return card.Suit() != 'H' })
 		}
 	default:
-		led := trick.Plays[0].Card.suit()
-		legal = only(func(card Card) bool { return card.suit() == led })
+		led := trick.Plays[0].Card.Suit()
+		legal = only(func(card Card) bool { return card.Suit() == led })
 		if len(legal) == 0 && trick.Number == 1 {
-			legal = only(func(card Card) bool { return card.points() == 0 })
+			legal = only(func(card Card) bool { return points(card) == 0 })
 		}
 	}
 	if len(legal) == 0 {
@@ -246,9 +220,9 @@ func (h *Hand) Play(seat int, card Card) error {
 	}
 	h.cards[seat-1] = slices.DeleteFunc(h.cards[seat-1], func(held Card) bool { return held == card })
 	trick.Plays = append(trick.Plays, Play{Seat: seat, Card: card})
-	trick.Points += card.points()
-	led := trick.Plays[0].Card.suit()
-	if card.suit() == 'H' || card == queen && led != 'S' {
+	trick.Points += points(card)
+	led := trick.Plays[0].Card.Suit()
+	if card.Suit() == 'H' || card == queen && led != 'S' {
 		h.broken = true
 	}
 	if len(trick.Plays) < Seats {
@@ -257,7 +231,7 @@ func (h *Hand) Play(seat int, card Card) error {
 	}
 	best := trick.Plays[0]
 	for _, play := range trick.Plays[1:] {
-		if play.Card.suit() == led && compare(play.Card, best.Card) > 0 {
+		if play.Card.Suit() == led && cards.Compare(play.Card, best.Card) > 0 {
 			best = play
 		}
 	}

@@ -29,7 +29,7 @@ export const SnowFloor: React.FC<P & {id: string}> = ({id, mode}) => {
 };
 export const SNOW_IDS = SNOW_CELLS.map(({id}) => id as string);
 /** 和 props.tsx 的 Harbor 同一塊看板，填上船班 */
-const Ferries: React.FC<P> = ({mode}) => <FerryBoard x={-120} y={-196} scale={0.42} w={340} maxRows={2} title="船班" mode={mode === 'day' ? 'day' : 'dusk'} theme={mode === 'night' ? {board: '#120f2e', row: '#221d48', frame: '#3b2d70'} : undefined} rows={[{time: '下一班', to: '入口島', status: '靠岸', tone: 'mint'}, {time: '再下班', to: '黑白棋島', status: '候船'}]} />;
+const Ferries: React.FC<P> = ({mode}) => <><path d="M-154 -204V-112M-86 -204V-112" stroke={WOOD[mode].dark} strokeWidth={10} strokeLinecap="round" /><FerryBoard x={-120} y={-196} scale={0.42} w={340} maxRows={2} title="船班" mode={mode === 'day' ? 'day' : 'dusk'} theme={mode === 'night' ? {board: '#120f2e', row: '#221d48', frame: '#3b2d70'} : undefined} rows={[{to: '免費搭乘　往入口島'}, {to: '海風很大　抓好帽子'}]} /></>;
 /** 掛在棚子正面，排隊的人才擋不到 */
 const CocoaSign: React.FC<P> = ({mode}) => <><rect x={-62} y={-209} width={124} height={34} rx={9} fill={signBoard(mode)} stroke={WOOD[mode].dark} strokeWidth={4} /><Ink x={0} y={-184} size={22} fill="#4b2f6e">熱可可</Ink></>;
 export const SnowScene: React.FC<P & {id: string}> = ({id, mode}) => { const {Things} = SNOW_CELLS.find((q) => q.id === id)!; return <><Things mode={mode} />{id === 'pier' && <Ferries mode={mode} />}{id === 'cocoa' && <CocoaSign mode={mode} />}</>; };
@@ -38,9 +38,11 @@ const at = SEATS.snow, own = (id: string) => (at[id] ?? []) as unknown as Seat[]
 const stand = (list: [number, number, boolean?][]): Seat[] => list.map(([x, y, flip]) => ({kind: 'stand', x, y, ...(flip && {flip})}));
 export const SNOW_SEATS: Record<string, Seat[]> = {
   pines: [...bench(14, -116), ...bench(-60, -26, 82), ...stand([[-126, -20], [58, -34, true], [112, -14], [168, -20, true], [96, -84], [-128, -92]])],
-  bigtree: own('bigtree').map((seat) => ({...seat, ...(seat.x > 0 && {flip: true})})),
+  // 圍著大聖誕樹站一圈
+  bigtree: stand([[-178, -100], [-164, -50], [-108, -10], [-38, -3], [38, -3, true], [108, -10, true], [166, -48, true], [180, -102, true]]),
   cabin: [...bench(-118, -20, 76), ...bench(78, -20, 76), ...stand([[-36, -12], [12, -16, true], [150, -16, true], [-178, -40], [182, -58, true]])],
-  snowmen: stand([[-176, -30], [-132, -12], [-18, -14], [28, -20, true], [146, -10], [186, -38, true], [6, -66]]),
+  // 左邊兩位站高一點：下一格碼頭的船班牌會蓋住 y > -35
+  snowmen: stand([[-178, -66], [-126, -66], [-6, -14], [42, -20, true], [146, -10], [186, -38, true], [6, -66]]),
   rink: [...own('rink'), ...([[-76, -106], [16, -92], [-150, -118], [38, -142]] as [number, number][]).map(([x, y], n) => ({kind: 'skate', x, y, ...(n % 2 && {flip: true})} as Seat)), ...ground([[-186, -14], [180, -10]]), ...stand([[-120, -4], [116, -4, true]])],
   cocoa: group(1),
   sledhill: [...own('sledhill'), ...stand([[-150, -8], [-104, -14, true], [-20, -10], [36, -6, true], [92, -4]]), ...ground([[-64, -14]])],

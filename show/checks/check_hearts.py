@@ -2,6 +2,7 @@
 import sys,glob,json,time
 from playwright.sync_api import sync_playwright
 eng,port,mid=sys.argv[1:4]; U=f"http://127.0.0.1:{port}/hearts"; M=json.load(open(f"games/{mid}.json")); G=M["events"]
+OVER=("獲勝","贏了","並列第一","自己變成 0 分","一張都沒漏","牠 0 分")
 J="""()=>{const m=document.querySelector('.move'),o=['bottom','left','top','right'],b=document.querySelector('.stage svg[role=img][aria-label=傷心小棧牌桌]');return {step:+m.dataset.step,frame:+m.dataset.frame,line:(document.querySelector('.bubble:not(.quiet)')?.textContent??''),status:document.querySelector('.status').textContent,points:o.map(p=>+document.querySelector('.plate.'+p+' b').textContent),hands:[1,2,3,4].map(s=>b.querySelectorAll(`[data-hand="${s}"] > g > g`).length),cards:[...b.querySelectorAll('[data-card]')].map(e=>[+e.dataset.seat,e.dataset.card,e.querySelector('text')?.textContent??'']),ov:document.documentElement.scrollWidth-innerWidth}}"""
 with sync_playwright() as p:
     b=getattr(p,eng).launch()
@@ -22,14 +23,14 @@ with sync_playwright() as p:
                 if s["frame"]<36 and any(r!=c[:-1] for _,c,r in s["cards"]): err.append(("rank",s["cards"]))
                 if s["frame"]<36: full.add(k)
                 if s["hands"]!=q["card_counts"]: err.append(("hands",s["hands"],q["card_counts"]))
-                over="結束" in s["line"] or "收下全部" in s["line"]
+                over=any(x in s["line"] for x in OVER)
                 want=q["scores"] if over else q["points_taken"] if not win or s["frame"]>=45 else G[k-1]["position"]["points_taken"]
                 if (not win or s["frame"]>=45 or s["frame"]<43) and s["points"]!=want and not(k==56 and s["points"]==q["scores"]): err.append(("points",s["points"],want))
                 seen.add(k)
             if e["action"]=="pass" and k<4 and s["frame"]>=19:
                 want=[10 if x else 13 for x in q["passed"]]; seen.add(k)
                 if s["hands"]!=want: err.append(("pass",s["hands"],want))
-            if k<56 and ("結束" in s["line"] or "收下全部" in s["line"]): err.append("spoiler")
+            if k<56 and any(x in s["line"] for x in OVER): err.append("spoiler")
             if err: bad+=1; print(k,s["frame"],err) if bad<8 else None
             if s["line"] and (not lines or lines[-1][1]!=s["line"]): lines.append((k,s["line"]))
         if S[0]["step"]==56 and S[1]["step"]==56 and "共" in S[0]["status"] and "共" in S[1]["status"]: break

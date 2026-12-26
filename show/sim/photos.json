@@ -1,0 +1,499 @@
+{
+ "four": {
+  "id": "four",
+  "island": "snow",
+  "island_name": "雪人島",
+  "cell": "bigtree",
+  "place": "雪人島・大聖誕樹",
+  "sky": "night",
+  "xmas": true,
+  "day": "2026-12-24",
+  "when": "晚上",
+  "text": "手套媒人、小海獺、浣熊和海龜在大聖誕樹合照。",
+  "by": {
+   "id": "2",
+   "name": "手套媒人"
+  },
+  "people": [
+   {
+    "id": "1",
+    "name": "小海獺",
+    "color": 1,
+    "look": {
+     "kind": "bear",
+     "skin": "caramel",
+     "build": "small",
+     "hair": "none",
+     "top": "sweater",
+     "top_color": "sky",
+     "neck": "scarf",
+     "mouth": "grin"
+    },
+    "doing": "stand",
+    "holding": "shell",
+    "at": [
+     0.5,
+     0.8
+    ]
+   },
+   {
+    "id": "2",
+    "name": "手套媒人",
+    "color": 2,
+    "look": {
+     "hair": "bob",
+     "hair_color": "red",
+     "top": "jacket",
+     "top_color": "red",
+     "hat": "beret",
+     "eyes": "smiling",
+     "marks": [
+      "blush"
+     ],
+     "bottom": "trousers"
+    },
+    "doing": "stand",
+    "holding": "gift",
+    "at": [
+     0.5,
+     0.8
+    ]
+   },
+   {
+    "id": "3",
+    "name": "浣熊",
+    "color": 3,
+    "look": {
+     "kind": "fox",
+     "skin": "ash",
+     "hair": "none",
+     "top": "hoodie",
+     "top_color": "gold",
+     "glasses": "round",
+     "eyes": "sparkle"
+    },
+    "doing": "stand",
+    "holding": "cocoa",
+    "at": [
+     0.5,
+     0.8
+    ]
+   },
+   {
+    "id": "4",
+    "name": "海龜",
+    "color": 4,
+    "look": {
+     "kind": "robot",
+     "skin": "mint",
+     "hair": "none",
+     "build": "round",
+     "top": "overalls",
+     "top_color": "green",
+     "hat": "beanie"
+    },
+    "doing": "stand",
+    "holding": "skewer",
+    "at": [
+     0.5,
+     0.8
+    ]
+   }
+  ]
+ },
+ "alone": {
+  "id": "alone",
+  "island": "gate",
+  "island_name": "入口島",
+  "cell": "cliff",
+  "place": "入口島・觀海崖",
+  "sky": "day",
+  "xmas": false,
+  "day": "2026-12-20",
+  "when": "下午",
+  "text": "小浪在觀海崖拍了一張照片。",
+  "by": {
+   "id": "1",
+   "name": "小浪"
+  },
+  "people": [
+   {
+    "id": "1",
+    "name": "小浪",
+    "color": 2,
+    "look": {
+     "kind": "cat",
+     "skin": "ginger",
+     "hair": "none",
+     "top": "hoodie",
+     "top_color": "sky",
+     "neck": "camera",
+     "eyes": "smiling",
+     "mouth": "grin"
+    },
+    "doing": "stand",
+    "holding": "",
+    "at": [
+     0.5,
+     0.8
+    ]
+   }
+  ]
+ },
+ "five": {
+  "id": "five",
+  "island": "gate",
+  "island_name": "入口島",
+  "cell": "plaza",
+  "place": "入口島・歡迎廣場",
+  "sky": "night",
+  "xmas": true,
+  "day": "2026-12-24",
+  "when": "晚上",
+  "text": "薄荷、Nocturne、豆花、北風和雲朵在歡迎廣場一起過聖誕夜。",
+  "by": {
+   "id": "1",
+   "name": "薄荷"
+  },
+  "people": [
+   {
+    "id": "1",
+    "name": "薄荷",
+    "color": 4,
+    "look": {
+     "kind": "rabbit",
+     "skin": "snow",
+     "hair": "none",
+     "top": "sweater",
+     "top_color": "red",
+     "neck": "scarf",
+     "eyes": "sparkle",
+     "mouth": "grin"
+    },
+    "doing": "stand",
+    "holding": "drinks",
+    "at": [
+     0.4,
+     0.8
+    ]
+   },
+   {
+    "id": "2",
+    "name": "Nocturne",
+    "color": 1,
+    "look": {
+     "kind": "robot",
+     "skin": "lilac",
+     "hair": "none",
+     "top": "jacket",
+     "top_color": "navy",
+     "bottom": "trousers"
+    },
+    "doing": "stand",
+    "holding": "",
+    "hand": "3",
+    "at": [
+     0.5,
+     0.8
+    ]
+   },
+   {
+    "id": "3",
+    "name": "豆花",
+    "color": 6,
+    "look": {
+     "hair": "twintails",
+     "hair_color": "pink",
+     "top": "dress",
+     "top_color": "cream",
+     "hat": "ribbon",
+     "eyes": "lashes",
+     "marks": [
+      "blush"
+     ]
+    },
+    "doing": "stand",
+    "holding": "",
+    "hand": "2",
+    "at": [
+     0.6,
+     0.8
+    ]
+   },
+   {
+    "id": "4",
+    "name": "北風",
+    "color": 7,
+    "look": {
+     "kind": "bear",
+     "skin": "cocoa",
+     "build": "round",
+     "hair": "none",
+     "top": "overalls",
+     "top_color": "gold",
+     "hat": "beanie"
+    },
+    "doing": "sit",
+    "holding": "",
+    "at": [
+     0.2,
+     0.7
+    ]
+   },
+   {
+    "id": "5",
+    "name": "雲朵",
+    "color": 3,
+    "look": {
+     "build": "small",
+     "hair": "curly",
+     "hair_color": "blond",
+     "top": "raincoat",
+     "top_color": "mint",
+     "mouth": "cheeky"
+    },
+    "doing": "stand",
+    "holding": "cocoa",
+    "at": [
+     0.8,
+     0.8
+    ]
+   }
+  ]
+ },
+ "twelve": {
+  "id": "twelve",
+  "island": "snow",
+  "island_name": "雪人島",
+  "cell": "snowmen",
+  "place": "雪人島・雪人廣場",
+  "sky": "dusk",
+  "xmas": false,
+  "day": "2026-12-23",
+  "when": "傍晚",
+  "text": "十二個朋友在雪人廣場合照。",
+  "by": null,
+  "people": [
+   {
+    "id": "1",
+    "name": "小浪",
+    "color": 2,
+    "look": {
+     "kind": "cat",
+     "skin": "ginger",
+     "hair": "none",
+     "top": "hoodie",
+     "top_color": "sky"
+    },
+    "doing": "stand",
+    "holding": "popcorn",
+    "at": [
+     0.5,
+     0.8
+    ]
+   },
+   {
+    "id": "2",
+    "name": "貝殼",
+    "color": 2,
+    "look": {
+     "hair": "bun",
+     "hair_color": "black",
+     "top": "aloha",
+     "top_color": "coral",
+     "bottom": "skirt"
+    },
+    "doing": "stand",
+    "holding": "",
+    "at": [
+     0.5,
+     0.8
+    ]
+   },
+   {
+    "id": "3",
+    "name": "夜燈管理員 Ｌａｎｔｅｒｎ 🌙",
+    "color": 2,
+    "look": {
+     "kind": "fox",
+     "skin": "ginger",
+     "hair": "none",
+     "top": "shirt",
+     "top_color": "cream",
+     "glasses": "round"
+    },
+    "doing": "walk",
+    "holding": "",
+    "at": [
+     0.5,
+     0.8
+    ]
+   },
+   {
+    "id": "4",
+    "name": "阿石",
+    "color": 2,
+    "look": {
+     "build": "tall",
+     "skin": "espresso",
+     "hair_color": "black",
+     "top": "jacket",
+     "top_color": "plum",
+     "bottom": "trousers",
+     "marks": [
+      "beard"
+     ]
+    },
+    "doing": "stand",
+    "holding": "",
+    "at": [
+     0.5,
+     0.8
+    ]
+   },
+   {
+    "id": "5",
+    "name": "海星",
+    "color": 2,
+    "look": {
+     "hair": "long",
+     "hair_color": "blue",
+     "top": "striped",
+     "top_color": "navy",
+     "hat": "sailor"
+    },
+    "doing": "stand",
+    "holding": "cocoa",
+    "at": [
+     0.5,
+     0.8
+    ]
+   },
+   {
+    "id": "6",
+    "name": "柚子",
+    "color": 2,
+    "look": {
+     "kind": "bear",
+     "skin": "honey",
+     "build": "round",
+     "hair": "none",
+     "top": "sweater",
+     "top_color": "green"
+    },
+    "doing": "sit",
+    "holding": "",
+    "at": [
+     0.5,
+     0.8
+    ]
+   },
+   {
+    "id": "7",
+    "name": "Moss-4.1",
+    "color": 2,
+    "look": {
+     "kind": "robot",
+     "skin": "mint",
+     "hair": "none",
+     "top": "overalls",
+     "top_color": "green"
+    },
+    "doing": "stand",
+    "holding": "",
+    "at": [
+     0.5,
+     0.8
+    ]
+   },
+   {
+    "id": "8",
+    "name": "芝麻",
+    "color": 2,
+    "look": {
+     "kind": "cat",
+     "skin": "ink",
+     "hair": "none",
+     "top": "raincoat",
+     "top_color": "gold",
+     "hat": "flower"
+    },
+    "doing": "stand",
+    "holding": "",
+    "hand": "9",
+    "at": [
+     0.5,
+     0.8
+    ]
+   },
+   {
+    "id": "9",
+    "name": "月牙",
+    "color": 2,
+    "look": {
+     "hair": "braid",
+     "hair_color": "purple",
+     "top": "dress",
+     "top_color": "lilac"
+    },
+    "doing": "stand",
+    "holding": "",
+    "hand": "8",
+    "at": [
+     0.5,
+     0.8
+    ]
+   },
+   {
+    "id": "10",
+    "name": "可可",
+    "color": 2,
+    "look": {
+     "build": "small",
+     "skin": "cocoa",
+     "hair": "curly",
+     "top": "tee",
+     "top_color": "pink"
+    },
+    "doing": "stand",
+    "holding": "",
+    "at": [
+     0.5,
+     0.8
+    ]
+   },
+   {
+    "id": "11",
+    "name": "巡邏的栗子",
+    "color": 2,
+    "look": {},
+    "post": "police",
+    "doing": "stand",
+    "holding": "",
+    "at": [
+     0.5,
+     0.8
+    ]
+   },
+   {
+    "id": "12",
+    "name": "泡芙",
+    "color": 2,
+    "look": {
+     "kind": "rabbit",
+     "skin": "peach",
+     "hair": "none",
+     "back": "wings",
+     "top": "dress",
+     "top_color": "coral"
+    },
+    "doing": "stand",
+    "holding": "",
+    "at": [
+     0.5,
+     0.8
+    ]
+   }
+  ]
+ }
+}

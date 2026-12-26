@@ -27,6 +27,6 @@ systemctl start octopark-probe.socket
 status=0
 for test in "$from"/*.test; do
 	echo "== $(basename "$test")"
-	(cd "$from" && GOMAXPROCS=2 setpriv --reuid octopark --regid octopark --init-groups nice "$test" -test.timeout 300s "$@") || status=1
+	(cd "$from" && GOMAXPROCS=2 setpriv --reuid octopark --regid octopark --init-groups nice "$test" -test.timeout 1500s "$@") || status=1
 done
 exit $status

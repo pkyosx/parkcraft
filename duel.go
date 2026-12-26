@@ -135,7 +135,7 @@ func (l loaded) play(view map[string]any, check func(any) error) avatar.Outcome 
 
 func (j *Job) release() (Release, error) {
 	game := j.Game
-	rules, err := decodeRules(game.Kind, j.Rules)
+	rules, err := kindOf(game.Kind).rules(j.Rules)
 	game.Rules, game.Spec = rules, j.Spec
 	return game, err
 }
@@ -240,6 +240,16 @@ func (j *Job) hash(log Log) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// shown is the job for accounts of a match that people read, never for scripts.
+func (j *Job) shown() *Job {
+	told := *j
+	told.Avatars = make([]AvatarRef, len(j.Avatars))
+	for i, ref := range j.Avatars {
+		told.Avatars[i] = ref.shown()
+	}
+	return &told
+}
+
 // rebuild replays the first steps of a log on a fresh table.
 func (j *Job) rebuild(id string, log Log, steps int, at time.Time) (contested, error) {
 	game, err := j.release()
@@ -339,17 +349,4 @@ func (f flushing) Write(p []byte) (int, error) {
 		err = f.Flush()
 	}
 	return n, err
-}
-
-func decodeRules(kind string, raw json.RawMessage) (any, error) {
-	if kind == heartsKind {
-		var rules HeartsRules
-		err := json.Unmarshal(raw, &rules)
-		return rules, err
-	}
-	var rules Rules
-	if err := json.Unmarshal(raw, &rules); err != nil {
-		return nil, err
-	}
-	return rules, rules.validate()
 }

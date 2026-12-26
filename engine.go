@@ -126,6 +126,7 @@ type Event struct {
 	Flipped []Cell    `json:"flipped,omitempty"`
 	Turn
 	Position Position `json:"position"`
+	Moment   *Moment  `json:"moment,omitempty"`
 }
 
 type Match struct {
@@ -143,6 +144,8 @@ type Match struct {
 	Ranking      bool           `json:"ranking,omitempty"`
 	// Show is live or exhibition for a match that was shown on a table.
 	Show string `json:"show,omitempty"`
+	// Cast is who played, as viewers saw them.
+	Cast []LivePlayer `json:"cast,omitempty"`
 
 	reversi *reversi.Game
 	// release is the version the table opened with, even if a newer one is out.

@@ -6,7 +6,7 @@ import {Card, Suit} from './cards';
 import {Palm} from './island-base';
 import {GlowDot, LEAF, PaperLamp, Rock, StoneLamp, WOOD, lampLevel, pick, shade, tone} from './kit';
 import {Bench, Ink} from './props';
-import {Bush, Fireflies, Jetty, Juices, Num, PIER_SEATS, Popcorn, Stall, Tree, bench, cardTable, ground, group, tableClear, tableSeats} from './scenery';
+import {ABOVE_BOARD, Bush, Fireflies, Jetty, Juices, Num, PIER_SEATS, Popcorn, Stall, Tree, bench, cardTable, ground, group, tableClear, tableSeats} from './scenery';
 import type {Clear, P, Seat, Table} from './scenery';
 
 const heart = 'M0 34C-46 4 -42 -34 -16 -34Q-4 -34 0 -20Q4 -34 16 -34C42 -34 46 4 0 34Z';
@@ -50,7 +50,7 @@ const SCENES: Record<string, React.FC<P>> = {
   spadetable: ({mode}) => <><Tree x={-164} y={-168} s={0.6} mode={mode} /><StoneLamp x={176} y={-150} s={0.9} mode={mode} /><Num n={2} x={86} y={-190} mode={mode} /></>,
   moontable: ({mode}) => <><Palm x={-168} y={-160} s={0.56} sway={-3} leaf={LEAF[mode].a} /><Rock x={186} y={-160} w={56} mode={mode} /><StoneLamp x={136} y={-168} s={0.85} mode={mode} /><Num n={3} x={86} y={-190} mode={mode} />{[[-120, -30], [150, -110], [-190, -100]].map(([a, b]) => <path key={a} transform={`translate(${a} ${b})`} d="M0 6L-10 -4Q-6 -12 0 -10Q6 -12 10 -4Z" fill={tone('#ffc9b0', mode)} />)}</>,
   snacks: ({mode}) => <><Stall x={-100} name="草莓汁" color="#d84f55" mode={mode}><Juices colors={['#e8586a', '#ff8a94', '#e8586a', '#ff8a94']} /></Stall><Stall x={100} name="爆米花" color="#7a2c4a" mode={mode}><Popcorn mode={mode} /></Stall><g transform="translate(0 -206)"><path d="M0 126V-14" stroke={WOOD[mode].dark} strokeWidth={6} /><rect x={-47} y={-34} width={94} height={26} rx={8} fill="#4a1c38" /><Ink x={0} y={-15} size={17} fill="#ffe2ea">專治傷心</Ink></g></>,
-  pier: ({mode}) => <Jetty mode={mode} title="船班" sail="#ffd9dd" rows={[{time: '下一班', to: '黑白棋島', status: '靠岸', tone: 'mint'}, {time: '再下班', to: '入口島', status: '候船'}]} />,
+  pier: ({mode}) => <Jetty mode={mode} title="船班" sail="#ffd9dd" rows={[{to: '免費搭乘　往入口島'}, {to: '海風很大　抓好帽子'}]} />,
   picnic: ({mode}) => {
     const a = tone('#d84f55', mode), b = tone('#fff4dc', mode);
     return <>
@@ -67,7 +67,7 @@ export const HeartsCell: React.FC<{id: string; mode: P['mode']}> = ({id, mode}) 
 export const HEARTS_TABLES: Record<string, Table> = {hearttable: cardTable('heart'), spadetable: cardTable('spade'), moontable: cardTable('moon')};
 export const HEARTS_SEATS: Record<string, Seat[]> = {
   ...Object.fromEntries(Object.entries(HEARTS_TABLES).map(([id, table]) => [id, tableSeats(table)])),
-  balloon: [...ground([[-120, -40], [134, -58]]), ...group(2)], tentdoor: group(0), backstage: group(1), signup: group(2), snacks: group(0), pier: PIER_SEATS,
+  balloon: [...ground([[-120, -40], [134, -58]]), ...group(2)], tentdoor: group(0), backstage: group(1), signup: ABOVE_BOARD, snacks: group(0), pier: PIER_SEATS,
   picnic: [...ground([[-102, -110], [-70, -66], [26, -66], [96, -96]], -20), ...bench(-150, -140, 78), {kind: 'stand', x: -166, y: -26}, {kind: 'stand', x: 154, y: -20, flip: true}, {kind: 'stand', x: 98, y: -14}, {kind: 'stand', x: -30, y: -10}, {kind: 'stand', x: 190, y: -84, flip: true}],
 };
 export const HEARTS_CLEAR: Record<string, Clear[]> = {

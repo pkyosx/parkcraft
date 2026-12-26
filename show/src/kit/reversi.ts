@@ -3,7 +3,7 @@ export type Color = 'B' | 'W';
 /** 盤面：8 個字串，每個 8 字元；'.' 空格、'B' 黑、'W' 白。座標 x、y 皆從 1 開始，左上角為 (1,1) */
 export type Cells = string[];
 export type Pt = [number, number];
-export type Move = {x: number; y: number; color: Color; flips: Pt[]; /** 棋子從哪裡飛來（棋盤 800 單位座標）；不給就直接落下 */ from?: Pt};
+export type Move = {x: number; y: number; color: Color; flips: Pt[]; /** 每顆從落盤後第幾格開始翻，順序同 flips；沒給就由近到遠 */ starts?: number[]; /** 棋子從哪裡飛來（棋盤 800 單位座標）；不給就直接落下 */ from?: Pt};
 
 export const START: Cells = ['........', '........', '........', '...WB...', '...BW...', '........', '........', '........'];
 export const at = (b: Cells, x: number, y: number) => b[y - 1]?.[x - 1];

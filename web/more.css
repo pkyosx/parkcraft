@@ -1,0 +1,14 @@
+/* What viewers can do with a resident they have picked. It brings everything it needs, for it is on pages with styles of their own. */
+.more, .hello { display: grid; gap: 6px; min-width: 0; }
+.more { margin-top: 8px; color: #fff4dc; line-height: 1.5; }
+.more *, .more { box-sizing: border-box; }
+.more p { margin: 0; }
+.more-parts { display: flex; flex-wrap: wrap; gap: 8px; }
+.more button { min-height: 44px; margin: 0; padding: 8px 16px; border: 0; border-radius: 22px; background: #37315f; color: #fff4dc; font: inherit; font-weight: 700; cursor: pointer; }
+.more button[aria-expanded="true"] { background: #ffc862; color: #231b1e; }
+.more button:focus-visible, .more summary:focus-visible { outline: 3px solid #ffc862; outline-offset: 2px; }
+.hello [role=status] { font-weight: 700; color: #ffc862; }
+.hello [role=status]:empty { display: none; }
+.hello summary { min-height: 44px; padding: 10px 4px; font-weight: 700; cursor: pointer; }
+.hello details > div { display: grid; gap: 6px; }
+.hello details button { min-width: 0; padding: 8px 14px; font-weight: 400; text-align: left; white-space: normal; overflow-wrap: anywhere; }

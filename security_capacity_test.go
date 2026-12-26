@@ -13,7 +13,7 @@ func (p *park) watches(address, browser, cookie string) int {
 	req.Header.Set("X-Forwarded-For", address)
 	req.Header.Set("User-Agent", browser)
 	if cookie != "" {
-		req.AddCookie(&http.Cookie{Name: viewerCookie, Value: cookie})
+		req.AddCookie(&http.Cookie{Name: guardedCookie, Value: cookie})
 	}
 	answer := httptest.NewRecorder()
 	fromPublicPort(p.handler).ServeHTTP(answer, req)
@@ -61,11 +61,12 @@ func TestSecurityOneCustomerDoesNotFillThePark(t *testing.T) {
 // is given up between two shows, not in the middle of one.
 func TestSecurityEarlierCrowdDoesNotEndThisShow(t *testing.T) {
 	p := openPark(t, t.TempDir())
-	p.limit(t, func(m *Capacity) { m.Viewers = 8 })
+	const half = 2 * fairShare
+	p.limit(t, func(m *Capacity) { m.Viewers = 2 * half })
 	ends := p.clock.Add(time.Minute)
 	p.arena.stage.audience.showEnds = func() time.Time { return ends }
 	line := func() (in int) {
-		for n := range 6 {
+		for n := range half {
 			if p.watches("198.51.100.9", fmt.Sprint("browser ", n), "") == 200 {
 				in++
 			}
@@ -73,12 +74,12 @@ func TestSecurityEarlierCrowdDoesNotEndThisShow(t *testing.T) {
 		return in
 	}
 	others := func() (last int) {
-		for n := range 3 {
+		for n := range half + 1 {
 			last = p.watches(fmt.Sprintf("203.0.113.%d", n), "Safari", "")
 		}
 		return last
 	}
-	if in, code := line(), others(); in != 6 || code != 503 {
+	if in, code := line(), others(); in != half || code != 503 {
 		t.Fatal("the park is not full", in, code)
 	}
 	// The others give up. The line is at another show when a new crowd comes.
@@ -98,15 +99,15 @@ func TestSecurityEarlierCrowdDoesNotEndThisShow(t *testing.T) {
 	if code := others(); code != 503 {
 		t.Fatal("the park is not full again", code)
 	}
-	if in := line(); in != 6 {
-		t.Error("only", in, "of 6 could watch this show to its end")
+	if in := line(); in != half {
+		t.Error("only", in, "of", half, "could watch this show to its end")
 	}
 	for p.clock.Before(ends) {
 		p.clock = p.clock.Add(20 * time.Second)
 		others()
 		line()
 	}
-	if held := p.arena.stage.audience.of("198.51.100.9"); held > 5 {
+	if held := p.arena.stage.audience.of("198.51.100.9"); held > fairShare {
 		t.Error("the line kept", held, "places after the show")
 	}
 }

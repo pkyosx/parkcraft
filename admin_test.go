@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	consoleHost  = "127.0.0.1:8081"
+	consoleHost  = "127.0.0.1:18753"
 	testPassword = "correct horse battery"
 )
 
@@ -28,7 +28,12 @@ type console struct {
 
 func openConsole(t *testing.T) *console {
 	t.Helper()
-	c := &console{park: openPark(t, t.TempDir()), file: filepath.Join(t.TempDir(), "admin.json")}
+	return consoleOf(t, openPark(t, t.TempDir()))
+}
+
+func consoleOf(t *testing.T, p *park) *console {
+	t.Helper()
+	c := &console{park: p, file: filepath.Join(t.TempDir(), "admin.json")}
 	if err := setAdminPassword(strings.NewReader(testPassword+"\n"), c.file); err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +42,7 @@ func openConsole(t *testing.T) *console {
 }
 
 func (c *console) restart() {
-	c.handler = newAdmin(c.Resort, AdminConfig{Host: consoleHost, PasswordFile: c.file, BackupFile: c.file + ".backup", People: []string{"Alice", "Bob"}}).handler()
+	c.handler = newAdmin(c.Resort, AdminConfig{Host: consoleHost, PasswordFile: c.file, BackupFile: c.file + ".backup", People: []string{"Alice", "Bob"}, Helper: "Helper"}).handler()
 }
 
 func (c *console) send(method, path, body string, change func(*http.Request)) *httptest.ResponseRecorder {
@@ -110,8 +115,8 @@ func TestAdminLogin(t *testing.T) {
 		t.Error("a refused request had an effect")
 	}
 	expect("a proper request", c.send("POST", "sign-ups/pause", "", nil).Code, 200)
-	c.clock = c.clock.Add(sessionLife)
-	expect("after eight hours", c.send("GET", "summary", "", nil).Code, 401)
+	c.clock = c.clock.Add(ownerLife)
+	expect("after a week without use", c.send("GET", "summary", "", nil).Code, 401)
 	expect("again", c.login(t, testPassword), 200)
 	if err := setAdminPassword(strings.NewReader("another long password"), c.file); err != nil {
 		t.Fatal(err)
@@ -258,26 +263,29 @@ func TestAdminQueue(t *testing.T) {
 		c.get(t, "queue", &list)
 		return slices.DeleteFunc(list.Queue, func(q QueueItem) bool { return q.Status != status || q.Kind != liveShow })
 	}
-	for _, id := range []string{"one", "two", "three", "four"} {
+	for _, id := range []string{"one", "two", "three", "four", "five", "six", "seven", "eight"} {
 		c.enter(t, id, "reversi")
 	}
 	act("sign-ups/pause", "", 200)
 	c.pass(t, 5*time.Second)
 	var s summaryAnswer
-	if c.get(t, "summary", &s); !s.Live.Paused || s.Live.Queued != 4 || s.Live.Longest != 5 || len(queue(inQueue)) != 4 {
+	if c.get(t, "summary", &s); !s.Live.Paused || s.Live.Queued != 8 || s.Live.Longest != 5 || len(queue(inQueue)) != 8 {
 		t.Fatal(text(s))
 	}
 	c.wait(t, "one", playing)
+	c.pass(t, 5*time.Second)
 	waiting, on := queue(scheduled), queue(playing)
-	if len(waiting) != 1 || len(on) != 1 || !waiting[0].Cancel || waiting[0].Starts == nil || on[0].Cancel || len(on[0].Players) != 2 || on[0].Players[0].Score != nil {
+	if len(waiting) != 1 || len(on) != guestTables || !waiting[0].Cancel || waiting[0].Starts == nil || on[0].Cancel || len(on[0].Players) != 2 || on[0].Players[0].Score != nil {
 		t.Fatal(text(waiting), text(on))
 	}
 	act("shows/"+on[0].ID+"/cancel", "", 409)
 	act("shows/"+waiting[0].ID+"/cancel", "", 200)
 	act("settings/at_once", `{"value":3}`, 200)
 	act("settings/per_game", `{"value":2}`, 200)
-	act("settings/at_once", `{"value":21}`, 409)
-	if c.get(t, "summary", &s); s.Live.AtOnce != 3 || s.Live.PerGame != 2 || s.Live.Queued != 2 || s.Live.Playing != 1 {
+	act("settings/at_once", `{"value":9}`, 409)
+	act("settings/notice", `{"value":0}`, 200)
+	act("settings/notice", `{"value":61}`, 409)
+	if c.get(t, "summary", &s); s.Live.AtOnce != 3 || s.Live.PerGame != 2 || s.Live.Queued != 2 || s.Live.Playing != guestTables {
 		t.Error(text(s))
 	}
 	act("entrants/one/block", "", 200)
@@ -294,7 +302,7 @@ func TestAdminQueue(t *testing.T) {
 	for _, a := range slices.Backward(record.Log) {
 		got = append(got, fmt.Sprintf("%s %v", a.Action, a.OK))
 	}
-	if want := "登入 true,暫停報名 true,取消場次 false,取消場次 true,調整設定 true,調整設定 true,調整設定 false,停用 AI true,停用 AI false,恢復 AI true,恢復報名 true,登入 true"; strings.Join(got, ",") != want {
+	if want := "登入 true,暫停報名 true,取消場次 false,取消場次 true,調整設定 true,調整設定 true,調整設定 false,調整設定 true,調整設定 false,停用 AI true,停用 AI false,恢復 AI true,恢復報名 true,登入 true"; strings.Join(got, ",") != want {
 		t.Error(got)
 	}
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {

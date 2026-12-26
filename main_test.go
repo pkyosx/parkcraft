@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -73,7 +75,7 @@ func TestAddTool(t *testing.T) {
 }
 
 func TestResortProtect(t *testing.T) {
-	for _, game := range []string{"lighthouse", "reversi", "hearts"} {
+	for _, game := range []string{"lighthouse", "reversi", "hearts", "ninetynine", "armies"} {
 		r := newResort()
 		view, err := r.open("p1", game)
 		if err != nil {
@@ -137,6 +139,47 @@ func TestAsset(t *testing.T) {
 			t.Error(file, "after a change:", other.Code, other.Body.Len())
 		}
 	}
+
+	ask := func(method, file string, header ...string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, "/"+strings.TrimSuffix(file, "index.html"), nil)
+		for n := 0; n < len(header); n += 2 {
+			req.Header.Set(header[n], header[n+1])
+		}
+		answer := httptest.NewRecorder()
+		asset(file)(answer, req)
+		return answer
+	}
+	for _, file := range []string{"index.html", "show.js", "grid.js", "show.css", "privacy.html"} {
+		plain, packed := ask("GET", file), ask("GET", file, "Accept-Encoding", "gzip, br")
+		size := packed.Body.Len()
+		if packed.Header().Get("Content-Encoding") != "gzip" || packed.Header().Get("Content-Length") != strconv.Itoa(size) || size >= plain.Body.Len() {
+			t.Error(file, "is not packed", packed.Header(), size)
+		}
+		reader, err := gzip.NewReader(packed.Body)
+		if err != nil {
+			t.Fatal(file, err)
+		}
+		if body, err := io.ReadAll(reader); err != nil || string(body) != plain.Body.String() {
+			t.Error(file, "is another one when packed", err)
+		}
+		for _, header := range []string{"ETag", "Content-Type", "Cache-Control", "Vary"} {
+			if one := plain.Header().Get(header); one == "" || one != packed.Header().Get(header) {
+				t.Error(file, header, "changes when packed", plain.Header(), packed.Header())
+			}
+		}
+		if plain.Header().Get("Content-Encoding") != "" {
+			t.Error(file, "is packed for somebody who did not ask")
+		}
+		if again := ask("GET", file, "Accept-Encoding", "gzip", "If-None-Match", plain.Header().Get("ETag")); again.Code != 304 || again.Body.Len() != 0 || again.Header().Get("Content-Encoding") != "" {
+			t.Error(file, "is sent again", again.Code, again.Header())
+		}
+		if part := ask("GET", file, "Accept-Encoding", "gzip", "Range", "bytes=0-9"); part.Code != 206 || part.Body.String() != plain.Body.String()[:10] {
+			t.Error(file, "in parts:", part.Code, part.Header())
+		}
+	}
+	if font := ask("GET", "octo-sans.woff2", "Accept-Encoding", "gzip"); font.Code != 200 || font.Header().Get("Content-Encoding") != "" {
+		t.Error("the font is packed twice", font.Header())
+	}
 }
 
 func TestAssets(t *testing.T) {
@@ -145,7 +188,7 @@ func TestAssets(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, file := range files {
-		if kind := path.Ext(file.Name()); !file.IsDir() && !slices.Contains([]string{".html", ".js", ".css", ".webp", ".woff2", ".txt"}, kind) {
+		if kind := path.Ext(file.Name()); !file.IsDir() && !slices.Contains([]string{".html", ".js", ".css", ".webp", ".jpg", ".woff2", ".txt"}, kind) {
 			t.Errorf("web/%s would be public", file.Name())
 		}
 	}
@@ -155,11 +198,18 @@ func TestResortRouter(t *testing.T) {
 	out := logged(t)
 	r, a := testArena(t, t.TempDir())
 	handler := r.router([]Identity{{"boss", "author", "token-author"}, {"one", "player", "token-one"}, {"two", "player", "token-two"}})
-	for path, want := range map[string]int{"/": 200, "/watch": 200, "/show.js": 200, "/art/park-tall-day.webp": 200, "/pano-phone-day.webp": 404, "/web/show.js": 404, "/main.go": 404, "/admin/admin.js": 404} {
+	for path, want := range map[string]int{"/": 200, "/watch": 200, "/court": 200, "/court.css": 200, "/court.js": 200, "/show.js": 200, "/art/park-tall-day.webp": 200, "/art/park-tall-dusk-xmas.webp": 200, "/art/park-wide-night-xmas-small.webp": 200, "/pano-phone-day.webp": 404, "/web/show.js": 404, "/places/": 404, "/places/gate/plaza-day.webp": 404, "/places/ninetynine/pier-day.webp": 404, "/web/places/gate/plaza-day.webp": 404, "/art/places/gate/plaza-day.webp": 404, "/art/gate/plaza-day.webp": 404, "/holiday/..%2F..%2Fplaces%2Fgate%2Fplaza-day.webp": 404, "/gate/plaza-day.webp": 404, "/main.go": 404, "/admin/admin.js": 404} {
 		answer := httptest.NewRecorder()
 		handler.ServeHTTP(answer, httptest.NewRequest("GET", path, nil))
 		if answer.Code != want {
 			t.Errorf("%s answered %d, not %d", path, answer.Code, want)
+		}
+	}
+	for path, script := range map[string]string{flatFront: "/world.js", "/reversi": "/show.js", "/recap": "/show.js"} {
+		answer := httptest.NewRecorder()
+		handler.ServeHTTP(answer, httptest.NewRequest("GET", path, nil))
+		if !strings.Contains(answer.Body.String(), `src="`+script+`?v=`) {
+			t.Errorf("%s does not open %s", path, script)
 		}
 	}
 	started, err := a.start(operator, RunInput{Avatars: []string{"reversi-corner", "reversi-random"}, Rounds: 1})
@@ -285,7 +335,7 @@ func TestResortRetire(t *testing.T) {
 			}
 		}
 		var listed Listing
-		if problem := p.use(t, token, "list_games", struct{}{}, &listed); problem != "" || len(listed.Games) != 2 {
+		if problem := p.use(t, token, "list_games", struct{}{}, &listed); problem != "" || len(listed.Games) != len(newResort().games)-1 {
 			t.Error(problem, len(listed.Games), "games")
 		}
 		for tool, input := range map[string]any{

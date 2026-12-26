@@ -18,7 +18,7 @@ type Standing struct {
 	WinRate float64 `json:"win_rate"`
 	// WinMargin is the 95% margin of WinRate, from the same groups as Margin.
 	WinMargin float64 `json:"win_margin"`
-	// Average is the mean score: discs in reversi, penalty points in hearts.
+	// Average is the mean score: discs in reversi, penalty points or cards left in card games.
 	Average float64 `json:"average_score"`
 	// Margin is the 95% margin of Average over independent deals or openings.
 	Margin      float64 `json:"average_margin"`
@@ -89,6 +89,10 @@ func (run *Run) tally(logs []Log) *Result {
 			continue
 		}
 		for seat, index := range entry.Seats {
+			// A team is one script here, and counts once.
+			if seat%kindOf(run.Game.Kind).team != 0 {
+				continue
+			}
 			s := standing[index]
 			s.Matches++
 			s.scores.add(entry.Seed, float64(entry.Scores[seat]))
@@ -107,10 +111,10 @@ func (run *Run) tally(logs []Log) *Result {
 		for _, step := range entry.Steps {
 			standing[entry.Seats[step.Seat-1]].add(step)
 		}
-		if len(entry.Seats) == 2 {
-			first, second := 0, 1
-			if entry.Seats[0] > entry.Seats[1] {
-				first, second = 1, 0
+		if sidesOf(run.Game) == 2 {
+			first, second := 0, len(entry.Seats)/2
+			if entry.Seats[first] > entry.Seats[second] {
+				first, second = second, first
 			}
 			key := [2]int{entry.Seats[first], entry.Seats[second]}
 			if pairs[key] == nil {
@@ -136,7 +140,7 @@ func (run *Run) tally(logs []Log) *Result {
 			result.Pairs = append(result.Pairs, *pairs[key])
 		}
 		slices.SortStableFunc(result.Standings, func(a, b Standing) int {
-			if run.Game.Kind == heartsKind {
+			if kindOf(run.Game.Kind).lowWins {
 				return compareFloat(a.Average, b.Average)
 			}
 			return compareFloat(b.WinRate, a.WinRate)

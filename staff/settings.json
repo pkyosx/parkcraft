@@ -1,0 +1,6 @@
+{
+  "park": "http://127.0.0.1:18745",
+  "claude": "/usr/local/bin/claude",
+  "police": {"models": ["claude-haiku-5-5"], "effort": "low", "calls_per_day": 1000},
+  "reviewer": {"models": ["claude-sonnet-5-6", "claude-haiku-5-5"], "effort": "low", "calls_per_day": 100}
+}

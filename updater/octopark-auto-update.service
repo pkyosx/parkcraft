@@ -1,0 +1,17 @@
+[Unit]
+Description=ParkCraft: look for a new version and change to it
+After=network-online.target octopark.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/octopark/current/updater/octopark-auto-update run
+StateDirectory=octopark-auto-update
+StateDirectoryMode=0700
+# Longer than a slow download and a change together: stopped in the middle of a change, the
+# park would stay off until the next start of the machine.
+TimeoutStartSec=2h
+Nice=5
+# Without the lines of systemd itself, which would be in the journal every five minutes.
+SyslogLevel=notice
+LogLevelMax=notice

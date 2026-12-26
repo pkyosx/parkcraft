@@ -1,3 +1,7 @@
 /identities.json
 /local/
 /ai-resort
+__pycache__/
+*.pyc
+.DS_Store
+/receiver/dist/parkcraft-wait-*

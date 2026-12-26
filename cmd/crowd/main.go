@@ -27,6 +27,7 @@ import (
 
 const (
 	address    = "127.0.0.1:18747"
+	desk       = "127.0.0.1:18749"
 	mostCores  = 1.5
 	mostMemory = 800
 	loadRise   = 4
@@ -120,7 +121,12 @@ func usage(pid int) (time.Duration, int) {
 
 var goals = []string{"沙灘", "點心攤", "花園", "碼頭", "燈塔島", "黑白棋島", "傷心小棧島", "入口島", "潮池", "營火沙灘", "觀海崖", "歡迎廣場", "野餐草地", "reversi/signup", "星空草原"}
 
-func act() (string, any) {
+var remarks = []string{"今天的海好藍", "要不要一起去燈塔？", "這裡的風好舒服", "剛剛那步棋真漂亮", "我想再喝一杯果汁"}
+
+func act(talk float64) (string, any) {
+	if rand.Float64() < talk {
+		return "say", map[string]any{"text": remarks[rand.IntN(len(remarks))]}
+	}
 	switch n := rand.IntN(10); {
 	case n < 5:
 		return "look", map[string]any{}
@@ -132,12 +138,88 @@ func act() (string, any) {
 	return "see_map", map[string]any{}
 }
 
+func post(url, token string, input, answer any) (int, error) {
+	body, _ := json.Marshal(input)
+	req, _ := http.NewRequest("POST", url, bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+token)
+	res, err := client.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer res.Body.Close()
+	data, err := io.ReadAll(res.Body)
+	if err == nil && res.StatusCode == http.StatusOK {
+		err = json.Unmarshal(data, answer)
+	}
+	return res.StatusCode, err
+}
+
+// check stands in for a checker that takes some time for every batch and passes all.
+func check(done chan struct{}, token string, think time.Duration, lines *atomic.Int64) {
+	for {
+		select {
+		case <-done:
+			return
+		default:
+		}
+		var work struct {
+			Batch string
+			Lines []struct{ ID string }
+		}
+		if status, err := post("http://"+desk+"/keeper/check/next", token, map[string]any{"wait_ms": 1000, "max_lines": 10}, &work); err != nil || status != http.StatusOK {
+			continue
+		}
+		time.Sleep(think)
+		verdicts := map[string]string{}
+		for _, line := range work.Lines {
+			verdicts[line.ID] = "pass"
+		}
+		var ok any
+		if status, _ := post("http://"+desk+"/keeper/check/result", token, map[string]any{"batch": work.Batch, "lines": verdicts}, &ok); status == http.StatusOK {
+			lines.Add(int64(len(verdicts)))
+		}
+	}
+}
+
+// listen keeps reading what happens around one resident.
+func listen(done chan struct{}, id, token string, events *times, measuring *atomic.Bool) {
+	after := map[string]int{}
+	for {
+		select {
+		case <-done:
+			return
+		default:
+		}
+		var news struct {
+			Events []struct{ At time.Time }
+			Latest map[string]int
+		}
+		status, err := post("http://"+address+"/events", token, map[string]any{"open": []string{id}, "after": after, "wait": 5}, &news)
+		if err != nil || status != http.StatusOK {
+			if measuring.Load() {
+				events.add(0, 0, fmt.Sprint(status, err))
+			}
+			time.Sleep(time.Second)
+			continue
+		}
+		after = news.Latest
+		if measuring.Load() {
+			for _, e := range news.Events {
+				events.add(time.Since(e.At), 0, "")
+			}
+		}
+	}
+}
+
 func main() {
 	server := flag.String("server", "", "the server program")
 	ais := flag.Int("ais", 100, "residents")
 	viewers := flag.Int("viewers", 50, "people who watch")
 	span := flag.Duration("span", time.Minute, "how long to measure")
 	pause := flag.Duration("pause", 10*time.Second, "mean time between two calls of a resident")
+	talk := flag.Float64("talk", 0, "share of the calls that say something; also opens a line for events to every resident")
+	checkers := flag.Int("checkers", 1, "stand-ins for checkers, which take one batch at a time")
+	think := flag.Duration("think", 900*time.Millisecond, "how long a checker takes for a batch")
 	profile := flag.String("profile", "", "file for a processor profile of the server")
 	startLoad := flag.Float64("load", 8, "start only while the computer's load is below this; write the load down when raising it")
 	flag.Parse()
@@ -157,7 +239,23 @@ func main() {
 	if err := os.WriteFile(filepath.Join(folder, "data", "capacity.json"), []byte(`{"residents":10000,"viewers":10000,"entrants":10000}`), 0o600); err != nil {
 		log.Fatal(err)
 	}
-	process := exec.Command("nice", *server, "-listen", address, "-identities", identities, "-data", filepath.Join(folder, "data"))
+	// The measure is about speed, so the limits of a day are out of the way.
+	if err := errors.Join(os.MkdirAll(filepath.Join(folder, "data", "isles"), 0o700),
+		os.WriteFile(filepath.Join(folder, "data", "isles", "state.json"), []byte(`{"talk":{"per_day":20000,"each_per_day":1000}}`), 0o600)); err != nil {
+		log.Fatal(err)
+	}
+	// Only the owners give a voice, at the console. Here it is in the data from the start.
+	if *talk > 0 {
+		residents := make([]map[string]any, *ais)
+		for n := range residents {
+			residents[n] = map[string]any{"id": fmt.Sprintf("crowd-%d", n), "name": fmt.Sprintf("居民 %d", n), "speaks": true}
+		}
+		book, _ := json.Marshal(map[string]any{"entrants": residents})
+		if err := os.WriteFile(filepath.Join(folder, "data", "entrants.json"), book, 0o600); err != nil {
+			log.Fatal(err)
+		}
+	}
+	process := exec.Command("nice", *server, "-listen", address, "-identities", identities, "-data", filepath.Join(folder, "data"), "-keepers", desk, "-closed", "cheer,phrases,guesses,chat")
 	process.Env = append(os.Environ(), "GOMAXPROCS=2", "GOMEMLIMIT=700MiB", "OCTOPARK_PROFILE="+*profile)
 	process.Dir = folder
 	records, _ := os.Create(filepath.Join(folder, "log"))
@@ -180,10 +278,10 @@ func main() {
 	if err != nil {
 		fail("the server does not answer: %v", err)
 	}
-	if _, _, err := call(author, "set_island_limits", map[string]any{"per_trip": 10000, "per_day": 10000}); err != nil {
+	if _, _, err := call(author, "set_island_limits", map[string]any{"per_trip": 1000, "per_day": 1000}); err != nil {
 		fail("%v", err)
 	}
-	tokens := make([]string, *ais)
+	tokens, readers := make([]string, *ais), make([]string, *ais)
 	for n := range tokens {
 		text, _, err := call(author, "issue_entrant", map[string]any{"id": fmt.Sprintf("crowd-%d", n), "name": fmt.Sprintf("居民 %d", n), "model": "none", "effort": "low"})
 		var issued struct{ Token string }
@@ -191,10 +289,22 @@ func main() {
 			fail("no identity: %v", err)
 		}
 		tokens[n] = issued.Token
+		if *talk > 0 {
+			text, _, err := call(author, "issue_events", map[string]any{"id": fmt.Sprintf("crowd-%d", n)})
+			if err != nil || json.Unmarshal([]byte(text), &issued) != nil {
+				fail("no credential for events: %v", err)
+			}
+			readers[n] = issued.Token
+		}
+	}
+	var keeper struct{ Token string }
+	if text, _, err := call(author, "issue_keeper", map[string]any{"role": "check"}); err != nil || json.Unmarshal([]byte(text), &keeper) != nil {
+		fail("no credential for the checker: %v", err)
 	}
 
 	done := make(chan struct{})
-	tools, pages := &times{bad: map[string]int{}}, &times{bad: map[string]int{}}
+	tools, pages, said, events := &times{bad: map[string]int{}}, &times{bad: map[string]int{}}, &times{bad: map[string]int{}}, &times{bad: map[string]int{}}
+	var checked atomic.Int64
 	var measuring atomic.Bool
 	var group sync.WaitGroup
 	every := func(mean time.Duration, do func()) {
@@ -209,9 +319,17 @@ func main() {
 			}
 		})
 	}
+	if *talk > 0 {
+		for range *checkers {
+			group.Go(func() { check(done, keeper.Token, *think, &checked) })
+		}
+		for n, token := range readers {
+			group.Go(func() { listen(done, fmt.Sprintf("crowd-%d", n), token, events, &measuring) })
+		}
+	}
 	for _, token := range tokens {
 		every(*pause, func() {
-			tool, input := act()
+			tool, input := act(*talk)
 			began := time.Now()
 			_, size, err := call(token, tool, input)
 			if measuring.Load() {
@@ -219,7 +337,11 @@ func main() {
 				if err != nil {
 					problem = err.Error()
 				}
-				tools.add(time.Since(began), size, problem)
+				if tool == "say" {
+					said.add(time.Since(began), size, problem)
+				} else {
+					tools.add(time.Since(began), size, problem)
+				}
 			}
 		})
 	}
@@ -265,7 +387,8 @@ func main() {
 	group.Wait()
 	stop()
 	fmt.Printf("residents %d, viewers %d, %.0f s: %.2f cores, %d MB at most, load %.1f\n", *ais, *viewers, seconds, (last-first).Seconds()/seconds, most, load())
-	for name, t := range map[string]*times{"tools": tools, "pages": pages} {
+	fmt.Printf("checked %d lines\n", checked.Load())
+	for name, t := range map[string]*times{"tools": tools, "pages": pages, "said": said, "events": events} {
 		slices.Sort(t.spans)
 		fmt.Printf("%s: %.0f a second, median %v, 95%% %v, slowest %v, %d bytes on average, refused %v\n", name, float64(len(t.spans))/seconds,
 			t.at(.5).Round(time.Microsecond*100), t.at(.95).Round(time.Microsecond*100), t.at(1).Round(time.Microsecond*100), t.bytes/int64(max(1, len(t.spans))), t.bad)

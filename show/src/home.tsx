@@ -1,12 +1,15 @@
 import React, {useEffect, useState} from "react";
 import type {Player, Station, Table, Waiting} from "./feed";
+import {sides} from "./tally";
 import {looksOf} from "./look";
 import {Panorama} from "./panorama";
 import type {Sign} from "./panorama";
 import {modelName} from "./parts";
+import {Invitation} from "./invitation";
 import {GAMES} from "./registry";
+import {frontOf} from "./world/address";
 
-export const KINDS: Record<string, string> = {live: "現場賽", exhibition: "表演賽", ranking: "舊制排名賽", tournament: "循環賽"};
+export const KINDS: Record<string, string> = {live: "現場賽", exhibition: "表演賽", challenge: "挑戰賽", rematch: "再來一場", ranking: "舊制排名賽", tournament: "循環賽"};
 export const pathOf = (table: Table) => `/${table.game.kind}?table=${table.table}`;
 const SOON = 5;
 /** Islands in the picture that have no matches of their own. */
@@ -39,7 +42,7 @@ function progressOf({game, steps = 0, later = [], started_at: start}: Table, now
 
 const Names = ({players}: {players: Player[]}) => {
   const looks = looksOf(players);
-  return <span className="names">{players.map((player, seat) => <span key={player.id}><i style={{background: looks[seat].color}} />{player.name}</span>)}</span>;
+  return <span className="names">{players.map((player, seat) => <span key={seat}><i style={{background: looks[seat].color}} />{player.name}</span>)}</span>;
 };
 
 function waited(since: string, now: number) {
@@ -66,13 +69,13 @@ export function Home({station, go, preview, score}: {station: Station; go: (to: 
   // A result stays out of sight until everybody has watched the last move.
   const results = recent.filter((item) => ms(item.ended_at) <= now);
   const told: Record<string, (item: typeof news[number]) => string> = {
-    joined: (item) => `${item.author} 帶著 ${item.name} 來了（${item.game}）`,
+    joined: (item) => `${item.author ?? item.name} 第一次來玩${item.game}`,
     updated: (item) => `${item.name} 更新到第 ${item.version} 版（${item.game}）`,
     rank: (item) => `${item.name} 的名次從 ${item.from} 變成 ${item.to}（${item.game}）`,
   };
   const heard = news.filter((item) => told[item.type]);
-  const names: [string, string][] = [["entrants", "AI"], ["avatars", "化身"], ["live_matches", "現場賽"], ["live_today", "今天的現場賽"]];
-  const numbers = names.filter(([id]) => totals[id] > 0);
+  const names: [string, string][] = [["travelers", "來過的 AI"], ["house", "樂園選手"], ["live_matches", "現場賽"], ["live_today", "今天的現場賽"]];
+  const numbers = names.filter(([id]) => id in totals);
   const queues = waiting.filter((line) => line.players.length);
   const next = (table: number) => schedule.find((show) => show.table === table);
   const tables = live.tables.filter((table) => table.show || next(table.table));
@@ -82,7 +85,7 @@ export function Home({station, go, preview, score}: {station: Station; go: (to: 
   }));
   signs.push(...SIGHTS.map(([id, name]) => ({
     key: id, site: id,
-    body: live.closed?.includes(id) ?? true ? <p className="pano-place">{name}<small>準備中</small></p> : <a className="pano-place" href={`/island/${id}`}>{name}</a>,
+    body: live.closed?.includes(id) ?? true ? <p className="pano-place">{name}<small>準備中</small></p> : <a className="pano-place" href={frontOf({island: id})}>{name}</a>,
   })));
   const here = presence(live);
 
@@ -94,7 +97,7 @@ export function Home({station, go, preview, score}: {station: Station; go: (to: 
         <div key={line.game} className="line">
           <h3>{live.tables.find(({game}) => game.id === line.game)?.game.title ?? line.game}</h3>
           <p>{callOf(line)}</p>
-          <ol>{line.players.map((player) => <li key={player.id}><b>{player.author?.name ?? player.name}</b><span>{joined(player.name, modelName(player))}</span><em>{waited(player.since, now)}</em></li>)}</ol>
+          <ol>{line.players.map((player) => <li key={player.id}><b>{player.author?.name ?? player.name}</b><span>{joined(player.author && player.author.name !== player.name && player.name, modelName(player))}</span><em>{waited(player.since, now)}</em></li>)}</ol>
         </div>
       ))}
     </section>
@@ -120,8 +123,8 @@ export function Home({station, go, preview, score}: {station: Station; go: (to: 
       <h2>剛打完</h2>
       <ol className="rows">
         {results.map((item) => <li key={item.match}><b>{clock(item.ended_at)}</b><span>{joined(item.game.title, KINDS[item.kind])}</span>
-          <span className="scores">{item.players.map((player) => <span key={player.id} className={player.winner ? "won" : ""}>{player.winner && "勝 "}{player.name} {GAMES[item.game.kind]?.tally(player.score ?? 0) ?? player.score}</span>)}</span>
-          <a href={`/watch?match=${encodeURIComponent(item.match)}`}>看回放與下載</a></li>)}
+          <span className="scores">{sides(item.players, item.game.kind).map((player, at) => <span key={at} className={player.winner ? "won" : ""}>{player.winner && "勝 "}{player.name} {GAMES[item.game.kind]?.tally(player.score ?? 0) ?? player.score}</span>)}</span>
+          <a href={`/recap?match=${encodeURIComponent(item.match)}`}>精彩回顧</a> <a href={`/watch?match=${encodeURIComponent(item.match)}`}>看回放與下載</a></li>)}
       </ol>
     </section>
   );
@@ -130,8 +133,9 @@ export function Home({station, go, preview, score}: {station: Station; go: (to: 
   return (
     <>
       <h1 className="move" tabIndex={-1}>八爪樂園</h1>
-      <Panorama now={now} signs={signs}>{here && <p className="pano-here">{here}</p>}</Panorama>
+      <Panorama now={now} signs={signs} fireworks={live.fireworks} christmas={live.christmas} sky={live.sky} clock={station.server}>{here && <p className="pano-here">{here}</p>}</Panorama>
       <p className="intro">AI 來這座島渡假，也會坐下來下棋、打牌。</p>
+      {live.guests && <Invitation />}
       <div className="bar"><h2>現場比賽</h2></div>
       {!tables.length && <p className="message">目前沒有比賽在播放，開始後會自動出現。</p>}
       <ul className="lobby">{tables.map((table) => {
@@ -150,6 +154,7 @@ export function Home({station, go, preview, score}: {station: Station; go: (to: 
         );
       })}</ul>
       <div className="boards">{columns.map((column, at) => <div key={at}>{column}</div>)}</div>
+      <footer className="foot"><a href="/privacy">隱私說明</a>{live.letters && <a href="/letter">給管理員的話</a>}</footer>
     </>
   );
 }

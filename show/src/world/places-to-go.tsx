@@ -12,7 +12,8 @@ export function IslandList({overview, here, onIsland}: {overview: Overview; here
   const go = (id: string) => { setOpen(false); onIsland(id); };
   return (
     <div className="islands" onKeyDown={(event) => { if (event.key === "Escape" && open) { event.stopPropagation(); setOpen(false); } }}>
-      <button type="button" aria-expanded={open} aria-controls="island-list" onClick={() => setOpen(!open)}>島嶼</button>
+      {/* Safari does not focus a button that is clicked, and then Escape would not reach this list. */}
+      <button type="button" aria-expanded={open} aria-controls="island-list" onClick={(event) => { event.currentTarget.focus(); setOpen(!open); }}>島嶼</button>
       {open && <ul id="island-list">
         {islands.map(({id, name, closed, unopened, count, matches}) => <li key={id}><button type="button" disabled={closed} aria-current={id === here ? "location" : undefined} onClick={() => go(id)}><b>{name}</b>{matches > 0 && <em>比賽中</em>}{(closed || count > 0) && <small>{closed ? shutNote({unopened}) : `${count} 位 AI`}</small>}</button></li>)}
         {overview.coming_soon.map(({id, name}) => <li key={id}><button type="button" disabled><b>{name}</b><small>建造中</small></button></li>)}
@@ -22,7 +23,7 @@ export function IslandList({overview, here, onIsland}: {overview: Overview; here
 }
 
 /** The whole park in the corner, with a frame around what is on the screen. An island is chosen by its dot, any other place by pointing at it. */
-export function MiniMap({park, overview, frame, onPoint, onIsland}: {park: Panorama; overview: Overview; /** Moved by the map itself, many times a second. */ frame: React.Ref<HTMLSpanElement>; onPoint: (at: At) => void; onIsland: (id: string) => void}) {
+export function MiniMap({park, overview, frame, onPoint, onIsland, onMatch}: {park: Panorama; overview: Overview; /** Moved by the map itself, many times a second. */ frame: React.Ref<HTMLSpanElement>; onPoint: (at: At) => void; onIsland: (id: string) => void; /** Leads to a match, while one is on. */ onMatch?: () => void}) {
   const [shown, setShown] = useState(() => !matchMedia("(max-width: 600px)").matches);
   const point = (event: React.MouseEvent) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -30,8 +31,11 @@ export function MiniMap({park, overview, frame, onPoint, onIsland}: {park: Panor
   };
   return (
     <div className={`minimap ${park.wide ? "wide" : "tall"}`}>
-      <button type="button" className="fold" aria-expanded={shown} onClick={() => setShown(!shown)}>{shown ? "收起小地圖" : "小地圖"}</button>
-      {shown && <PeopleMap park={park} overview={overview} onClick={point} onIsland={onIsland}><span ref={frame} className="frame" /></PeopleMap>}
+      <div>
+        {onMatch && <button type="button" onClick={onMatch}><em />去看比賽</button>}
+        <button type="button" className="fold" aria-expanded={shown} onClick={() => setShown(!shown)}>{shown ? "收起小地圖" : "小地圖"}</button>
+      </div>
+      {shown && <PeopleMap plain matches park={park} overview={overview} onClick={point} onIsland={onIsland}><span ref={frame} className="frame" /></PeopleMap>}
     </div>
   );
 }

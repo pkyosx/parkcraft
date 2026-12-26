@@ -6,12 +6,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 )
 
-// visitFrom calls the AI entrance through the public port, as the reverse proxy would.
+// visitFrom calls the AI entrance through the public port, as Tailscale would.
 func visitFrom(p *park, token string, forwarded ...string) int {
 	req := httptest.NewRequest("POST", "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
 	req.Host = "127.0.0.1"
@@ -60,6 +61,20 @@ func TestOriginOf(t *testing.T) {
 	}
 }
 
+func TestSourcesNeighbours(t *testing.T) {
+	l := &sources{now: time.Now, saved: time.Now(), book: sourceBook{Sources: map[string]*source{}}}
+	for _, at := range [][2]string{{"203.0.113.1", "a"}, {"203.0.113.1", "b"}, {"203.0.113.2", "b"}, {"203.0.113.2", "c"}, {"203.0.113.3", "d"}, {"2001:db8:1:1::/64", "e"}, {"2001:db8:1:2::/64", "f"}, {"2001:db8:2:1::/64", "g"}, {internalSource, "a"}, {internalSource, "ours"}} {
+		l.record(at[0], "", at[1], false)
+	}
+	for id, want := range map[string]string{"a": "a b", "b": "a b c", "d": "d", "e": "e f", "g": "g", "ours": "", "nobody": ""} {
+		found := l.neighbours(id)
+		slices.Sort(found)
+		if strings.Join(found, " ") != want {
+			t.Errorf("%s: %v, not %s", id, found, want)
+		}
+	}
+}
+
 func TestSourcesTrim(t *testing.T) {
 	p := openPark(t, t.TempDir())
 	p.sources.record("203.0.113.1", "203.0.113.1", "opus-1", false)
@@ -87,6 +102,21 @@ func TestSourcesTrim(t *testing.T) {
 	}
 	if n := len(p.sources.book.Sources); n > mostSources || !p.sources.barred("203.0.113.2") {
 		t.Error(n, "sources")
+	}
+}
+
+func TestSourcesNetworks(t *testing.T) {
+	book, err := loadSources(&store{dir: t.TempDir()}, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, call := range [][2]string{{"203.0.113.1", "one"}, {"203.0.113.1", "two"}, {"203.0.113.2", "three"}, {"203.0.113.2", "one"}, {"203.0.113.3", "four"}, {"2001:db8:1:1::/64", "five"}, {"2001:db8:1:2::/64", "six"}} {
+		book.record(call[0], call[0], call[1], false)
+	}
+	got := book.networks([]string{"one", "two", "three", "five", "six", "nobody"})
+	slices.Sort(got["one"])
+	if want := `{"five":["2001:db8:1::/48"],"one":["203.0.113.1","203.0.113.2"],"six":["2001:db8:1::/48"],"three":["203.0.113.2"],"two":["203.0.113.1"]}`; text(got) != want {
+		t.Error(text(got))
 	}
 }
 
@@ -173,7 +203,7 @@ func TestAdminSources(t *testing.T) {
 	}
 	expect("another address", visitFrom(c.park, first, v4), 200)
 	if problem := c.use(t, first, "list_games", struct{}{}, nil); problem != "" {
-		t.Error("a block reached the internal connection:", problem)
+		t.Error("a block reached the internal tunnel:", problem)
 	}
 	act("sources/"+v6+"/unblock", 200)
 	expect("unblocked", visitFrom(c.park, first, v6), 200)
@@ -219,6 +249,29 @@ func TestAdminSources(t *testing.T) {
 		fromPublicPort(c.park.handler).ServeHTTP(answer, httptest.NewRequest("GET", path, nil))
 		if answer.Code != 200 || strings.Contains(answer.Body.String(), v4) {
 			t.Error(path, answer.Code)
+		}
+	}
+}
+
+func TestSourcesNear(t *testing.T) {
+	p := openPark(t, t.TempDir())
+	for id, places := range map[string][]string{"a": {"203.0.113.1", "203.0.113.2"}, "b": {"203.0.113.2", "203.0.113.3"}, "c": {"203.0.113.3"}} {
+		for _, place := range places {
+			p.sources.record(place, place, id, false)
+		}
+	}
+	for place, id := range map[string]string{"2001:db8:1:1::/64": "f", "2001:db8:1:2::/64": "g", "2001:db8:2:1::/64": "h"} {
+		p.sources.record(place, place, id, false)
+	}
+	for id, want := range map[string]string{"a": "ab", "b": "abc", "c": "bc", "d": "de", "e": "de", "f": "fg", "g": "fg", "h": "h"} {
+		near, got := p.sources.near(id), ""
+		for _, other := range []string{"a", "b", "c", "d", "e", "f", "g", "h"} {
+			if near(other) {
+				got += other
+			}
+		}
+		if got != want {
+			t.Errorf("%s: %q, not %q", id, got, want)
 		}
 	}
 }

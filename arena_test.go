@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -36,8 +37,21 @@ func testArena(t *testing.T, dir string) (*Resort, *Arena) {
 	r := newResort()
 	files := &store{dir: dir}
 	r.load(files)
+	var err error
+	if r.sources, err = loadSources(files, r.now); err != nil {
+		t.Fatal(err)
+	}
 	r.arena = newArena(r, files, "")
+	// The authors here never signed up.
+	r.reviews.listed = func(string) bool { return true }
+	stopAfter(t, r.arena)
 	return r, r.arena
+}
+
+// stopAfter ends the arena's loop with the test. The loop would keep the whole park
+// in memory, and all parks of a test run together do not fit.
+func stopAfter(t *testing.T, a *Arena) {
+	t.Cleanup(func() { go func() { a.quick <- runtime.Goexit }() })
 }
 
 func finished(t *testing.T, a *Arena, id string) Run {
@@ -64,7 +78,7 @@ func TestJobDuel(t *testing.T) {
 		avatar.OverSteps:  "n = 0\nwhile True:\n    n += 1\n" + firstLegal,
 		avatar.OverMemory: "table = [0] * 20000000\n" + firstLegal,
 	}
-	for id, seats := range map[string]int{"reversi": 2, "hearts": 4, "lighthouse": 2} {
+	for id, seats := range map[string]int{"reversi": 2, "hearts": 4, "ninetynine": 4, "lighthouse": 2, "football": 2} {
 		game := r.games[id]
 		sources := slices.Repeat([]string{firstLegal}, seats)
 		order := []int{0, 1, 2, 3}[:seats]
@@ -100,6 +114,57 @@ func TestJobDuel(t *testing.T) {
 			})
 		}
 	}
+	for id, seats := range map[string]int{"reversi": 2, "hearts": 4, "ninetynine": 4} {
+		t.Run(id+" finishes when a program spends all it may on every turn", func(t *testing.T) {
+			job := jobFor(t, r.games[id], slices.Repeat([]string{firstLegal}, seats)...)
+			players := []loaded{loadAvatar(job.Avatars[0], "def play(view):\n    submit(view['legal_actions'][0])\n    while True:\n        pass\n", job.Limits)}
+			for i := 1; i < seats; i++ {
+				players = append(players, loadAvatar(job.Avatars[i], firstLegal, job.Limits))
+			}
+			log := job.duel(r.games[id], players, Pairing{Index: 1, Seats: []int{0, 1, 2, 3}[:seats], Seed: "11", Opening: 2})
+			if log.Error != "" || len(log.Scores) != seats {
+				t.Fatalf("%+v", log)
+			}
+			spent := 0
+			for i, step := range log.Steps {
+				if step.Seat == 1 && step.Fault == avatar.OverSteps {
+					spent++
+				}
+				if step.Seat != 1 && step.Fault != "" {
+					t.Fatalf("another seat was affected at step %d: %+v", i, step)
+				}
+			}
+			if spent == 0 {
+				t.Error("the program never reached its limit")
+			}
+		})
+	}
+	t.Run("ninetynine views hold no other hand", func(t *testing.T) {
+		game := r.games["ninetynine"]
+		job := jobFor(t, game, firstLegal, firstLegal, firstLegal, firstLegal)
+		player := loadAvatar(job.Avatars[0], firstLegal, job.Limits)
+		log := job.duel(game, []loaded{player, player, player, player}, Pairing{Index: 1, Seats: []int{0, 1, 2, 3}, Seed: "3"})
+		if len(log.Steps) == 0 {
+			t.Fatal(log.Error)
+		}
+		for number, step := range log.Steps {
+			view, err := job.viewAt(log, number)
+			if err != nil {
+				t.Fatal(err)
+			}
+			table, err := job.rebuild("", log, number, time.Unix(0, 0))
+			if err != nil {
+				t.Fatal(err)
+			}
+			hands := table.(*ninetynineTable).game
+			allowed := slices.Concat(hands.Cards(step.Seat), openCards(hands))
+			for _, card := range shownCards(t, view) {
+				if !slices.Contains(allowed, card) {
+					t.Fatalf("step %d: seat %d can see %s", number, step.Seat, card)
+				}
+			}
+		}
+	})
 	t.Run("hearts views hold no other hand", func(t *testing.T) {
 		game := r.games["hearts"]
 		job := jobFor(t, game, firstLegal, firstLegal, firstLegal, firstLegal)
@@ -135,8 +200,9 @@ func TestArenaStart(t *testing.T) {
 	dir := t.TempDir()
 	_, a := testArena(t, dir)
 	for name, in := range map[string]RunInput{
-		"reversi": {Avatars: []string{"reversi-random", "reversi-corner", "reversi-mobility"}, Rounds: 2, Seed: "1"},
-		"hearts":  {Avatars: []string{"hearts-random", "hearts-cautious", "hearts-memory", "hearts-random"}, Rounds: 2, Seed: "1"},
+		"reversi":    {Avatars: []string{"reversi-random", "reversi-corner", "reversi-mobility"}, Rounds: 2, Seed: "1"},
+		"hearts":     {Avatars: []string{"hearts-random", "hearts-moon", "hearts-memory", "hearts-random"}, Rounds: 2, Seed: "1"},
+		"ninetynine": {Avatars: []string{"ninetynine-random", "ninetynine-saver", "ninetynine-pusher", "ninetynine-counter"}, Rounds: 2, Seed: "1"},
 	} {
 		started, err := a.start(operator, in)
 		if err != nil {
@@ -354,7 +420,11 @@ func TestArenaScan(t *testing.T) {
 	write("mine-2.star", ownScript("mine", "ann", lastLegal))
 	write("half.star", "# id: half\n")
 	write("stolen.star", ownScript("reversi-search", "ann", firstLegal))
-	a := newArena(newResort(), nil, folder)
+	r := newResort()
+	r.sources = &sources{now: r.now}
+	a := newArena(r, nil, folder)
+	// ann never signed up.
+	a.resort.reviews.listed = func(string) bool { return true }
 	for range 3 {
 		if problems := a.scan(); len(problems) != 3 {
 			t.Fatalf("problems: %q", problems)
@@ -575,7 +645,7 @@ func TestArenaCompare(t *testing.T) {
 	if _, err := a.source(bob, "mine"); err == nil {
 		t.Error("someone else read the source")
 	}
-	for _, script := range a.listScripts() {
+	for _, script := range a.listScripts(bob) {
 		if script.Source != "" {
 			t.Fatal("the public list includes source")
 		}
@@ -622,6 +692,65 @@ func TestScoutScript(t *testing.T) {
 		t.Fatal("the scout plays every opponent alike")
 	}
 	t.Logf("%d of 10 positions are played differently", differs)
+}
+
+func TestMoonScript(t *testing.T) {
+	game := newResort().games["hearts"]
+	var players []loaded
+	for _, name := range []string{"moon", "cautious", "cautious", "cautious"} {
+		source, err := builtInAvatars.ReadFile("avatars/hearts/" + name + ".star")
+		if err != nil {
+			t.Fatal(err)
+		}
+		players = append(players, loadAvatar(AvatarRef{ID: "hearts-" + name}, string(source), avatar.DefaultLimits))
+	}
+	for name, test := range map[string]struct {
+		hand  string
+		sweep bool
+	}{
+		"takes every point with a strong hand": {"AC KC QC AS KS QS JS AH KH QH JH 10H 9H", true},
+		"passes the queen with a weak hand":    {"2C 5C 9C 3D 6D 10D JD 2S QS 3H 6H 8H 10H", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var own, rest, deck []hearts.Card
+			for card := range strings.FieldsSeq(test.hand) {
+				own = append(own, hearts.Card(card))
+			}
+			for _, card := range hearts.Deck() {
+				if !slices.Contains(own, card) {
+					rest = append(rest, card)
+				}
+			}
+			for i, card := range own {
+				deck = append(append(deck, card), rest[3*i:3*i+3]...)
+			}
+			table, err := opened("", game, strangers(game), nil, deck, time.Unix(0, 0))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for number := 0; table.turnOf() > 0; number++ {
+				seat := table.turnOf()
+				view, err := scriptView(game, table, seat, number, avatar.DefaultLimits.Steps)
+				if err != nil {
+					t.Fatal(err)
+				}
+				step, err := decide(game, table, players[seat-1], view, Pairing{Seed: "1"}, number)
+				if err != nil || step.Fault != "" || step.Refusals > 0 {
+					t.Fatalf("step %d: %+v %v", number, step, err)
+				}
+				if err := table.act(seat, step.Action, step.Turn, time.Unix(0, 0)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			scores, _ := table.standing()
+			if swept := slices.Equal(scores, []int{0, 26, 26, 26}); swept != test.sweep {
+				t.Errorf("scores %v", scores)
+			}
+			if sent := table.(*heartsTable).hand.Sent(1); slices.Contains(sent, "QS") == test.sweep {
+				t.Errorf("passed %v", sent)
+			}
+		})
+	}
 }
 
 func TestResortLiveAct(t *testing.T) {
@@ -735,7 +864,7 @@ func TestResortLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	ids := map[string]string{}
-	for game, players := range map[string]int{"trial": 2, "reversi": 2, "hearts": 4} {
+	for game, players := range map[string]int{"trial": 2, "reversi": 2, "hearts": 4, "ninetynine": 4} {
 		opened, err := r.open("one", game)
 		if err != nil {
 			t.Fatal(err)
@@ -762,7 +891,7 @@ func TestResortLoad(t *testing.T) {
 	if err := r.persist(); err != nil {
 		t.Fatal(err)
 	}
-	snapshot := Listing{Games: r.listing().Games, Matches: []any{want["trial"], want["hearts"]}}
+	snapshot := Listing{Games: r.listing().Games, Matches: []any{want["trial"], want["hearts"], want["ninetynine"]}}
 	data, _ := json.Marshal(snapshot)
 	path := filepath.Join(t.TempDir(), "snapshot.json")
 	if err := os.WriteFile(path, data, 0o600); err != nil {

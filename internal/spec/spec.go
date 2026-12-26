@@ -116,13 +116,17 @@ func (s *Spec) CheckInput(view map[string]any) error {
 
 func (s *Spec) CheckOutput(action any) error { return s.output.Validate(action) }
 
-// offered reports whether the action is listed, or fits a "choose N from" entry.
+// offered reports whether the action is listed, or fits a "choose N from" entry
+// or a free one, which leaves the rest to the output schema.
 func offered(legal, action any) bool {
 	options, _ := legal.([]any)
 	chosen, _ := action.(map[string]any)
 	return slices.ContainsFunc(options, func(option any) bool {
 		o, _ := option.(map[string]any)
 		from, choosing := o["from"].([]any)
+		if o["free"] == true {
+			return o["type"] == chosen["type"]
+		}
 		if !choosing {
 			return reflect.DeepEqual(option, action)
 		}

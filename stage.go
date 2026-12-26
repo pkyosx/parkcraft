@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"ai-resort/internal/avatar"
-	"ai-resort/internal/hearts"
 	"ai-resort/internal/spec"
 )
 
@@ -30,23 +29,62 @@ type island struct {
 	// intro is the time before the first move, step the time between moves and
 	// rest the extra time after a trick.
 	intro, step, rest time.Duration
-	// events is how many a match usually has. Public times are guessed from it,
+	// usual is how long a match usually takes. Public times are guessed from it,
 	// because the real length would tell how a match ends.
-	events int
+	usual time.Duration
 	// enough matches earn a place in the ranking.
 	enough       int
 	doubt, floor float64
-	lowWins      bool
+	// early lets players try and upload programs before the island has ever been open.
+	early bool
+	// tables is how many the island has room for; 0 leaves it to the settings.
+	tables int
 	// house holds the fixed ratings of our own scripts, from the official matches
-	// r1 and r8.
+	// r1 and r8, and for ninety-nine from 192 more. hearts-moon
+	// came later: its 80 matches against the other three were fitted with their
+	// ratings unchanged. Those for football come from its tournament test with 16
+	// rounds.
 	house map[string]float64
+	// shown is our avatar in the example of a challenge, where it is not the strongest.
+	shown string
 }
 
 var islands = []island{
-	{game: "reversi", name: "黑白棋島", intro: 4500 * time.Millisecond, step: 1500 * time.Millisecond, events: 61, enough: 10, doubt: 250, floor: 60,
+	{game: "reversi", name: "黑白棋島", intro: 4500 * time.Millisecond, step: 1500 * time.Millisecond, usual: 85600*time.Millisecond + 3*momentHold, enough: 10, doubt: 250, floor: 60,
 		house: map[string]float64{"reversi-corner": 1135, "reversi-mobility": 1443, "reversi-scout": 1538, "reversi-search": 1884}},
-	{game: "hearts", name: "傷心小棧島", intro: 4 * time.Second, step: 2 * time.Second, rest: time.Second, events: 57, enough: 20, doubt: 120, floor: 30, lowWins: true,
-		house: map[string]float64{"hearts-cautious": 1431, "hearts-planner": 1527, "hearts-memory": 1542}},
+	{game: "hearts", name: "傷心小棧島", intro: 4 * time.Second, step: 2 * time.Second, rest: time.Second, usual: 105*time.Second + momentHold + queenHold, enough: 20, doubt: 120, floor: 30,
+		house: map[string]float64{"hearts-cautious": 1431, "hearts-planner": 1527, "hearts-memory": 1542, "hearts-moon": 1496}},
+	{game: ninetynineKind, name: "九九島", early: true, intro: 4 * time.Second, step: 1800 * time.Millisecond, rest: 700 * time.Millisecond, usual: 161 * time.Second, enough: 20, doubt: 120, floor: 30,
+		house: map[string]float64{"ninetynine-counter": 1499, "ninetynine-pusher": 1487, "ninetynine-saver": 1514}},
+	{game: armiesKind, name: "泡泡島", intro: 4 * time.Second, step: 5 * time.Second, rest: 1500 * time.Millisecond, usual: 184 * time.Second, enough: 20, doubt: 250, floor: 60, tables: 1},
+	{game: "football", name: "足球島", intro: 6 * time.Second, step: 500 * time.Millisecond, rest: 9 * time.Second, usual: 226 * time.Second, enough: 10, doubt: 250, floor: 60, tables: 1,
+		house: map[string]float64{"football-rush": 1569, "football-wall": 1584, "football-passer": 1346}, shown: "football-rush"},
+}
+
+// pair names the strongest and the weakest of our own avatars, for an example of a
+// challenge; both are empty where there are none.
+func (i island) pair() (best, other string) {
+	ids := slices.SortedFunc(maps.Keys(i.house), func(a, b string) int { return cmp.Compare(i.house[b], i.house[a]) })
+	if len(ids) < 2 {
+		return "", ""
+	}
+	return ids[0], ids[len(ids)-1]
+}
+
+// open tells whether the island uses its nth table when every game may have perGame.
+func (i island) open(nth, perGame int) bool { return nth <= i.most(perGame) }
+
+func (i island) most(perGame int) int {
+	if i.tables > 0 {
+		return min(i.tables, perGame)
+	}
+	return perGame
+}
+
+// mates tells whether two places at the table belong together.
+func (i island) mates(a, b int) bool {
+	team := kindOf(i.game).team
+	return a/team == b/team
 }
 
 const (
@@ -59,12 +97,13 @@ const (
 	calledOff = "called_off"
 
 	gather = time.Minute
-	fillUp = 90 * time.Second
 	// liveDelay is how far viewers are behind the server. Nothing that tells a
 	// result comes out before they have seen the last move.
 	liveDelay = 8 * time.Second
-	// resultHold keeps the final position on the table.
-	resultHold  = liveDelay
+	// resultHold keeps the final position on the table, counted from the last move
+	// and not from when the result is out. Who looks at a table is liveDelay behind
+	// and has only the rest of it.
+	resultHold  = 20 * time.Second
 	readyBefore = 30 * time.Second
 	// callBefore gives players time to walk to the table.
 	callBefore   = time.Minute
@@ -72,33 +111,28 @@ const (
 	keptShows    = 10 * time.Minute
 	leavePause   = 5 * time.Minute
 	leavesPerDay = 3
-	// shortWait is how much longer entrants may wait so that a table is not empty.
-	shortWait = 15 * time.Second
 
 	retryAfter      = 30 * time.Second
 	mostTries       = 6
 	mostFailures    = 2
 	keptExhibitions = 50
 	keptNews        = 20
-	mostTables      = 20
+	mostTables      = 6
+	usualNotice     = 30
+	mostNotice      = 60
 )
 
-func (i island) offsets(count int) []time.Duration {
-	list := make([]time.Duration, count)
-	for n := 1; n < count; n++ {
-		list[n] = list[n-1] + i.step
+// offsets are the times of events from the start, given how long each one stays.
+func (i island) offsets(pauses []time.Duration) []time.Duration {
+	list := make([]time.Duration, len(pauses))
+	for n := 1; n < len(list); n++ {
+		list[n] = list[n-1] + pauses[n-1]
 		if n == 1 {
 			list[n] = i.intro
-		}
-		// Hearts opens with the deal and four passes; then tricks have four cards.
-		if n > 5 && (n-5)%hearts.Seats == 0 {
-			list[n] += i.rest
 		}
 	}
 	return list
 }
-
-func (i island) usual() time.Duration { return i.offsets(i.events)[i.events-1] }
 
 // Waiter is an entrant's avatar in a queue. Its version is fixed on joining.
 type Waiter struct {
@@ -111,6 +145,9 @@ type Waiter struct {
 	First bool `json:"first,omitempty"`
 	// Failed counts matches that could not be played.
 	Failed int `json:"failed,omitempty"`
+	// Again names the show whose players this one wants to meet again. Until they
+	// have decided, it is not in line for other matches.
+	Again string `json:"again,omitempty"`
 }
 
 // Table has a number for good, whatever the settings say later.
@@ -132,23 +169,40 @@ type News struct {
 }
 
 type stageState struct {
+	// Last is the highest number a show ever had. A show that was called off may
+	// leave no file, and its number must not be given to another one.
+	Last   int  `json:"last_show,omitempty"`
 	Paused bool `json:"paused"`
-	// AtOnce is how many tables play at the same time, PerGame how many of them
+	// AtOnce is how many exhibitions play at the same time, PerGame how many of them
 	// may play the same game.
-	AtOnce  int                    `json:"at_once"`
-	PerGame int                    `json:"per_game"`
-	Tables  []Table                `json:"tables"`
-	Queue   []Waiter               `json:"queue"`
+	AtOnce  int `json:"at_once"`
+	PerGame int `json:"per_game"`
+	// Notice is how many seconds a show is announced before it starts.
+	Notice int      `json:"notice_seconds"`
+	Tables []Table  `json:"tables"`
+	Queue  []Waiter `json:"queue"`
+	// Counted is for the queue.
+	Counted Counted                `json:"counted,omitzero"`
 	Left    map[string][]time.Time `json:"left"`
 	News    []News                 `json:"news"`
 	// Dropped tells entrants why they lost their place in a queue.
 	Dropped map[string]string `json:"dropped,omitempty"`
+
+	matchmaking
 }
 
 func (s stageState) clone() stageState {
 	s.Tables, s.Queue, s.News = slices.Clone(s.Tables), slices.Clone(s.Queue), slices.Clone(s.News)
 	s.Left, s.Dropped = maps.Clone(s.Left), maps.Clone(s.Dropped)
+	s.Challenged = maps.Clone(s.Challenged)
 	return s
+}
+
+// Counted is the time without a server that has been made up for already. A server that
+// is stopped again before it winds the clock must not count that time twice.
+type Counted struct {
+	Since time.Time `json:"since"`
+	Until time.Time `json:"until"`
 }
 
 // Show is one match with a time on a table. It is played shortly before it
@@ -172,7 +226,9 @@ type Show struct {
 	Scores  []int           `json:"scores,omitempty"`
 	Winners []int           `json:"winners,omitempty"`
 	Faults  []int           `json:"faults,omitempty"`
+	Endings []string        `json:"endings,omitempty"`
 	Error   string          `json:"error,omitempty"`
+	Counted Counted         `json:"counted,omitzero"`
 
 	spec    *spec.Spec
 	ready   bool
@@ -180,6 +236,9 @@ type Show struct {
 	events  []json.RawMessage
 	tries   int
 	tried   time.Time
+	told    alreadyTold
+	// booked is the table that players have been told, which stays the same.
+	booked int
 	// log is kept here until the show has a name.
 	log Log
 }
@@ -192,6 +251,31 @@ func (show *Show) result(seat int) string {
 		return "drawn"
 	}
 	return "lost"
+}
+
+// outcome tells one player in words how the match ended.
+func (show *Show) outcome(seat int) string {
+	result := show.result(seat)
+	mine, others := show.Avatars[seat].shown().Name, []string{}
+	for i, ref := range show.Avatars {
+		if i != seat {
+			others = append(others, fmt.Sprintf("「%s」%d", ref.shown().Name, show.Scores[i]))
+		}
+	}
+	if kind := kindOf(show.Game.Kind); kind.sides != nil {
+		mate, rival := seat/kind.team, 1-seat/kind.team
+		how := map[string]string{"won": "獲勝", "drawn": "平手", "lost": "落敗"}[result]
+		return fmt.Sprintf("「%s」的%s以 %d 比 %d %s，對手是%s。", mine, kind.sides[mate], show.Scores[seat], show.Scores[rival*kind.team], how, kind.sides[rival])
+	}
+	if len(others) == 1 {
+		other := 1 - seat
+		how := map[string]string{"won": "贏了", "drawn": "和", "lost": "輸給"}[result] + "「" + show.Avatars[other].shown().Name + "」"
+		if result == "drawn" {
+			how += "打成平手"
+		}
+		return fmt.Sprintf("「%s」以 %d 比 %d %s。", mine, show.Scores[seat], show.Scores[other], how)
+	}
+	return fmt.Sprintf("「%s」%s，得分 %d。其他人：%s。", mine, map[string]string{"won": "獲勝", "drawn": "平手", "lost": "落敗"}[result], show.Scores[seat], strings.Join(others, "、"))
 }
 
 func (show *Show) end() time.Time { return show.Start.Add(show.offsets[len(show.offsets)-1]) }
@@ -219,15 +303,13 @@ type Stage struct {
 
 	mu     sync.Mutex
 	state  stageState
-	last   int
 	active []*Show
 	over   []*Show
 	logs   map[string]Log
 	specs  map[string]*spec.Spec
 	boards map[string]*board
 	on     map[int]*Show
-	// next has an exhibition of each game that is ready but not announced yet.
-	next      map[string]*Show
+	exhibitions
 	computing bool
 	clocked   time.Time
 	// held is when a game may be scheduled again after that has failed.
@@ -235,9 +317,20 @@ type Stage struct {
 	// latest and played are kept up to date so that no request has to go through
 	// every show there ever was.
 	latest map[string]*Show
+	// networks is where those come from who have challenged.
+	networks map[string]string
+	// fed is when a network from outside last had a match that counts.
+	fed    map[string]time.Time
 	played map[string][]*Show
+	// perm draws who sits in the matches that the park makes up.
+	perm func(n int) []int
 
 	answers map[string]answer
+	guesses *guessBook
+	viewers *viewers
+	cheers  *cheers
+	chat    *chat
+	letters *letters
 }
 
 var showID = regexp.MustCompile(`^s\d+$`)
@@ -245,13 +338,15 @@ var showID = regexp.MustCompile(`^s\d+$`)
 func newStage(a *Arena) *Stage {
 	s := &Stage{
 		arena: a, store: a.store, now: func() time.Time { return a.resort.now() }, audience: newAudience(func() time.Time { return a.resort.now() }),
-		state: stageState{AtOnce: max(2, len(islands)), PerGame: 1, Left: map[string][]time.Time{}},
-		logs:  map[string]Log{}, specs: map[string]*spec.Spec{}, boards: map[string]*board{}, on: map[int]*Show{}, next: map[string]*Show{}, answers: map[string]answer{},
-		held: map[string]time.Time{}, latest: map[string]*Show{}, played: map[string][]*Show{},
+		state: stageState{AtOnce: usualAtOnce, PerGame: 1, Notice: usualNotice, Left: map[string][]time.Time{}},
+		logs:  map[string]Log{}, specs: map[string]*spec.Spec{}, boards: map[string]*board{}, on: map[int]*Show{}, answers: map[string]answer{},
+		guesses: loadGuesses(a.store), held: map[string]time.Time{}, latest: map[string]*Show{}, networks: map[string]string{}, fed: map[string]time.Time{}, played: map[string][]*Show{}, perm: rand.Perm,
 	}
 	for _, place := range islands {
 		s.boards[place.game] = newBoard(place)
 	}
+	s.openCrowd()
+	s.openMatchmaking()
 	if err := s.store.read(&s.state, "live", "state"); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		log.Fatalf("live shows: %v", err)
 	}
@@ -271,7 +366,7 @@ func newStage(a *Arena) *Stage {
 	}
 	s.store.each("live/shows/*", func(name string, data []byte) error {
 		number, _ := strconv.Atoi(strings.TrimPrefix(name, "s"))
-		s.last = max(s.last, number)
+		s.state.Last = max(s.state.Last, number)
 		show := &Show{}
 		if err := json.Unmarshal(data, show); err != nil {
 			return err
@@ -292,8 +387,11 @@ func newStage(a *Arena) *Stage {
 	slices.SortFunc(s.over, func(x, y *Show) int { return cmp.Or(x.Ended.Compare(y.Ended), s.number(x)-s.number(y)) })
 	slices.SortFunc(s.active, func(x, y *Show) int { return s.number(x) - s.number(y) })
 	for _, show := range s.over {
-		if show.Kind == liveShow {
+		switch show.Kind {
+		case liveShow:
 			s.count(show)
+		case challenge, rematch:
+			s.remember(show)
 		}
 		s.on[show.Table] = show
 	}
@@ -301,8 +399,7 @@ func newStage(a *Arena) *Stage {
 	if !clock.At.IsZero() {
 		off = max(0, s.now().Sub(clock.At))
 	}
-	s.resume(off)
-	// Without this, a server that fails to start would count the same time twice.
+	s.resume(off, clock.At)
 	s.wind(s.now())
 	s.tidy()
 	return s
@@ -315,16 +412,32 @@ func (s *Stage) number(show *Show) int {
 
 // resume goes on from the moment the server stopped: every time that had not
 // come yet moves by as long as the server was off.
-func (s *Stage) resume(off time.Duration) {
+func (s *Stage) resume(off time.Duration, since time.Time) {
+	now := s.now()
+	once := func(c *Counted) time.Duration {
+		if since.IsZero() || off == 0 {
+			return 0
+		}
+		gone := off
+		if c.Since.Equal(since) {
+			gone = max(0, now.Sub(c.Until))
+		}
+		c.Since, c.Until = since, now
+		return gone
+	}
+	gone := once(&s.state.Counted)
 	for i := range s.state.Queue {
-		s.state.Queue[i].Since = s.state.Queue[i].Since.Add(off)
+		s.state.Queue[i].Since = s.state.Queue[i].Since.Add(gone)
 	}
 	for _, show := range s.active {
+		off := once(&show.Counted)
 		for i := range show.Waiters {
 			show.Waiters[i].Since = show.Waiters[i].Since.Add(off)
 		}
 		if show.Status == playing {
 			show.Start = show.Start.Add(off)
+		} else {
+			show.Created = show.Created.Add(off)
 		}
 		var entry Log
 		err := s.store.read(&entry, "live", "logs", show.ID)
@@ -369,11 +482,11 @@ func (s *Stage) waitingIDs() []string {
 	return slices.Sorted(maps.Keys(ids))
 }
 
-// furnish gives every game as many tables as the settings allow.
+// furnish gives every game as many tables as the settings and challenges allow.
 func (s *Stage) furnish() {
-	for nth := 1; nth <= s.state.PerGame; nth++ {
+	for nth := 1; nth <= max(s.state.PerGame, guestTables); nth++ {
 		for _, place := range islands {
-			if !slices.ContainsFunc(s.state.Tables, func(t Table) bool { return t.Game == place.game && t.Nth == nth }) {
+			if !s.arena.resort.retired[place.game] && place.open(nth, max(s.state.PerGame, guestTables)) && !slices.ContainsFunc(s.state.Tables, func(t Table) bool { return t.Game == place.game && t.Nth == nth }) {
 				s.state.Tables = append(s.state.Tables, Table{len(s.state.Tables) + 1, place.game, nth})
 			}
 		}
@@ -398,7 +511,7 @@ func (s *Stage) change(edit func(*stageState)) error {
 	edit(&state)
 	if err := s.store.save(state, "live", "state"); err != nil {
 		log.Printf("the state of the live shows was not saved: %v", err)
-		return errors.New("this could not be saved; try again later")
+		return errNotSaved
 	}
 	s.state = state
 	return nil
@@ -446,7 +559,7 @@ func (s *Stage) book(kind string, game Release, refs []AvatarRef, now time.Time)
 		seats[i] = i
 	}
 	show := &Show{
-		Kind: kind, Game: game, Rules: rules, Spec: name, spec: s.specs[name], Limits: avatar.DefaultLimits, Avatars: refs, Status: scheduled, Created: now.UTC(),
+		Kind: kind, Game: game, Rules: rules, Spec: name, spec: s.specs[name], Limits: limitsOf(game), Avatars: refs, Status: scheduled, Created: now.UTC(),
 		Pairing: Pairing{Index: 1, Seats: seats, Seed: freshSeed(), Opening: openingFor(game)},
 	}
 	show.Game.Rules = nil
@@ -454,8 +567,9 @@ func (s *Stage) book(kind string, game Release, refs []AvatarRef, now time.Time)
 }
 
 func (s *Stage) name(show *Show) {
-	s.last++
-	show.ID = fmt.Sprintf("s%d", s.last)
+	s.state.Last++
+	show.ID = fmt.Sprintf("s%d", s.state.Last)
+	s.keepState()
 }
 
 func (s *Stage) release(game string) (Release, bool) {
@@ -471,10 +585,13 @@ func (s *Stage) release(game string) (Release, bool) {
 func (s *Stage) tick(now time.Time) {
 	s.settle(now)
 	s.forget(now)
+	s.confine()
+	s.expel()
 	s.match(now)
 	s.begin(now)
 	s.usher(now)
 	s.prepare(now)
+	s.guesses.flush(s.store, now)
 	if now.Sub(s.clocked) >= 5*time.Second {
 		s.wind(now)
 	}
@@ -483,6 +600,7 @@ func (s *Stage) tick(now time.Time) {
 // wind records that the server is running, for resume.
 func (s *Stage) wind(now time.Time) {
 	s.clocked = now
+	s.arena.resort.reviews.flush()
 	if err := s.store.save(map[string]time.Time{"At": now.UTC()}, "live", "clock"); err != nil {
 		log.Printf("the clock of the live shows was not saved: %v", err)
 	}
@@ -493,6 +611,8 @@ func (s *Stage) serve() {
 		s.mu.Lock()
 		s.tick(s.now())
 		s.mu.Unlock()
+		s.tendCrowd(s.now())
+		s.arena.resort.papers.tend(s.now())
 		// What is known of viewers goes away even when nobody asks.
 		s.audience.count()
 	}
@@ -508,7 +628,9 @@ func (s *Stage) settle(now time.Time) {
 		s.keep(show)
 		s.active = slices.DeleteFunc(s.active, func(other *Show) bool { return other == show })
 		s.over = append(s.over, show)
+		s.guesses.settle(show)
 		if show.Kind != liveShow {
+			s.remember(show)
 			s.prune()
 			continue
 		}
@@ -529,6 +651,11 @@ func (s *Stage) settle(now time.Time) {
 func (s *Stage) count(show *Show) {
 	s.boards[show.Game.ID].add(show)
 	s.played[show.Game.ID] = append(s.played[show.Game.ID], show)
+	s.remember(show)
+}
+
+// remember keeps the latest match of every entrant.
+func (s *Stage) remember(show *Show) {
 	for _, ref := range show.Avatars {
 		if ref.Author.ID != "" {
 			s.latest[ref.Author.ID] = show
@@ -595,19 +722,10 @@ func (s *Stage) prune() {
 // match draws players from the queues. Whoever has waited longest always plays.
 func (s *Stage) match(now time.Time) {
 	s.weed()
+	s.reunite(now)
 	for _, place := range islands {
-		for now.After(s.held[place.game]) && s.arena.resort.controls.allows(islandSwitch+place.game) {
-			var line []Waiter
-			for _, w := range s.state.Queue {
-				if w.Game == place.game {
-					line = append(line, w)
-				}
-			}
-			var since []time.Time
-			for _, w := range line {
-				since = append(since, w.Since)
-			}
-			slices.SortFunc(since, time.Time.Compare)
+		for now.After(s.held[place.game]) && s.allowed(place.game) {
+			line, since := s.line(place.game)
 			slices.SortStableFunc(line, func(a, b Waiter) int {
 				if a.First != b.First {
 					if a.First {
@@ -615,20 +733,26 @@ func (s *Stage) match(now time.Time) {
 					}
 					return 1
 				}
-				return a.Since.Compare(b.Since)
+				return s.since(a).Compare(s.since(b))
 			})
 			game, open := s.release(place.game)
 			if !open || len(line) == 0 {
 				break
 			}
 			seats := seatsOf(game)
-			full := len(line) >= seats && now.Sub(since[seats-1]) >= gather
-			if !full && now.Sub(since[0]) < fillUp {
+			draw, fill := s.drawing(since, seats)
+			if draw == nil {
+				draw = fill
+			}
+			if now.Before(*draw) {
 				break
 			}
-			if !s.schedule(game, s.draw(line, seats), now) {
+			drawn := s.draw(line, seats)
+			if !s.schedule(liveShow, game, drawn, nil, now) {
 				s.held[place.game] = now.Add(retryAfter)
+				continue
 			}
+			s.had(drawn, now)
 		}
 	}
 }
@@ -663,13 +787,19 @@ func (s *Stage) draw(line []Waiter, seats int) []Waiter {
 			break
 		}
 	}
-	others := slices.Clone(line[1:])
+	line = s.strangers(slices.Clone(line))
+	others := line[1:]
 	rand.Shuffle(len(others), func(i, j int) { others[i], others[j] = others[j], others[i] })
 	slices.SortStableFunc(others, func(a, b Waiter) int {
 		switch {
 		case a.First != b.First && a.First:
 			return -1
 		case a.First != b.First:
+			return 1
+		case s.since(a).After(a.Since) != s.since(b).After(b.Since):
+			if s.since(b).After(b.Since) {
+				return -1
+			}
 			return 1
 		case met[a.Avatar] == met[b.Avatar]:
 			return 0
@@ -681,7 +811,9 @@ func (s *Stage) draw(line []Waiter, seats int) []Waiter {
 	return append([]Waiter{line[0]}, others[:min(len(others), seats-1)]...)
 }
 
-func (s *Stage) schedule(game Release, players []Waiter, now time.Time) bool {
+// schedule books a match for players. Those of our avatars that are named in with
+// take the empty seats first.
+func (s *Stage) schedule(kind string, game Release, players []Waiter, with []string, now time.Time) bool {
 	fail := func(err error) bool {
 		log.Printf("a live show of %s was not scheduled: %v", game.ID, err)
 		return false
@@ -690,6 +822,9 @@ func (s *Stage) schedule(game Release, players []Waiter, now time.Time) bool {
 	s.arena.mu.Lock()
 	for _, w := range players {
 		script, err := s.arena.find(fmt.Sprintf("%s@%d", w.Avatar, w.Version))
+		if err == nil && !s.arena.resort.reviews.allows(script) {
+			err = errNotReviewed
+		}
 		if err != nil {
 			s.arena.mu.Unlock()
 			return fail(err)
@@ -698,14 +833,19 @@ func (s *Stage) schedule(game Release, players []Waiter, now time.Time) bool {
 	}
 	s.arena.mu.Unlock()
 	house := s.arena.houseScripts(game)
-	missing := seatsOf(game) - len(refs)
-	if missing > len(house) {
+	level, missing := s.level(game.ID, refs), seatsOf(game)-len(refs)
+	house = slices.DeleteFunc(house, func(script Script) bool {
+		known := missing > 0 && slices.Contains(with, script.ID)
+		if known {
+			refs, missing = append(refs, script.ref()), missing-1
+		}
+		return known && kindOf(game.Kind).team == 1
+	})
+	if missing > mostSeats(game, house) {
 		return fail(errors.New("not enough players of our own"))
 	}
-	for _, at := range rand.Perm(len(house))[:missing] {
-		refs = append(refs, house[at].ref())
-	}
-	show, err := s.book(liveShow, game, refs, now)
+	refs = append(refs, s.near(game.ID, house, level, missing)...)
+	show, err := s.book(kind, game, refs, now)
 	if err != nil {
 		return fail(err)
 	}
@@ -722,7 +862,7 @@ func (s *Stage) schedule(game Release, players []Waiter, now time.Time) bool {
 
 func (s *Stage) showOf(entrant string) *Show {
 	for _, show := range s.active {
-		if show.Kind == liveShow && show.seatOf(entrant) >= 0 {
+		if show.Kind != exhibition && show.seatOf(entrant) >= 0 {
 			return show
 		}
 	}
@@ -733,232 +873,10 @@ func (s *Stage) waiting() []*Show {
 	return slices.DeleteFunc(slices.Clone(s.active), func(show *Show) bool { return show.Status != scheduled })
 }
 
-type slot struct {
-	table int
-	start time.Time
-}
-
-// plan foretells table and time of every scheduled show, in order. For the
-// public it knows only the usual length of a match, until viewers have seen the
-// last move.
-func (s *Stage) plan(now time.Time, public bool) map[*Show]slot {
-	return s.planned(s.waiting(), now, public)
-}
-
-func (s *Stage) planned(shows []*Show, now time.Time, public bool) map[*Show]slot {
-	free := map[int]time.Time{}
-	var busy []time.Time
-	for number, show := range s.on {
-		until := show.Ended
-		if show.Status == playing {
-			if until = show.end(); public && now.Before(until.Add(liveDelay)) {
-				until = show.Start.Add(s.boards[show.Game.ID].island.usual())
-				if until.Before(now) {
-					until = now
-				}
-			}
-		}
-		if until = until.Add(resultHold); until.After(now) {
-			free[number] = until
-			busy = append(busy, until)
-		}
-	}
-	slices.SortFunc(busy, time.Time.Compare)
-	busy = busy[max(0, len(busy)-s.state.AtOnce):]
-	for len(busy) < s.state.AtOnce {
-		busy = append([]time.Time{now}, busy...)
-	}
-	later := func(a, b time.Time) time.Time {
-		if a.After(b) {
-			return a
-		}
-		return b
-	}
-	plan := map[*Show]slot{}
-	for _, show := range shows {
-		var best slot
-		for _, table := range s.state.Tables {
-			if table.Game != show.Game.ID || table.Nth > s.state.PerGame {
-				continue
-			}
-			from := show.Created
-			if show.Kind == liveShow {
-				from = from.Add(callBefore)
-			}
-			if start := later(later(now, from), later(free[table.Number], busy[0])); best.table == 0 || start.Before(best.start) {
-				best = slot{table.Number, start}
-			}
-		}
-		if best.table == 0 {
-			continue
-		}
-		plan[show] = best
-		until := best.start.Add(s.boards[show.Game.ID].island.usual() + resultHold)
-		free[best.table], busy[0] = until, until
-		slices.SortFunc(busy, time.Time.Compare)
-	}
-	return plan
-}
-
-// begin puts shows on air that are ready and have a free table.
-func (s *Stage) begin(now time.Time) {
-	s.makeWay(now)
-	held := map[string]bool{}
-	for _, show := range s.waiting() {
-		plan := s.plan(now, false)
-		if at, ok := plan[show]; ok && show.ready && !held[show.Game.ID] && !at.start.After(now) {
-			s.air(show, at.table, now)
-		} else {
-			// Shows of one game keep their order.
-			held[show.Game.ID] = true
-		}
-	}
-	for _, place := range islands {
-		if show := s.next[place.game]; show != nil && show.ready && s.vacant(place, now) {
-			s.announce(show, now)
-		}
-	}
-}
-
-func (s *Stage) announce(show *Show, now time.Time) {
-	delete(s.next, show.Game.ID)
-	s.name(show)
-	if err := s.store.save(show.log, "live", "logs", show.ID); err != nil {
-		log.Printf("an exhibition was not saved: %v", err)
-		return
-	}
-	if s.store == nil {
-		s.logs[show.ID] = show.log
-	}
-	show.log, show.Created = Log{}, now.UTC()
-	s.active = append(s.active, show)
-	s.keep(show)
-}
-
-// occupying are the shows that are on, still on their table or announced.
-func (s *Stage) occupying(now time.Time) []*Show {
-	shows := s.waiting()
-	for _, show := range s.on {
-		if show.Status == playing || now.Before(show.Ended.Add(resultHold)) {
-			shows = append(shows, show)
-		}
-	}
-	return shows
-}
-
-// vacant tells whether a game has a table for an exhibition that would not keep
-// entrants waiting.
-func (s *Stage) vacant(place island, now time.Time) bool {
-	game, open := s.release(place.game)
-	shows := s.occupying(now)
-	if !open || len(shows) >= s.state.AtOnce || !s.arena.resort.controls.allows(islandSwitch+place.game) {
-		return false
-	}
-	tables := 0
-	for _, table := range s.state.Tables {
-		if table.Game == place.game && table.Nth <= s.state.PerGame {
-			tables++
-		}
-	}
-	for _, show := range shows {
-		if show.Game.ID == place.game {
-			tables--
-		}
-	}
-	if tables < 1 {
-		return false
-	}
-	var since []time.Time
-	for _, w := range s.state.Queue {
-		if w.Game == place.game {
-			since = append(since, w.Since)
-		}
-	}
-	slices.SortFunc(since, time.Time.Compare)
-	draw, fill := drawing(since, seatsOf(game))
-	if draw == nil {
-		draw = fill
-	}
-	return draw == nil || !now.Add(place.usual()+resultHold).After(draw.Add(shortWait))
-}
-
-// makeWay calls announced exhibitions off that stand in the way of entrants: on
-// a table of the same game, or on the last places that are free at all.
-func (s *Stage) makeWay(now time.Time) {
-	waiting := s.waiting()
-	over := len(s.occupying(now)) - s.state.AtOnce
-	wanted := map[string]bool{}
-	for _, show := range waiting {
-		if show.Kind == liveShow {
-			wanted[show.Game.ID] = true
-		}
-	}
-	for _, show := range slices.Backward(waiting) {
-		if show.Kind == exhibition && len(wanted) > 0 && (wanted[show.Game.ID] || over > 0) {
-			s.callOff(show)
-			over--
-		}
-	}
-}
-
 func (s *Stage) air(show *Show, table int, now time.Time) {
 	show.Status, show.Table, show.Start = playing, table, now.UTC()
 	s.on[table] = show
 	s.keep(show)
-}
-
-// prepare plays the next match that will soon be on, one at a time.
-func (s *Stage) prepare(now time.Time) {
-	if s.computing {
-		return
-	}
-	due := func(show *Show) bool { return !show.ready && now.Sub(show.tried) >= retryAfter }
-	plan := s.plan(now, false)
-	for _, show := range s.waiting() {
-		if at, ok := plan[show]; ok && due(show) && at.start.Sub(now) <= readyBefore {
-			s.compute(show, now)
-			return
-		}
-	}
-	for _, place := range islands {
-		if !s.arena.resort.controls.allows(islandSwitch + place.game) {
-			delete(s.next, place.game)
-			continue
-		}
-		if s.next[place.game] == nil {
-			s.next[place.game] = s.exhibit(place, now)
-		}
-		if show := s.next[place.game]; show != nil && due(show) {
-			s.compute(show, now)
-			return
-		}
-	}
-}
-
-// exhibit books a match between avatars of the park, as far as it has enough.
-func (s *Stage) exhibit(place island, now time.Time) *Show {
-	game, open := s.release(place.game)
-	if !open {
-		return nil
-	}
-	var refs []AvatarRef
-	house := s.arena.houseScripts(game)
-	for _, at := range rand.Perm(len(house))[:min(len(house), seatsOf(game))] {
-		refs = append(refs, house[at].ref())
-	}
-	// An exhibition counts for nothing, so the yardstick may take a last free seat.
-	if spare, ok := s.arena.yardstick(game); ok && len(refs) == seatsOf(game)-1 {
-		refs = append(refs, spare)
-	}
-	if len(refs) < seatsOf(game) {
-		return nil
-	}
-	show, err := s.book(exhibition, game, refs, now)
-	if err != nil {
-		log.Printf("no exhibition: %v", err)
-		return nil
-	}
-	return show
 }
 
 func (s *Stage) compute(show *Show, now time.Time) {
@@ -1010,11 +928,21 @@ func (s *Stage) compute(show *Show, now time.Time) {
 
 // fill takes over the result of a match and what will be shown of it.
 func (s *Stage) fill(show *Show, entry Log) error {
-	events, err := s.events(show, entry)
+	t, err := s.table(show, entry)
 	if err != nil {
 		return err
 	}
-	show.events, show.offsets = events, s.boards[show.Game.ID].island.offsets(len(events))
+	if show.events, err = aired(t); err != nil {
+		return err
+	}
+	show.offsets = s.offsets(show, t)
+	if teller, ok := t.(interface{ endings(names []string) []string }); ok {
+		names := []string{}
+		for _, ref := range show.Avatars {
+			names = append(names, ref.shown().Name)
+		}
+		show.Endings = teller.endings(names)
+	}
 	show.Scores, show.Winners, show.Faults = entry.Scores, entry.Winners, make([]int, len(show.Avatars))
 	for _, step := range entry.Steps {
 		if step.Fault != "" || step.Refusals > 0 {
@@ -1025,8 +953,8 @@ func (s *Stage) fill(show *Show, entry Log) error {
 	return nil
 }
 
-// record rebuilds the public account of a show.
-func (s *Stage) record(show *Show, entry Log) (any, error) {
+// table rebuilds the table of a show as it was at the end.
+func (s *Stage) table(show *Show, entry Log) (contested, error) {
 	run := s.run(show)
 	job, err := s.arena.job(&run)
 	if err != nil {
@@ -1038,45 +966,36 @@ func (s *Stage) record(show *Show, entry Log) (any, error) {
 			step.Detail = nil
 		}
 	}
-	t, err := job.rebuild(show.ID, entry, len(entry.Steps), show.Start)
-	if err != nil {
-		return nil, err
+	t, err := job.shown().rebuild(show.ID, entry, len(entry.Steps), show.Start)
+	if err == nil {
+		mark(t)
 	}
-	return t.replay(), nil
+	return t, err
 }
 
-// events are what the audience sees while a show is on, without the reasons for
+// aired is what the audience sees while a show is on, without the reasons for
 // refused moves, which can hint at hidden cards.
-func (s *Stage) events(show *Show, entry Log) ([]json.RawMessage, error) {
-	record, err := s.record(show, entry)
-	if err != nil {
-		return nil, err
-	}
+func aired(t contested) ([]json.RawMessage, error) {
 	var list []json.RawMessage
-	add := func(event any) {
-		data, _ := json.Marshal(event)
+	for _, event := range t.broadcast() {
+		data, err := json.Marshal(event)
+		if err != nil {
+			return nil, err
+		}
 		list = append(list, data)
 	}
-	switch record := record.(type) {
-	case Match:
-		for _, event := range record.Events {
-			event.Turn = event.masked()
-			add(event)
-		}
-	case HeartsRecord:
-		for _, event := range record.Events {
-			event.Turn = event.masked()
-			add(event)
-		}
-	default:
-		err = errors.New("this game cannot be shown")
-	}
-	return list, err
+	return list, nil
+}
+
+func (s *Stage) offsets(show *Show, t contested) []time.Duration {
+	place := s.boards[show.Game.ID].island
+	return place.offsets(t.pauses(place))
 }
 
 // callOff takes a scheduled show back. The caller decides who queues again.
 func (s *Stage) callOff(show *Show) {
 	show.Status = calledOff
+	s.guesses.drop(show.ID)
 	s.active = slices.DeleteFunc(s.active, func(other *Show) bool { return other == show })
 	if show.Kind == exhibition {
 		s.discard(show)
@@ -1106,6 +1025,12 @@ func (s *Stage) cancel(id string) error {
 }
 
 func (s *Stage) giveBack(show *Show, without string) {
+	s.uncount(show)
+	if show.Kind == challenge {
+		s.refund(show)
+		s.callOff(show)
+		return
+	}
 	for _, w := range show.Waiters {
 		if w.Entrant != without {
 			w.First = true
@@ -1119,6 +1044,17 @@ func (s *Stage) giveBack(show *Show, without string) {
 // excuse calls off a show that could not be played. It is not known whose script
 // is to blame, so everybody gets another chance, but not without end.
 func (s *Stage) excuse(show *Show) {
+	if show.Kind == challenge {
+		s.giveBack(show, "")
+		for _, w := range show.Waiters {
+			if w.Avatar == avatarID(w.Entrant, w.Game) {
+				s.state.Dropped[w.Entrant] += ", and check your avatar with try_avatar if this keeps happening"
+			}
+		}
+		s.keepState()
+		return
+	}
+	s.uncount(show)
 	for _, w := range show.Waiters {
 		if w.Failed++; w.Failed >= mostFailures {
 			s.state.Dropped[w.Entrant] = "your last matches could not be played, perhaps because your avatar takes too long; check it with try_avatar and join again"
@@ -1129,6 +1065,18 @@ func (s *Stage) excuse(show *Show) {
 	}
 	s.keepState()
 	s.callOff(show)
+}
+
+// stepOut takes somebody out of the queue who will not be there for a while. A
+// match that is scheduled is played.
+func (s *Stage) stepOut(entrant string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	kept := len(s.state.Queue)
+	s.state.Queue = slices.DeleteFunc(s.state.Queue, func(w Waiter) bool { return w.Entrant == entrant })
+	if len(s.state.Queue) < kept {
+		s.keepState()
+	}
 }
 
 // drop takes an entrant out of the queue and the schedule. A show that is on
@@ -1148,6 +1096,14 @@ func (s *Stage) setPaused(paused bool) error {
 	return s.change(func(state *stageState) { state.Paused = paused })
 }
 
+// setPerGame leaves the other number as it is stored, so that it does not count as chosen.
+func (s *Stage) setPerGame(perGame int) error {
+	s.mu.Lock()
+	atOnce := s.state.AtOnce
+	s.mu.Unlock()
+	return s.setTables(atOnce, perGame)
+}
+
 func (s *Stage) setTables(atOnce, perGame int) error {
 	if atOnce < 1 || atOnce > mostTables || perGame < 1 || perGame > mostTables {
 		return fmt.Errorf("both numbers must be 1–%d", mostTables)
@@ -1162,6 +1118,15 @@ func (s *Stage) setTables(atOnce, perGame int) error {
 	return s.change(func(state *stageState) { *state = after })
 }
 
+func (s *Stage) setNotice(seconds int) error {
+	if seconds < 0 || seconds > mostNotice {
+		return fmt.Errorf("the notice must be 0–%d seconds", mostNotice)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.change(func(state *stageState) { state.Notice = seconds })
+}
+
 // finished finds a show that has been shown to the end. Until then it does not
 // exist for anybody.
 func (s *Stage) finished(id string) (*Show, Log, error) {
@@ -1169,7 +1134,7 @@ func (s *Stage) finished(id string) (*Show, Log, error) {
 	defer s.mu.Unlock()
 	at := slices.IndexFunc(s.over, func(show *Show) bool { return show.ID == id })
 	if at < 0 {
-		return nil, Log{}, errors.New("match not found")
+		return nil, Log{}, errNoMatch
 	}
 	entry, kept := s.logs[id]
 	if !kept {
@@ -1185,21 +1150,13 @@ func (s *Stage) replay(id string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	record, err := s.record(show, entry)
-	offsets := s.boards[show.Game.ID].island.offsets
-	switch r := record.(type) {
-	case Match:
-		r.Show = show.Kind
-		for i, offset := range offsets(len(r.Events)) {
-			r.Events[i].At = show.Start.Add(offset)
-		}
-		return r, err
-	case HeartsRecord:
-		r.Show = show.Kind
-		for i, offset := range offsets(len(r.Events)) {
-			r.Events[i].At = show.Start.Add(offset)
-		}
-		return r, err
+	t, err := s.table(show, entry)
+	if err != nil {
+		return nil, err
 	}
-	return nil, err
+	var at []time.Time
+	for _, offset := range s.offsets(show, t) {
+		at = append(at, show.Start.Add(offset))
+	}
+	return t.dated(show.Kind, s.players(show), at), nil
 }

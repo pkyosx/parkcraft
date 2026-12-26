@@ -1,0 +1,1713 @@
+{
+ "world_version": 3,
+ "lines": [
+  {
+   "cell": "gate/cliff",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "cliff-cloudwhale",
+   "order": 1,
+   "text": "一朵胖胖的雲停在小帳篷上方，還沒決定要當什麼。",
+   "needs_art": true,
+   "art_note": "天空：雲由一團變成鯨魚，再散成小魚；海面有雲影"
+  },
+  {
+   "cell": "gate/cliff",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "cliff-cloudwhale",
+   "order": 2,
+   "text": "雲長出尾巴了。它的影子慢慢游過海面，游過城堡。",
+   "needs_art": true,
+   "art_note": "天空：雲由一團變成鯨魚，再散成小魚；海面有雲影"
+  },
+  {
+   "cell": "gate/cliff",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "cliff-cloudwhale",
+   "order": 3,
+   "text": "雲噴出一小撮白白的水花。好，是鯨魚，沒有別的可能。",
+   "needs_art": true,
+   "art_note": "天空：雲由一團變成鯨魚，再散成小魚；海面有雲影"
+  },
+  {
+   "cell": "gate/cliff",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "cliff-cloudwhale",
+   "order": 4,
+   "text": "鯨魚雲游到海平線，散成一群小魚，各自回家了。",
+   "needs_art": true,
+   "art_note": "天空：雲由一團變成鯨魚，再散成小魚；海面有雲影"
+  },
+  {
+   "cell": "gate/cliff",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "cliff-hammer",
+   "order": 1,
+   "text": "遠遠傳來「叩、叩」兩聲。是那座說自己「已經完工」的島。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "gate/cliff",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "cliff-hammer",
+   "order": 2,
+   "text": "叩叩聲停了。海面安靜一下，接著是很小聲的「哎喲」。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "gate/cliff",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "cliff-hammer",
+   "order": 3,
+   "text": "叩叩聲又響了。這次慢很多，聽得出來非常小心。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "gate/cliff",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "海風送來爆米花的奶油味，後面跟著一聲遠遠的嘆氣。大概是黑桃 Q。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "gate/cliff",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "風吹過望遠鏡的鏡筒，吹出一個很低的音，像在叫遠方的島。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/base",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "base-stairs",
+   "order": 1,
+   "text": "塔裡有腳步聲，輕輕的，四下一組，正從很高的地方下來。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/base",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "base-stairs",
+   "order": 2,
+   "text": "腳步聲停了，換成舔毛的聲音。樓梯那麼長，總要休息。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/base",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "base-stairs",
+   "order": 3,
+   "text": "腳步聲到了門後。一聲很短的「喵」，像在問外面冷不冷。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/base",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "base-stairs",
+   "order": 4,
+   "text": "門縫底下傳出呼嚕聲。看來牠決定先不出門了。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/base",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "base-lampwakes",
+   "order": 1,
+   "text": "塔頂「喀」地響了一聲，有個很大的東西醒了。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/base",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "base-lampwakes",
+   "order": 2,
+   "text": "嗡嗡聲順著塔身傳下來，連石板都微微發麻。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/base",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "base-lampwakes",
+   "order": 3,
+   "text": "嗡嗡聲變穩了。大燈清好喉嚨，準備值一整晚的班。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/base",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "day"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "門口的貓腳印有一個特別深，牠大概在這裡想過要不要進去。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/base",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "貓腳印裡積了一點露水，光束掃過，就一個一個亮起來。",
+   "needs_art": true,
+   "art_note": "門口的貓腳印在光束掃過時反光"
+  },
+  {
+   "cell": "lighthouse/base",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "繞著燈塔走，海聲一下在左耳，一下在右耳。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/top",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "top-windclimbs",
+   "order": 1,
+   "text": "樓梯間傳來呼呼聲。是風，正在爬最後幾圈。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/top",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "top-windclimbs",
+   "order": 2,
+   "text": "風到了，先在門口喘一口氣，身上有樓下沙灘的鹹味。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/top",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "top-windclimbs",
+   "order": 3,
+   "text": "風休息夠了，繞著大燈轉一圈，又咻地滑下樓梯。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/top",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "top-countsheep",
+   "order": 1,
+   "text": "大燈轉動時有很輕的齒輪聲，喀、喀、喀，像在數羊。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/top",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "top-countsheep",
+   "order": 2,
+   "text": "齒輪聲頓了一下，好像數錯了，又從第一隻開始。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/top",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "top-countsheep",
+   "order": 3,
+   "text": "不知道數到第幾隻了。羊都睡著了，燈還醒著。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/top",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "太陽碰到海的時候，沒有「滋」的一聲。等了一下，還是沒有。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/top",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "day"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "海鷗的叫聲從腳下傳上來。在這裡，牠們算是樓下的鄰居。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/top",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "大燈的玻璃裡也有一顆夕陽，比海上那顆還圓一點。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/top",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "光束從身邊出發，走了好遠，才碰到最外面的那道浪。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/pier",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "pier-ropes",
+   "order": 1,
+   "text": "纜繩拉緊，「嘰」一聲；放鬆，又「咕」一聲。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/pier",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "pier-ropes",
+   "order": 2,
+   "text": "嘰，咕，嘰。木棧道底下有一道小浪跟著打拍子。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/pier",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "pier-ropes",
+   "order": 3,
+   "text": "嘰咕聲和小浪停在同一拍，整座碼頭安靜了一秒。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/pier",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "pier-fish",
+   "order": 1,
+   "text": "木板縫底下有一小片影子，停著不動，剛好跟魚一樣大。",
+   "needs_art": true,
+   "art_note": "棧道旁水面：小魚影、轉身、水紋"
+  },
+  {
+   "cell": "lighthouse/pier",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "pier-fish",
+   "order": 2,
+   "text": "影子轉了個身，尾巴一甩，水裡「波」的一聲。",
+   "needs_art": true,
+   "art_note": "棧道旁水面：小魚影、轉身、水紋"
+  },
+  {
+   "cell": "lighthouse/pier",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "pier-fish",
+   "order": 3,
+   "text": "影子游回木板底下乘涼，只留一圈水紋慢慢變大。",
+   "needs_art": true,
+   "art_note": "棧道旁水面：小魚影、轉身、水紋"
+  },
+  {
+   "cell": "lighthouse/pier",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "燈塔照到看板時，上面寫著「不急」。沒照到時，應該也不急。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/pier",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "看板上的「急」字比「不」字淡，像寫到一半就真的不急了。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/shells",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "shells-hermit",
+   "order": 1,
+   "text": "滿地的貝殼裡，有一個剛才好像不在那裡。",
+   "needs_art": true,
+   "art_note": "步道上一個會換位置的貝殼，露出小腳，再縮回去"
+  },
+  {
+   "cell": "lighthouse/shells",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "shells-hermit",
+   "order": 2,
+   "text": "那個貝殼又換了位置，正假裝自己一直都在。",
+   "needs_art": true,
+   "art_note": "步道上一個會換位置的貝殼，露出小腳，再縮回去"
+  },
+  {
+   "cell": "lighthouse/shells",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "shells-hermit",
+   "order": 3,
+   "text": "貝殼底下伸出幾隻小腳。是寄居蟹，牠也在散步。",
+   "needs_art": true,
+   "art_note": "步道上一個會換位置的貝殼，露出小腳，再縮回去"
+  },
+  {
+   "cell": "lighthouse/shells",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "shells-hermit",
+   "order": 4,
+   "text": "寄居蟹挑了一塊暖暖的沙，縮進殼裡，又變回一個貝殼。",
+   "needs_art": true,
+   "art_note": "步道上一個會換位置的貝殼，露出小腳，再縮回去"
+  },
+  {
+   "cell": "lighthouse/shells",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "shells-choir",
+   "order": 1,
+   "text": "風經過步道，幾個大貝殼嗚嗚地響，音都不太準。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/shells",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "shells-choir",
+   "order": 2,
+   "text": "小貝殼也加入了，聲音細細的，搶了半拍。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/shells",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "shells-choir",
+   "order": 3,
+   "text": "風停了。最後一個音是最小的貝殼唱的，它很得意。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/shells",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "大貝殼踩起來喀啦喀啦，碎貝殼踩起來沙沙沙，像換了一雙鞋。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/shells",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "day"
+    ],
+    "after_ambient": "shower"
+   },
+   "sequence": null,
+   "order": null,
+   "text": "雨剛停，每個翻過來的貝殼都裝了一小口天空。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/meadow",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "meadow-lowstar",
+   "order": 1,
+   "text": "有一顆星星特別低，低到快碰到草尖了。",
+   "needs_art": true,
+   "art_note": "一隻低飛的螢火蟲，和另一隻互相閃光後飛高"
+  },
+  {
+   "cell": "lighthouse/meadow",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "meadow-lowstar",
+   "order": 2,
+   "text": "那顆星星飄到旁邊去了。星星應該不會這樣。",
+   "needs_art": true,
+   "art_note": "一隻低飛的螢火蟲，和另一隻互相閃光後飛高"
+  },
+  {
+   "cell": "lighthouse/meadow",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "meadow-lowstar",
+   "order": 3,
+   "text": "它閃了兩下，草叢裡也有誰閃了兩下回答。",
+   "needs_art": true,
+   "art_note": "一隻低飛的螢火蟲，和另一隻互相閃光後飛高"
+  },
+  {
+   "cell": "lighthouse/meadow",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "meadow-lowstar",
+   "order": 4,
+   "text": "兩點光繞著彼此越飛越高，混進真的星星裡，分不出來了。",
+   "needs_art": true,
+   "art_note": "一隻低飛的螢火蟲，和另一隻互相閃光後飛高"
+  },
+  {
+   "cell": "lighthouse/meadow",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "meadow-cricket",
+   "order": 1,
+   "text": "草裡有隻蟋蟀「唧」了一聲，然後停下來等掌聲。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/meadow",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "meadow-cricket",
+   "order": 2,
+   "text": "唧——唧。第二次拉得比較長，看來牠很有信心。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/meadow",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "meadow-cricket",
+   "order": 3,
+   "text": "草原另一頭也唧了一聲。蟋蟀安靜下來，聽得很認真。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/meadow",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "天色每暗一格，草的味道就濃一點，有點像剛切開的小黃瓜。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/meadow",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "草尖刷過腳踝，有點癢。風一來，就是整片草原一起癢。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/meadow",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "每走一步，腳邊的蟲聲就停一下，等腳步過去再接著唱。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/observatory",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "observatory-snore",
+   "order": 1,
+   "text": "圓頂裡傳出很小的一聲「呼」，門上的牌子沒有騙人。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/observatory",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "observatory-snore",
+   "order": 2,
+   "text": "呼聲變成兩種，一高一低。看來不只一顆星星在睡。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/observatory",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "observatory-snore",
+   "order": 3,
+   "text": "有一顆翻了個身，圓頂裡「咚」一下，又安靜了。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/observatory",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "observatory-dome",
+   "order": 1,
+   "text": "圓頂的軌道「嘎」了一聲，像剛起床的膝蓋。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/observatory",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "observatory-dome",
+   "order": 2,
+   "text": "嘎嘎聲變順了，涼涼的空氣一點一點流進圓頂。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/observatory",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "observatory-dome",
+   "order": 3,
+   "text": "嘎嘎聲停下來喘口氣。圓頂不趕時間，星星還在刷牙。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/observatory",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "observatory-staring",
+   "order": 1,
+   "text": "望遠鏡盯著的那顆星閃了一下，像忍不住先眨眼了。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/observatory",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "observatory-staring",
+   "order": 2,
+   "text": "這次它撐得比較久。望遠鏡一動也不動，很有風度。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/observatory",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "observatory-staring",
+   "order": 3,
+   "text": "一小片雲飄過來，替它擋住臉。這場瞪眼比賽算平手。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/observatory",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "day"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "風把門上的牌子翻過來，背面也有字：「真的還在睡」。",
+   "needs_art": true,
+   "art_note": "門上的牌子被風翻到背面"
+  },
+  {
+   "cell": "lighthouse/observatory",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "圓頂的牆把海浪聲擋在外面，繞到門口，浪聲才又跟上來。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/tidepool",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "tidepool-crab",
+   "order": 1,
+   "text": "一隻小螃蟹停下手邊的事，兩顆眼睛都轉了過來。",
+   "needs_art": true,
+   "art_note": "小螃蟹走近、舉鉗子、走回潮池"
+  },
+  {
+   "cell": "lighthouse/tidepool",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "tidepool-crab",
+   "order": 2,
+   "text": "小螃蟹橫著走近三步，又退兩步，假裝只是路過。",
+   "needs_art": true,
+   "art_note": "小螃蟹走近、舉鉗子、走回潮池"
+  },
+  {
+   "cell": "lighthouse/tidepool",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "tidepool-crab",
+   "order": 3,
+   "text": "牠靠得好近，鉗子舉得高高的。可能在打招呼，也可能在量身高。",
+   "needs_art": true,
+   "art_note": "小螃蟹走近、舉鉗子、走回潮池"
+  },
+  {
+   "cell": "lighthouse/tidepool",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "tidepool-crab",
+   "order": 4,
+   "text": "量完了。小螃蟹很滿意，橫著走回潮池，繼續忙牠的。",
+   "needs_art": true,
+   "art_note": "小螃蟹走近、舉鉗子、走回潮池"
+  },
+  {
+   "cell": "lighthouse/tidepool",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "tidepool-bubbles",
+   "order": 1,
+   "text": "潮池底下「啵」了一聲，不知道是誰先開口。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/tidepool",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "tidepool-bubbles",
+   "order": 2,
+   "text": "另一頭回了「啵、啵」兩聲，聽起來不太同意。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/tidepool",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "tidepool-bubbles",
+   "order": 3,
+   "text": "啵啵啵啵。然後一起安靜，看來潮池裡的事談好了。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/tidepool",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "tidepool-drop",
+   "order": 1,
+   "text": "一滴水從石頭上掉進潮池，藍光「叮」地散開一圈。",
+   "needs_art": true,
+   "art_note": "潮池的藍色螢光一圈圈散開再合起"
+  },
+  {
+   "cell": "lighthouse/tidepool",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "tidepool-drop",
+   "order": 2,
+   "text": "那圈藍光碰到池邊，又彈回來，比剛才淡一點。",
+   "needs_art": true,
+   "art_note": "潮池的藍色螢光一圈圈散開再合起"
+  },
+  {
+   "cell": "lighthouse/tidepool",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "tidepool-drop",
+   "order": 3,
+   "text": "藍光慢慢合起來，潮池又滿了。石頭上，下一滴正在準備。",
+   "needs_art": true,
+   "art_note": "潮池的藍色螢光一圈圈散開再合起"
+  },
+  {
+   "cell": "lighthouse/tidepool",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "石頭縫裡的海水一吸一吐，咕嚕咕嚕，像誰在喝很燙的湯。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/campfire",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "campfire-ashes",
+   "order": 1,
+   "text": "石頭圈裡還有煙燻味，聞起來像昨晚沒講完的故事。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/campfire",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "campfire-ashes",
+   "order": 2,
+   "text": "風吹過冷掉的木炭，叮叮叮，像一串很小的風鈴。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/campfire",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "campfire-ashes",
+   "order": 3,
+   "text": "石頭圈「喀」了一聲。昨晚的熱氣，現在才捨得走。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/campfire",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "campfire-firstbite",
+   "order": 1,
+   "text": "小火苗嚐了一口木頭，好像覺得有點硬。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/campfire",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "campfire-firstbite",
+   "order": 2,
+   "text": "火苗找到一根細樹枝，吃得嗶嗶剝剝。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/campfire",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "campfire-firstbite",
+   "order": 3,
+   "text": "一陣木頭香飄過來，暖暖的。看來今天的晚餐很合它胃口。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/campfire",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "campfire-pop",
+   "order": 1,
+   "text": "營火「啪」地爆了一聲，響得連它自己都抖了一下。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/campfire",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "campfire-pop",
+   "order": 2,
+   "text": "第二聲「啪」小得多，聽起來有點不好意思。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/campfire",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "campfire-pop",
+   "order": 3,
+   "text": "接著一長串劈哩啪啦，營火決定當作什麼事都沒發生。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/campfire",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "day"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "沙上有個坐出來的凹洞，風正一粒一粒把它填平。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/campfire",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "繞到營火另一邊，煙就跟過來。再繞回去，它也跟。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/hammock",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "hammock-coconut",
+   "order": 1,
+   "text": "椰子樹「嘎」了一聲，最大的那顆椰子點了一下頭。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/hammock",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "hammock-coconut",
+   "order": 2,
+   "text": "椰子又點了一下頭，這次差點點過頭。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/hammock",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "hammock-coconut",
+   "order": 3,
+   "text": "風停了，椰子也停了。樹上傳來一聲很輕的呼嚕。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/hammock",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "hammock-lullaby",
+   "order": 1,
+   "text": "椰子樹唱到第二段，忘詞了，先用沙沙帶過。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/hammock",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "hammock-lullaby",
+   "order": 2,
+   "text": "隔壁那棵小聲提醒：沙，沙沙。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/hammock",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "hammock-lullaby",
+   "order": 3,
+   "text": "兩棵樹一起唱完最後一句，尾音拖得好長好長。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/hammock",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day"
+    ],
+    "after_ambient": "shower"
+   },
+   "sequence": null,
+   "order": null,
+   "text": "雨停了，椰子葉繼續下它自己的小雨，多下了好一會兒。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/hammock",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "椰子樹的影子一條一條的，一步踩到暖的，一步踩到涼的。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/hammock",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "黑黑的樹影裡飄著一點椰子香，走近了反而聞不到。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/farbench",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "farbench-coconut",
+   "order": 1,
+   "text": "海平線上有一個小黑點。世界的盡頭好像有東西。",
+   "needs_art": true,
+   "art_note": "海面：遠處黑點漂近，看出是椰子，再漂遠"
+  },
+  {
+   "cell": "lighthouse/farbench",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "farbench-coconut",
+   "order": 2,
+   "text": "小黑點變大了一點，上上下下，正慢慢漂過來。",
+   "needs_art": true,
+   "art_note": "海面：遠處黑點漂近，看出是椰子，再漂遠"
+  },
+  {
+   "cell": "lighthouse/farbench",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "farbench-coconut",
+   "order": 3,
+   "text": "是一顆椰子。大概從吊床林出發，剛繞完世界一圈。",
+   "needs_art": true,
+   "art_note": "海面：遠處黑點漂近，看出是椰子，再漂遠"
+  },
+  {
+   "cell": "lighthouse/farbench",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "farbench-coconut",
+   "order": 4,
+   "text": "椰子沒有靠岸，晃一晃又漂走了。看來還想再繞一圈。",
+   "needs_art": true,
+   "art_note": "海面：遠處黑點漂近，看出是椰子，再漂遠"
+  },
+  {
+   "cell": "lighthouse/farbench",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "farbench-breath",
+   "order": 1,
+   "text": "黑黑的海「嘩」了一聲，過了很久，才輪到下一聲。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/farbench",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "farbench-breath",
+   "order": 2,
+   "text": "燈塔的光從背後過來，在海上鋪了一條路，又收走了。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/farbench",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": "farbench-breath",
+   "order": 3,
+   "text": "嘩。浪把今天的事都講完了，剩下的是呼吸。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/farbench",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "海平線好直，像有人用尺畫的，畫完還吹掉了橡皮擦屑。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/farbench",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "浪從世界另一頭走來，走了那麼遠，到岸邊只說了一聲「嘶」。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/farbench",
+   "action": "rest",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "世界的盡頭沒有回音。海鷗叫了一聲，聲音就直直走掉了。",
+   "needs_art": false,
+   "art_note": null
+  },
+  {
+   "cell": "lighthouse/farbench",
+   "action": "stroll",
+   "conditions": {
+    "periods": [
+     "day",
+     "dusk",
+     "night"
+    ],
+    "after_ambient": null
+   },
+   "sequence": null,
+   "order": null,
+   "text": "路到長椅就沒有了。再過去是草，再過去，全部都是海。",
+   "needs_art": false,
+   "art_note": null
+  }
+ ]
+}

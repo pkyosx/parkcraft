@@ -13,7 +13,7 @@ const b = await chromium.launch({executablePath, args: ["--headless=new", "--use
 try {
   const c = await b.newContext(kind === "phone" ? {viewport: {width: 390, height: 760}, deviceScaleFactor: 3, isMobile: true, hasTouch: true} : {viewport: {width: 1280, height: 800}, deviceScaleFactor: 2});
   const g = await c.newPage();
-  await g.route("**/world.js", (route) => route.fulfill({contentType: "text/javascript", body: outputFiles[0].text}));
+  await g.route("**/world.js*", (route) => route.fulfill({contentType: "text/javascript", body: outputFiles[0].text}));
   await g.goto(`http://127.0.0.1:${process.env.PORT}/`);
   await g.waitForFunction("window.park?.frames > 0 && !park.art.loading");
   const cdp = await c.newCDPSession(g);

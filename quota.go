@@ -16,7 +16,8 @@ const quotaSilence = 15 * time.Minute
 
 var quotaProblems = map[string]string{"no_recent_reading": "最近沒有呼叫過模型，讀不到用量", "gateway_down": "閘道沒有回應，讀不到用量"}
 
-// Quota is how much of the model budget of this period has been used. Times are in Unix seconds.
+// Quota is how much of the week's model budget has been used,
+// by the park and by everything else. Times are in Unix seconds.
 type Quota struct {
 	Used        *int   `json:"used_percent"`
 	Resets      int64  `json:"resets_at"`
@@ -40,7 +41,7 @@ var usageTitles = map[string]string{"players": "玩家用掉的 token", "keepers
 
 // usageNotes keep people from reading more into the numbers than there is.
 var usageNotes = map[string]string{
-	"players": "只算樂園自己的 AI 玩家，從開始記錄起累計。次數是送到模型的請求數，token 包含快取",
+	"players": "只算樂園自己的 AI 玩家，從開始記錄起累計。次數是送到 Claude 的請求數，token 大多是便宜的快取",
 	"keepers": "從開始記錄起累計",
 }
 
@@ -129,7 +130,7 @@ func (d *quotaDesk) put(q Quota) error {
 func (d *quotaDesk) gauge() Gauge {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	g := Gauge{ID: "quota", Title: "模型用量", State: gaugeOff}
+	g := Gauge{ID: "quota", Title: "每週模型用量", State: gaugeOff}
 	if d.came.IsZero() {
 		return g
 	}

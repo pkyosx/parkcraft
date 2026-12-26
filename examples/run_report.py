@@ -16,23 +16,25 @@ def read(path):
         return json.load(response)
 
 
-styles = {(item["id"], item["version"]): item["style"] for item in read("/api/avatars")["avatars"]}
+styles = {(item["id"], item["version"]): item.get("style", "") for item in read("/api/avatars")["avatars"]}
 out = ["# AI 腳本對戰結果", ""]
 for name in args.runs:
     run = read(f"/api/runs/{name}")
     if run["status"] != "done":
         raise SystemExit(f"{name} is {run['status']}")
     result, hearts = run["result"], run["game"]["kind"] == "hearts"
+    table = hearts or run["game"]["kind"] == "ninetynine"
     title = run["rules"]["title"]
     limits = run["limits"]
     out += [f"## {title}：{run['total']} 場（{name}）", "",
             f"每回合上限 {limits['steps']:,} 步、{limits['memory_bytes'] >> 20} MB。"
-            + ("每副牌讓四支腳本輪流坐過四個座位，並逐副更換鄰座順序。分數是扣分，越低越好；同分並列都算勝場。" if hearts else
+            + ("每副牌讓四支腳本輪流坐過四個座位，並逐副更換鄰座順序。分數是扣分，越低越好；同分時收下較多墩的人勝，再相同才並列，並列都算勝場。" if hearts else
+               "每副牌讓四支腳本輪流坐過四個座位，並逐副更換鄰座順序。分數是撐過幾個人，贏家 3 分。" if table else
                f"每個開局雙方各執黑一次；前 {run.get('opening', 0)} 步由系統隨機下。分數是終局棋子數。"), "",
-            f"| 腳本 | 打法 | 場數 | {'最低分場次' if hearts else '勝－和－負'} | 勝率 | 平均得分（95% 誤差） |", "|---|---|---|---|---|---|"]
+            f"| 腳本 | 打法 | 場數 | {'最低分場次' if hearts else '勝場' if table else '勝－和－負'} | 勝率 | 平均得分（95% 誤差） |", "|---|---|---|---|---|---|"]
     for s in result["standings"]:
-        record = str(s["wins"]) if hearts else f"{s['wins']}－{s['draws']}－{s['losses']}"
-        out.append(f"| {s['name']}（`{s['id']}` 第 {s['version']} 版） | {styles[s['id'], s['version']]} | {s['matches']} | {record} | "
+        record = str(s["wins"]) if table else f"{s['wins']}－{s['draws']}－{s['losses']}"
+        out.append(f"| {s['name']}（`{s['id']}` 第 {s['version']} 版） | {styles.get((s['id'], s['version']), '')} | {s['matches']} | {record} | "
                    f"{s['win_rate']:.1%} | {s['average_score']:.2f} ± {s['average_margin']:.2f} |")
     out += ["", "| 腳本 | 平均步數 | 最多步數 | 最多記憶體 | 超出運算 | 超出記憶體 | 出錯 | 被退回 | 隨機代選 |", "|---|---|---|---|---|---|---|---|---|"]
     for s in result["standings"]:

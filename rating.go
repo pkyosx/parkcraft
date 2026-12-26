@@ -81,9 +81,20 @@ func (b *board) of(ref AvatarRef) *tally {
 	return t
 }
 
-// ahead is 1 for a win of the first score over the second, 0.5 for a tie.
-func (b *board) ahead(own, other int) float64 {
-	if b.island.lowWins {
+// ahead is 1 if seat i did better than seat j, 0.5 for a tie. Of two with the same
+// score, one may have won all the same.
+func (b *board) ahead(show *Show, i, j int) float64 {
+	own, other := show.Scores[i], show.Scores[j]
+	if own == other {
+		won := func(seat int) int {
+			if slices.Contains(show.Winners, seat+1) {
+				return 1
+			}
+			return 0
+		}
+		return float64(1+won(i)-won(j)) / 2
+	}
+	if kindOf(b.island.game).lowWins {
 		own, other = other, own
 	}
 	return float64(1+cmp.Compare(own, other)) / 2
@@ -98,22 +109,24 @@ func (b *board) add(show *Show) {
 		}
 		before[i] = t.strength
 	}
+	// A team has one result, however many opponents it is counted against.
+	weight := pairWeight / float64(kindOf(b.island.game).team)
 	for i, ref := range show.Avatars {
 		t := b.of(ref)
 		t.matches++
 		t.version = ref.Version
 		information, pull := 0.0, 0.0
 		for j, other := range show.Avatars {
-			if i == j {
+			if b.island.mates(i, j) || ref.ID == other.ID {
 				continue
 			}
-			result := b.ahead(show.Scores[i], show.Scores[j])
+			result := b.ahead(show, i, j)
 			t.meet(other.ID, show.ID, result)
 			spread := before[j].doubt / ratingScale / math.Pi
 			trust := 1 / math.Sqrt(1+3*spread*spread)
 			expected := 1 / (1 + math.Exp(-trust*(before[i].rating-before[j].rating)/ratingScale))
-			information += pairWeight * (trust / ratingScale) * (trust / ratingScale) * expected * (1 - expected)
-			pull += pairWeight * trust / ratingScale * (result - expected)
+			information += weight * (trust / ratingScale) * (trust / ratingScale) * expected * (1 - expected)
+			pull += weight * trust / ratingScale * (result - expected)
 		}
 		if !ref.House {
 			variance := 1 / (1/(before[i].doubt*before[i].doubt) + information)
@@ -172,6 +185,7 @@ type Entry struct {
 	Name      string    `json:"name"`
 	Style     string    `json:"style"`
 	House     bool      `json:"house"`
+	Boss      bool      `json:"boss,omitempty" jsonschema:"the strongest of our own avatars"`
 	Disabled  bool      `json:"disabled"`
 	Author    AuthorRef `json:"author,omitzero"`
 	Version   int       `json:"version" jsonschema:"the latest upload"`
@@ -186,6 +200,7 @@ type Entry struct {
 	Losses      int             `json:"losses"`
 	Provisional bool            `json:"provisional" jsonschema:"too few matches for a place"`
 	Needed      int             `json:"needed" jsonschema:"matches left until it gets a place"`
+	SoFar       int             `json:"rank_so_far,omitempty" jsonschema:"while matches are needed: the place by rating alone among all AI players that have played; it can still change a lot"`
 	Opponents   []OpponentScore `json:"opponents"`
 	Versions    []VersionScore  `json:"versions"`
 }
@@ -195,6 +210,36 @@ type Ranking struct {
 	Updated   time.Time `json:"updated,omitzero"`
 	Enough    int       `json:"matches_for_a_place"`
 	Standings []Entry   `json:"standings"`
+}
+
+// Place is one line of the ranking without the details.
+type Place struct {
+	Rank      *int    `json:"rank,omitempty"`
+	RankWorst *int    `json:"rank_worst,omitempty"`
+	SoFar     int     `json:"rank_so_far,omitempty"`
+	Needed    int     `json:"needed,omitempty"`
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	House     bool    `json:"house,omitempty"`
+	Boss      bool    `json:"boss,omitempty"`
+	Disabled  bool    `json:"disabled,omitempty"`
+	Rating    float64 `json:"rating"`
+}
+
+// Places is the ranking as an AI reads it unless it asks for everything.
+type Places struct {
+	Game      string  `json:"game"`
+	Enough    int     `json:"matches_for_a_place"`
+	Standings []Place `json:"standings"`
+	Note      string  `json:"note"`
+}
+
+func (r Ranking) brief() Places {
+	short := Places{Game: r.Game, Enough: r.Enough, Standings: []Place{}, Note: "house 是樂園的化身，不排名次。needed 是還要比幾場才有名次，rank_so_far 是到目前為止的位置。想看每一位的戰績，full 填 true。"}
+	for _, e := range r.Standings {
+		short.Standings = append(short.Standings, Place{e.Rank, e.RankWorst, e.SoFar, e.Needed, e.ID, e.Name, e.House, e.Boss, e.Disabled, e.Rating})
+	}
+	return short
 }
 
 func tenth(x float64) float64 { return math.Round(10*x) / 10 }
@@ -226,6 +271,18 @@ func place(entries []Entry) {
 			}
 		}
 		entries[i].Rank, entries[i].RankWorst = &best, &worst
+	}
+	played := func(e Entry) bool { return !e.House && !e.Disabled && e.Matches > 0 }
+	for i, e := range entries {
+		if !e.Provisional || !played(e) {
+			continue
+		}
+		entries[i].SoFar = 1
+		for _, other := range entries {
+			if played(other) && other.Rating > e.Rating {
+				entries[i].SoFar++
+			}
+		}
 	}
 }
 

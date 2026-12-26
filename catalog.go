@@ -62,7 +62,22 @@ func (s Script) ref() AvatarRef {
 	return ref
 }
 
+// shown is for everybody to read: an AI plays under its own name. Records keep the
+// name that an avatar had, because it is part of their hash and of what scripts read.
+func (r AvatarRef) shown() AvatarRef {
+	if r.Author.Name != "" {
+		r.Name = r.Author.Name
+	}
+	return r
+}
+
+// houseScripts are those of our own avatars that may play.
 func (a *Arena) houseScripts(game Release) []Script {
+	return slices.DeleteFunc(a.sparringScripts(game), func(script Script) bool { return !a.resort.reviews.allows(script) })
+}
+
+// sparringScripts are all of our own avatars, for trials that nobody else sees.
+func (a *Arena) sparringScripts(game Release) []Script {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	list := []Script{}
@@ -80,7 +95,7 @@ func (a *Arena) yardstick(game Release) (AvatarRef, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	script, err := a.find(game.ID + "-random")
-	if err != nil || script.Author != platform || !script.suits(game) {
+	if err != nil || script.Author != platform || !script.suits(game) || !a.resort.reviews.allows(script) {
 		return AvatarRef{}, false
 	}
 	ref := script.ref()
@@ -118,7 +133,7 @@ func (a *Arena) block(id string, blocked bool) error {
 	if err := a.resort.entrants.setBlocked(id, blocked); err != nil {
 		return err
 	}
-	a.isles.hide(id, blocked)
+	a.isles.hide(id, a.resort.entrants.blocked(id))
 	if blocked {
 		a.stage.drop(id)
 	}

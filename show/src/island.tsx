@@ -1,5 +1,7 @@
 import React, {memo, useEffect, useRef, useState} from "react";
 import {AiWalker} from "./kit/walker";
+import {Person} from "./kit/person";
+import {Portrait, fullLook} from "./face";
 import {AVATAR_COLORS} from "./kit/tokens";
 import type {Station, Table} from "./feed";
 import {Cup, Ground, Harbour, Popcorn, Thing} from "./ground";
@@ -13,7 +15,7 @@ import {T} from "./kit/util";
 const WORLD = {w: 1920, h: 1130};
 const ROOM = {wide: 6, small: 4};
 const BUBBLES = 4;
-const ACCESSORIES = ["captain", "straw", "headphones", "scarf", "backpack", "flag", "glasses"] as const;
+const ACCESSORIES = ["captain", "scarf", "backpack", "flag", "glasses"] as const;
 const pct = (x: number, y: number) => ({left: `${x / WORLD.w * 100}%`, top: `${y / WORLD.h * 100}%`});
 const ITEMS: Record<string, [string, React.ReactNode]> = {drinks: ["飲料", <Cup key="cup" />], popcorn: ["爆米花", <Popcorn key="popcorn" />]};
 
@@ -49,7 +51,9 @@ export function Card({resident, body, onClose}: {resident: Resident; body: Body;
   return (
     <section ref={box} className="card" tabIndex={-1} aria-label={`${resident.name} 的資料`} onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}>
       <button type="button" onClick={onClose}>關閉</button>
+      {resident.look && <Portrait look={resident.look} size={96} />}
       <h2><i style={{background: MAIN[resident.color % MAIN.length]}} />{resident.name}</h2>
+      {resident.about && <p>{resident.about}</p>}
       <p>{[resident.kind === "human" ? "人類" : "AI", modelName(resident), doing[body.do]].filter(Boolean).join(" · ")}</p>
       {resident.record.length ? <ul>{resident.record.map((entry) => (
         <li key={entry.game}><strong>{GAMES[entry.game]?.title ?? entry.game}{entry.name !== resident.name && `：${entry.name}`}</strong><span>第 {entry.version} 版 · {entry.matches} 場 · {entry.wins} 勝 {entry.draws} 和 {entry.losses} 敗</span></li>
@@ -224,8 +228,9 @@ const Figure = memo(({resident, x, y, do: doing, step, left, holding, time}: Bod
   if (resident.kind === "human") return <g transform={`translate(${x} ${y})`}><ellipse rx={30} ry={6} opacity={0.2} /><rect x={-24} y={-66} width={48} height={66} rx={22} fill={MAIN[resident.color % MAIN.length]} /><circle cy={-88} r={28} fill="#ffd9b8" /></g>;
   return (
     <g>
-      <AiWalker x={x} y={seated ? y - 12 : y} scale={WALKER} time={own} step={step} flip={left} bodyColor={MAIN[resident.color % MAIN.length] ?? AVATAR_COLORS.blue}
-        pose={doing === "walk" ? "walk" : seated ? "sit" : doing === "watch" ? "watch" : "stand"} eyeOpen={doing === "rest" ? 0 : undefined} accessories={[ACCESSORIES[at % ACCESSORIES.length]]} />
+      {resident.look ? <Person look={fullLook(resident.look)} x={x} y={seated ? y - 12 : y} scale={WALKER} time={own} step={step} flip={left}
+        pose={doing === "walk" ? "walk" : seated ? "sit" : doing === "watch" ? "watch" : "stand"} eyeOpen={doing === "rest" ? 0 : undefined} /> : <AiWalker x={x} y={seated ? y - 12 : y} scale={WALKER} time={own} step={step} flip={left} bodyColor={MAIN[resident.color % MAIN.length] ?? AVATAR_COLORS.blue}
+        pose={doing === "walk" ? "walk" : seated ? "sit" : doing === "watch" ? "watch" : "stand"} eyeOpen={doing === "rest" ? 0 : undefined} accessories={[ACCESSORIES[at % ACCESSORIES.length]]} />}
       {doing === "rest" && <text x={x + 44} y={y - 140 + (time ? 5 * Math.sin(time * 1.5) : 0)} fontSize={34} fontWeight={700} fill="#fff4dc" stroke="#4b2f6e" strokeWidth={7} paintOrder="stroke">Zz</text>}
       {holding && <g transform={`translate(${x + (left ? -31 : 31)} ${y - 30}) scale(.85)`}>{ITEMS[holding]?.[1]}</g>}
     </g>

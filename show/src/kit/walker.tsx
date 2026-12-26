@@ -23,6 +23,7 @@ export type AiWalkerProps = AiColors & {
   /** 配件，可同時戴多個 */ accessories?: AiAccessory[]; accessoryColors?: Partial<Record<AiAccessory, string>>;
   /** 自訂頭部配件，原點在頭中心，頭的範圍 x -78~78、y -62~54 */ headExtra?: React.ReactNode;
   footColor?: string;
+  /** 手的位置 [靠近觀眾, 遠側]，給了就取代姿勢本身的手；角色面向右 */ hands?: [[number, number], [number, number]];
 };
 
 const Limb: React.FC<{d: string; w: number; color: string; dark?: number}> = ({d, w, color, dark = 0}) => <g fill="none" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><path d={d} stroke={color} />{dark > 0 && <path d={d} stroke={C.night} opacity={dark} />}</g>;
@@ -36,7 +37,7 @@ export const HeadWear: React.FC<{accessories?: AiAccessory[]; colors?: Partial<R
 const Spark: React.FC<{x: number; y: number; s: number}> = ({x, y, s}) => <path transform={`translate(${x} ${y}) scale(${s})`} d="M0 -16Q2 -2 16 0Q2 2 0 16Q-2 2 -16 0Q-2 -2 0 -16Z" fill={C.gold} />;
 
 /** 會走路的 AI：頭與身體沿用影片裡的 AiCharacter，補上腿、手臂與配件。不是發條化身 */
-export const AiWalker: React.FC<AiWalkerProps> = ({x = 0, y = 0, scale: s = 1, time = 0, pose = 'stand', step, excited = 0, emote = 1, zzz = true, flip, mirrored, look, label, eyeOpen, shadow = true, accessories = [], accessoryColors, headExtra, bodyColor = C.lilac, handColor = C.cream, footColor = '#3b335c', shellColor, screenColor, eyeColor, labelColor, glassesColor}) => {
+export const AiWalker: React.FC<AiWalkerProps> = ({x = 0, y = 0, scale: s = 1, time = 0, pose = 'stand', step, excited = 0, emote = 1, zzz = true, flip, mirrored, look, label, eyeOpen, shadow = true, accessories = [], accessoryColors, headExtra, bodyColor = C.lilac, handColor = C.cream, footColor = '#3b335c', shellColor, screenColor, eyeColor, labelColor, glassesColor, hands}) => {
   const f = toFrame(time), walk = pose === 'walk', watch = pose === 'watch', sit = pose === 'sit', e = watch ? clamp01(excited) : 0, joy = pose === 'happy' ? clamp01(emote) : 0, sad = pose === 'sad' ? clamp01(emote) : 0, sleep = pose === 'sleep', seated = sleep || pose === 'rest', talk = pose === 'talk';
   const u = step ?? f / MOTION.aiWalk.cycleFrames, A = AI_STRIDE / 4;
   const has = (k: AiAccessory) => accessories.includes(k), col = (k: AiAccessory) => accessoryColors?.[k] ?? ACCESSORY_COLORS[k];
@@ -53,6 +54,7 @@ export const AiWalker: React.FC<AiWalkerProps> = ({x = 0, y = 0, scale: s = 1, t
   // 手：i=0 靠近觀眾、i=1 靠遠側
   const hand = (i: number): [number, number] => {
     const d = i ? 1 : -1;
+    if (hands) return hands[i];
     if (walk) return [(i ? 30 : -22) - foot(i).dx * 1.15, -80 - bob - Math.abs(foot(i).dx) * 0.25];
     if (sit) return i ? [52, -74] : [-34, -72];
     if (watch) return [lerp(d * 15, d * 102, e), lerp(-86, -196 + Math.sin(f / 4 + i) * 8, e)];

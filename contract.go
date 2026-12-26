@@ -10,12 +10,31 @@ import (
 	"time"
 
 	"ai-resort/internal/avatar"
+	"ai-resort/internal/cards"
 	"ai-resort/internal/hearts"
 	"ai-resort/internal/spec"
 )
 
 //go:embed specs/*.json
 var specFiles embed.FS
+
+//go:embed specs/starters/*.star
+var starterFiles embed.FS
+
+// taught is a spec with a program to change, for games in which the first one is hard to write.
+type taught struct {
+	*spec.Spec
+	Starter string `json:"starter,omitempty"`
+}
+
+func (r *Resort) taughtSpec(game string) (taught, error) {
+	s, err := r.specOf(game)
+	if err != nil {
+		return taught{}, err
+	}
+	starter, _ := starterFiles.ReadFile("specs/starters/" + s.Game + ".star")
+	return taught{s, string(starter)}, nil
+}
 
 func builtInSpec(game string) *spec.Spec {
 	data, err := specFiles.ReadFile("specs/" + game + ".json")
@@ -32,6 +51,7 @@ func builtInSpec(game string) *spec.Spec {
 // contested is a table whose seats read and answer in the terms of its spec.
 type contested interface {
 	table
+	showing
 	// turnOf is the seat to act, and 0 once the match is over.
 	turnOf() int
 	// awaits also covers rounds in which several seats act at once.
@@ -51,12 +71,12 @@ type contested interface {
 }
 
 type actionFields struct {
-	Type  string        `json:"type"`
-	Piece string        `json:"piece"`
-	X     int           `json:"x"`
-	Y     int           `json:"y"`
-	Card  hearts.Card   `json:"card"`
-	Cards []hearts.Card `json:"cards"`
+	Type  string       `json:"type"`
+	Piece string       `json:"piece"`
+	X     int          `json:"x"`
+	Y     int          `json:"y"`
+	Card  cards.Card   `json:"card"`
+	Cards []cards.Card `json:"cards"`
 }
 
 func decodeAction(action any) (fields actionFields, err error) {
@@ -344,42 +364,19 @@ func (t *heartsTable) standing() (scores, winners []int) {
 	return t.record.Position.Scores[:], t.record.Position.Winners
 }
 
-// opened makes a simulated table with every seat taken. Hearts deals the given deck.
-func opened(id string, game Release, players []Participant, limits *avatar.Limits, deck []hearts.Card, now time.Time) (contested, error) {
-	var t contested
-	switch rules := game.Rules.(type) {
-	case Rules:
-		t = newMatch(id, game.ID, game.Version, rules)
-	case HeartsRules:
-		t = newHeartsTable(id, game, rules, deck)
-	default:
-		return nil, errors.New("this game cannot be simulated")
+// opened makes a simulated table with every seat taken. Card games deal the given deck.
+func opened(id string, game Release, players []Participant, limits *avatar.Limits, deck []cards.Card, now time.Time) (contested, error) {
+	t, err := kindOf(game.Kind).table(id, game, deck)
+	if err != nil {
+		return nil, err
 	}
 	for i := range players {
 		if err := t.join(fmt.Sprint(i), now); err != nil {
 			return nil, err
 		}
 	}
-	switch t := t.(type) {
-	case *Match:
-		for i, player := range players {
-			t.Players[i] = player.Name
-		}
-		t.Participants, t.Limits, t.Simulation = players, limits, true
-	case *heartsTable:
-		for i, player := range players {
-			t.record.Players[i] = player.Name
-		}
-		t.record.Participants, t.record.Limits, t.record.Simulation = players, limits, true
-	}
+	t.staff(players, limits)
 	return t, nil
-}
-
-func seatsOf(game Release) int {
-	if game.Kind == heartsKind {
-		return hearts.Seats
-	}
-	return 2
 }
 
 func strangers(game Release) []Participant {
@@ -395,6 +392,13 @@ func strangers(game Release) []Participant {
 func audit(game Release) error {
 	if game.Spec == nil {
 		return errors.New("a game needs a spec before it can be listed")
+	}
+	kind := kindOf(game.Kind)
+	if kind.team < 1 || kind.seats%kind.team != 0 {
+		return fmt.Errorf("%d seats cannot be split into teams of %d", kind.seats, kind.team)
+	}
+	if sides := sidesOf(game); sides != 2 && sides != len(circles[0]) {
+		return fmt.Errorf("a game of %d sides cannot be listed: matches are arranged for 2 or %d", sides, len(circles[0]))
 	}
 	if game.Spec.Game != game.ID {
 		return fmt.Errorf("spec is for %q, not %q", game.Spec.Game, game.ID)
@@ -445,8 +449,8 @@ func checked(game Release, t contested, view map[string]any) (map[string]any, er
 	return decoded, nil
 }
 
-func dealt(rng *rand.Rand) []hearts.Card {
-	deck := hearts.Deck()
+func dealt(rng *rand.Rand) []cards.Card {
+	deck := cards.Deck()
 	rng.Shuffle(len(deck), func(i, j int) { deck[i], deck[j] = deck[j], deck[i] })
 	return deck
 }

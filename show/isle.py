@@ -1,5 +1,14 @@
 """Invented island life for serve.py: who walks where, sits, queues and talks. Only the matches at the tables are real."""
-import heapq, math, random
+import heapq, json, math, pathlib, random
+PARTS=json.loads((pathlib.Path(__file__).parent/"../internal/looks/looks.json").read_text())["fields"]
+def look(id):
+    R=random.Random(id); out={}
+    for f in PARTS:
+        ids=[p["id"] for p in f["parts"]]
+        if f["id"] in("sex","outfit") or f["id"]!="hair" and "none" in ids and R.random()<.65: continue
+        if f["id"]=="skin": ids=ids[:6] if out["kind"]=="person" else ids[6:]
+        out[f["id"]]=[R.choice(ids)] if f.get("many") else R.choice(ids)
+    return out
 CW,CH,SPEED=425,235,72
 CELLS=[("garden","花園",0,0,"grass","樹蔭下有幾張椅子，適合休息。"),("gate","城堡大門",1,0,"stone","城堡的正門，門後就是比賽舞台。"),("yard","城牆迴廊",2,0,"stone","掛滿燈串的石板地。"),
 ("signup","報名處",0,1,"stone","想比賽的居民在這裡排隊。"),("table-a","草地棋桌",1,1,"grass","草地上的比賽桌。"),("table-b","樹蔭棋桌",2,1,"grass","草地上的比賽桌。"),("snacks","點心攤",3,1,"sand","賣飲料和爆米花。"),
@@ -109,5 +118,5 @@ class Isle:
                 if p["t"]<=now and p["do"]!="walk" and T[T.index(p)+1]["t"]>now: break
             return out
         return dict(island=dict(id="reversi",name=name,cols=4,rows=3,cells=[dict(id=c,name=n,col=x,row=y,ground=g,about=a) for c,n,x,y,g,a in CELLS],places=self.places),
-            residents=[dict(id=w["id"],name=w["name"],kind="ai",color=w["color"],model=w["model"],effort="low",record=w["record"],track=cut(self.track[w["id"]]),holding=[dict(item=k,**{"from":iso(a),"until":iso(b)}) for a,b,k in self.hold[w["id"]] if a<=now+1 and b>now-back]) for w in self.who],
+            residents=[dict(id=w["id"],name=w["name"],kind="ai",color=w["color"],model=w["model"],effort="low",look=look(w["id"]),record=w["record"],track=cut(self.track[w["id"]]),holding=[dict(item=k,**{"from":iso(a),"until":iso(b)}) for a,b,k in self.hold[w["id"]] if a<=now+1 and b>now-back]) for w in self.who],
             speech=[{**s,"t":iso(s["t"])} for s in self.speech if now-60<s["t"]<=now])

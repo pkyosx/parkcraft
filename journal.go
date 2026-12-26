@@ -24,6 +24,10 @@ type Action struct {
 	Before string    `json:"before,omitempty"`
 	After  string    `json:"after,omitempty"`
 	Detail string    `json:"detail"`
+	// Code is Detail for programs, where one of them reads it.
+	Code string `json:"code,omitempty"`
+	// helper is set while the account with limits acts. It is not kept.
+	helper bool
 }
 
 // journal only ever adds lines.

@@ -7,7 +7,7 @@ import {CastleBuilding} from './buildings';
 import {Palm} from './island-base';
 import {GlowDot, LEAF, PaperLamp, Rock, STONE, StoneLamp, WOOD, lampLevel, pick, shade, tone} from './kit';
 import {Ink} from './props';
-import {Bush, Jetty, Juices, Lounger, Num, PIER_SEATS, Parasol, Popcorn, Stall, Tree, group, ground, lying, reversiTable, tableClear, tableSeats} from './scenery';
+import {ABOVE_BOARD, Bush, Jetty, Juices, Lounger, Num, PIER_SEATS, Parasol, Popcorn, Stall, Tree, group, ground, lying, reversiTable, tableClear, tableSeats} from './scenery';
 import type {Clear, P, Seat, Table} from './scenery';
 
 const BLACK = {day: '#322b56', dusk: '#2f2148', night: '#1c1638'}, WHITE = {day: '#fff8ea', dusk: '#ffe0cc', night: '#d9d2f2'};
@@ -56,7 +56,7 @@ const SCENES: Record<string, React.FC<P>> = {
   lawntable: ({mode}) => <><Bush x={-182} y={-186} mode={mode} /><Bush x={186} y={-176} s={0.9} mode={mode} /><StoneLamp x={-160} y={-120} s={0.85} mode={mode} /><StoneLamp x={160} y={-120} s={0.85} mode={mode} /><Num n={1} x={0} y={-168} mode={mode} /></>,
   gardentable: ({mode}) => <><Tree x={0} y={-128} s={0.74} lamps mode={mode} /><Num n={2} x={0} y={-178} mode={mode} /><Bush x={176} y={-166} mode={mode} /></>,
   snacks: ({mode}) => <><Stall x={-100} name="果汁" color={C.mint} mode={mode}><Juices colors={[C.coral, C.gold, C.mint, C.octo]} /></Stall><Stall x={100} name="爆米花" color={C.coral} mode={mode}><Popcorn mode={mode} /></Stall></>,
-  pier: ({mode}) => <Jetty mode={mode} title="船班" rows={[{time: '下一班', to: '入口島', status: '靠岸', tone: 'mint'}, {time: '再下班', to: '傷心小棧島', status: '候船'}]} />,
+  pier: ({mode}) => <Jetty mode={mode} title="船班" rows={[{to: '免費搭乘　往入口島'}, {to: '海風很大　抓好帽子'}]} />,
   seatable: ({mode}) => <><Palm x={-150} y={-168} s={0.56} sway={-3} leaf={LEAF[mode].a} /><Rock x={184} y={-150} w={62} mode={mode} /><StoneLamp x={128} y={-164} s={0.85} mode={mode} /><Num n={3} x={0} y={-168} mode={mode} /></>,
   beach: ({mode}) => <><StoneLamp x={-150} y={-160} s={0.85} mode={mode} /><Palm x={150} y={-168} s={0.6} sway={3} leaf={LEAF[mode].a} /><g transform="translate(-14 -116) scale(.68)"><Parasol x={0} y={0} mode={mode} /></g><Lounger x={-104} y={-104} color="#7aa7e8" mode={mode} /><Lounger x={72} y={-100} color={C.coral} flip mode={mode} /><g transform="translate(-184 -140)"><path d="M0 -13L4 -4L13 -3L6 3L8 12L0 7L-8 12L-6 3L-13 -3L-4 -4Z" fill={tone('#ff9d7e', mode)} /></g></>,
 };
@@ -68,7 +68,7 @@ const seated = Object.fromEntries(Object.entries(CASTLE_TABLES).map(([id, table]
 export const CASTLE_SEATS: Record<string, Seat[]> = {
   ...seated,
   garden: [lying(-128, -106), lying(130, -102, true), ...group(0)],
-  castlegate: group(1), cloister: group(2), signup: group(0), snacks: group(1),
+  castlegate: group(1), cloister: group(2), signup: ABOVE_BOARD, snacks: group(1),
   pier: PIER_SEATS,
   beach: [lying(-108, -128), lying(76, -124, true), ...ground([[-34, -40], [150, -50], [-178, -44]]), ...group(2).slice(0, 5)],
 };

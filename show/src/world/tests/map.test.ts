@@ -30,17 +30,17 @@ describe("panorama", () => {
 describe("cellRect", () => {
   it("gives every cell a place of their own inside the map of their island", () => {
     const {sites} = panorama(world.islands, world.coming_soon, 1.6);
-    let cells = 0;
+    const cells: Record<string, number> = {};
     for (const island of world.islands) {
       const site = sites.find(({id}) => id === island.id)!;
       const rects: Rect[] = island.cells.map((cell: any) => cellRect(site, cell));
       const map = mapRect(site);
-      cells += rects.length;
+      cells[island.id] = rects.length;
       rects.forEach((a, n) => {
         assert.ok(within({...a, x: a.x - map.x, y: a.y - map.y}, map.w, map.h));
         rects.slice(n + 1).forEach((b) => assert.ok(!meets({x: a.x + 0.1, y: a.y + 0.1, w: a.w - 0.2, h: a.h - 0.2}, b)));
       });
     }
-    assert.equal(cells, world.islands.length * 10);
+    assert.deepEqual(cells, Object.fromEntries(world.islands.map(({id}: {id: string}) => [id, id === "gate" ? 11 : 10])));
   });
 });

@@ -1,0 +1,14 @@
+/* The small window shrinks its pages, so the body may end above the lower edge: the colour goes on there. */
+html { background: #241f55; }
+.page { width: min(100%, 720px); margin-inline: auto; padding-block: 8px max(16px, env(safe-area-inset-bottom)); }
+.page > header { width: 100%; }
+.page h1 { font-size: 1.2rem; }
+#board { overflow-wrap: anywhere; }
+#board .message { width: 100%; padding: 14px 0; line-height: 1.6; }
+#board section { margin-top: 12px; padding: 14px 16px 4px; border-radius: 22px; background: var(--panel); }
+#board h2 { color: var(--gold); font-size: 1.1rem; }
+#board h3 { font-size: 1rem; }
+#board ul { padding: 0; list-style: none; }
+#board li { padding: 12px 0; border-top: 1px solid #ffffff24; line-height: 1.6; }
+#board li:first-child { border-top: 0; }
+#board small { color: #dcd2f5; }

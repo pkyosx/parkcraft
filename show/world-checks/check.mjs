@@ -13,7 +13,7 @@ const at = async (g, level) => {
   try { await g.waitForFunction((want) => park.level === want && !park.flying, level, {timeout: 15000}); }
   catch (error) { throw new Error(`not at ${level} after ${Date.now() - from} ms and ${await g.evaluate("park.frames") - first} frames: ${JSON.stringify(await state(g))}`, {cause: error}); }
 };
-const open = async (options, name = "") => { const g = await (await b.newContext(options)).newPage(); g.on("pageerror", (e) => { throw e; }); await g.goto(`${url}?page=${name}`); await g.waitForFunction("window.park?.camera && park.frames > 2"); return g; };
+const open = async (options, name = "") => { const g = await (await b.newContext(options)).newPage(); g.on("pageerror", (e) => { throw e; }); await g.goto(`${url}?island=all&page=${name}`); await g.waitForFunction("window.park?.camera && park.frames > 2"); return g; };
 const log = () => readFileSync(requests, "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter(({page}) => page === "reader");
 const done = [];
 const step = async (name, work) => { await work(); done.push(name); console.log("ok", name); };
@@ -21,10 +21,10 @@ const visitors = {
  async mouse() {
   const g = await open({viewport: {width: 1280, height: 800}});
   await step("the whole park shows the AIs and viewers the server counted", async () => {
-    const [counts, pictured, totals] = await g.evaluate(() => [park.data.overview.islands.map(({name, zones}) => [name, zones.reduce((sum, {awake}) => sum + awake, 0)]), park.park.sites.filter((s) => s.pictured && s.open).map((s) => park.data.islands.find(({id}) => id === s.id).name), park.data.overview.totals]);
-    assert.match(await g.textContent("header p"), new RegExp(`AI ${totals.online} 位・觀眾約 ${totals.viewers} 位$`));
+    const [counts, pictured, totals] = await g.evaluate(() => [park.data.overview.islands.map(({name, zones}) => [name, zones.reduce((sum, {awake}) => sum + awake, 0), zones.some(({tables}) => tables.some(({show}) => show))]), park.park.sites.filter((s) => s.pictured && s.open).map((s) => park.data.islands.find(({id}) => id === s.id).name), park.data.overview.totals]);
+    assert.match(await g.textContent("header .count p"), new RegExp(`AI ${totals.online} 位・觀眾約 ${totals.viewers} 位$`));
     assert.equal(counts.reduce((sum, [, count]) => sum + count, 0), totals.online);
-    assert.deepEqual((await g.locator(".marks button").allTextContents()).sort(), counts.filter(([name]) => pictured.includes(name)).map(([name, count]) => count ? `${name}${count} 位 AI` : name).sort());
+    assert.deepEqual((await g.locator(".marks button").allTextContents()).sort(), counts.filter(([name]) => pictured.includes(name)).map(([name, count, on]) => `${name}${count ? `${count} 位 AI` : ""}${on ? "比賽中" : ""}`).sort());
   });
   await step("mouse wheel goes from the park to an island to a cell and back", async () => {
     await g.mouse.move(...await onScreen(g, 1));
@@ -32,6 +32,8 @@ const visitors = {
     for (let n = 0; n < 40 && !seen.has("cell"); n++) { await g.mouse.wheel(0, -120); await g.waitForTimeout(20); seen.add((await state(g)).level); }
     assert.deepEqual([...seen], ["park", "island", "cell"]);
     assert.equal((await state(g)).focus.island, "reversi");
+    // The panel of the cell is under the pointer by now, and a visitor takes a moment to look.
+    await g.waitForTimeout(700);
     for (let n = 0; n < 60 && (await state(g)).level !== "park"; n++) { await g.mouse.wheel(0, 120); await g.waitForTimeout(20); }
     if ((await state(g)).level !== "park") console.log("stuck at", JSON.stringify(await g.evaluate("({camera: park.camera, steps: park.steps, focus: park.focus, frames: park.frames})")));
     assert.equal((await state(g)).level, "park");
@@ -66,7 +68,7 @@ const visitors = {
   const g = await open({viewport: {width: 1280, height: 800}});
   await step("every cell of the map can be visited and tells its name and text", async () => {
     const cells = await g.evaluate(() => park.data.islands.filter(({id}) => park.site(id)).flatMap((i) => i.cells.map((c) => ({island: i.id, cell: c.id, name: c.name, text: Object.values(c.text)}))));
-    assert.equal(cells.length, Number(process.env.CELLS ?? 40));
+    assert.equal(cells.length, Number(process.env.CELLS ?? 50));
     for (const {island, cell, name, text} of cells) {
       await g.evaluate(([island, cell]) => { park.go({island, zone: 1, cell}); park.flying = null; park.camera = park.goal({island, zone: 1, cell}); }, [island, cell]);
       await g.waitForFunction((want) => document.querySelector("aside h2")?.textContent === want, name);
@@ -149,7 +151,7 @@ const visitors = {
     await g.click(".islands li >> text=燈塔島"); await at(g, "island");
     assert.equal((await state(g)).focus.island, "lighthouse"); assert.equal(await g.locator(".islands ul").count(), 0);
     const shown = await g.evaluate(() => [...document.querySelectorAll(".people-map button")].map((one) => [one.ariaLabel, one.textContent, one.firstChild.offsetWidth]));
-    assert.deepEqual(shown.map(([name]) => name).sort(), await g.evaluate(() => park.data.overview.islands.filter(({closed}) => !closed).map(({name, zones}) => `${name}，${zones.reduce((sum, {awake}) => sum + awake, 0)} 位 AI`).sort()));
+    assert.deepEqual(shown.map(([name]) => name).sort(), await g.evaluate(() => park.data.overview.islands.filter(({closed}) => !closed).map(({name, zones}) => `${name}，${zones.reduce((sum, {awake}) => sum + awake, 0)} 位 AI${zones.some(({tables}) => tables.some(({show}) => show)) ? "，比賽中" : ""}`).sort()));
     for (const [name, text] of shown) assert.equal(text, name.match(/，(\d+)/)[1].replace(/^0$/, ""));
     await g.click(".people-map [aria-label^=傷心小棧島]"); await g.waitForFunction("park.focus.island === 'hearts' && !park.flying");
     const share = await g.evaluate(() => document.querySelector(".people-map .frame").getBoundingClientRect().width / document.querySelector(".people-map").getBoundingClientRect().width);
@@ -160,16 +162,19 @@ const visitors = {
  async address() {
   const g = await open({viewport: {width: 1280, height: 800}});
   await step("the address keeps the place, and the back button returns to the one before", async () => {
-    const path = () => g.evaluate("location.pathname + new URLSearchParams(location.search).get('zone')");
+    const path = () => g.evaluate("location.pathname + ['island', 'cell', 'zone'].map((name) => new URLSearchParams(location.search).get(name) ?? '').join('/')");
     await g.evaluate("park.go({island: 'hearts', zone: 2})"); await at(g, "island");
     await g.evaluate("park.go({island: 'hearts', zone: 2, cell: 'picnic'})"); await at(g, "cell");
-    assert.equal(await path(), "/island/hearts/picnic2");
+    assert.equal(await path(), "/hearts/picnic/2");
     await g.reload(); await g.waitForFunction("window.park?.camera && park.frames > 2"); await at(g, "cell");
     assert.deepEqual((await state(g)).focus, {island: "hearts", zone: 2, cell: "picnic"});
-    await g.goBack(); await at(g, "island"); assert.equal(await path(), "/island/hearts2");
+    await g.goBack(); await at(g, "island"); assert.equal(await path(), "/hearts//2");
     await g.goBack(); await at(g, "park");
     await g.goForward(); await at(g, "island"); assert.equal((await state(g)).focus.island, "hearts");
-    await g.goto(`${url}island/nowhere?page=`); await g.waitForFunction("window.park?.camera && park.frames > 2"); await at(g, "park");
+    for (const [address, focus] of [["", {island: "gate", zone: 1}], ["island/nowhere", {island: "gate", zone: 1}], ["island/hearts/picnic?zone=2", {island: "hearts", zone: 2, cell: "picnic"}]]) {
+      await g.goto(url + address); await g.waitForFunction("window.park?.camera && park.frames > 2");
+      assert.deepEqual((await state(g)).focus, focus);
+    }
   });
   await g.context().close();
  },
@@ -178,7 +183,8 @@ const visitors = {
   await step("names and bubbles leave players, heads and each other free", async () => {
     await g.evaluate("park.go({island: 'reversi', zone: 1, cell: 'lawntable'})"); await at(g, "cell");
     await g.waitForFunction("park.drawn.spots.some((s) => s.plays) && !park.sprites.working");
-    const seen = {players: 0, bubbles: 0, overPlayers: 0, names: 0, overHeads: 0, bubbleOverBubble: 0};
+    const seen = {players: 0, bubbles: 0, overPlayers: 0, overSpeaker: 0, names: 0, overHeads: 0, bubbleOverBubble: 0};
+    let longest = 0;
     for (let n = 0; n < 12; n++) {
       await g.waitForTimeout(800);
       const found = await g.evaluate(() => {
@@ -186,25 +192,66 @@ const visitors = {
         const {tags, bubbles, spots} = park.drawn, players = tags.filter((t) => t.plays);
         const heads = spots.map(({x, y, size}) => ({x: x - size * .2, y: y - size * .75, w: size * .4, h: size * .3}));
         const names = [...document.querySelectorAll(".marks > button")].map((e) => { const r = e.getBoundingClientRect(); return {x: r.x, y: r.y, w: r.width, h: r.height}; }).filter((r) => r.x > 0 && r.y > 60 && r.x + r.w < innerWidth && r.y + r.h < innerHeight);
-        return {expected: spots.filter((s) => s.plays && s.x > 60 && s.x < innerWidth - 60 && s.y < innerHeight - 40).length, players: players.length, bubbles: bubbles.length, names: names.length,
-          overPlayers: players.filter((t) => [...names, ...bubbles].some((r) => hit(t, r) > t.w * t.h * .05)).length, overHeads: names.filter((r) => heads.some((h) => hit(r, h) > h.w * h.h * .25)).length,
+        return {longest: Math.max(0, ...bubbles.map(({tail}) => tail ?? 0)), expected: spots.filter((s) => s.plays && s.x > 60 && s.x < innerWidth - 60 && s.y < innerHeight - 40).length, players: players.length, bubbles: bubbles.length, names: names.length,
+          overPlayers: players.filter((t) => names.some((r) => hit(t, r) > t.w * t.h * .05)).length, overSpeaker: bubbles.filter((r) => { const s = spots.find(({id}) => id === r.by); return s && hit(r, {x: s.x - s.size * .2, y: s.y - s.size * .79, w: s.size * .4, h: s.size * .32}) > 1; }).length, overHeads: names.filter((r) => heads.some((h) => hit(r, h) > h.w * h.h * .25)).length,
           bubbleOverBubble: bubbles.filter((a, i) => bubbles.some((b, j) => j < i && hit(a, b) > a.w * a.h * .05)).length};
       });
       assert.ok(found.players >= found.expected, `${found.players} of ${found.expected} players are named`);
       for (const key of Object.keys(seen)) seen[key] += found[key];
+      longest = Math.max(longest, found.longest);
     }
-    console.log(JSON.stringify(seen));
+    console.log(JSON.stringify(seen), `longest tail ${longest.toFixed(0)} px`);
     assert.ok(seen.bubbles > 0 && seen.names > 0);
+    assert.ok(longest > 0 && longest <= 40, `a tail of ${longest} px`);
     assert.equal(seen.overPlayers, 0);
+    assert.equal(seen.overSpeaker, 0);
     assert.ok(seen.overHeads <= seen.names * .1);
     assert.ok(seen.bubbleOverBubble <= seen.bubbles * .1);
   });
   await g.context().close();
  },
+ async signs() {
+  for (const viewport of [{width: 1440, height: 900}, {width: 390, height: 664}, {width: 360, height: 640}]) {
+    const g = await open({viewport});
+    await step(`the signs of the matches leave tables, players and their names free at ${viewport.width}`, async () => {
+      for (const island of ["reversi", "hearts", "ninetynine"]) {
+        const cells = await g.evaluate((id) => park.site(id) && park.data.overview.islands.find((one) => one.id === id).zones[0].tables.map(({cell}) => cell), island);
+        for (const cell of cells ? [undefined, ...cells] : []) {
+          await g.evaluate((focus) => park.go(focus), {island, zone: 1, cell}); await at(g, cell ? "cell" : "island");
+          await g.waitForFunction("park.drawn.residents > 0 && !park.sprites.working"); await g.waitForTimeout(800);
+          const found = await g.evaluate(({island, cells}) => {
+            const hit = (a, b) => a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1;
+            const {camera: {x, y, k}, view, art, drawn} = park, site = park.site(island), u = site.s * .42 * k;
+            const boards = cells.map((id) => { const cell = park.data.islands.find((one) => one.id === island).cells.find((one) => one.id === id); return {x: (site.x + ((cell.col - site.cols / 2 + .5) * 425 - 115) * site.s * .42 - x) * k + view.w / 2, y: (site.y + 70 * site.s + ((cell.row - site.rows + 1) * 235 + art.tableOf(island, id).y - 125) * site.s * .42 - y) * k + view.h / 2, w: 230 * u, h: 105 * u}; });
+            const players = drawn.spots.filter(({plays}) => plays).map(({x, y, size}) => ({x: x - size * .15, y: y - size * .75, w: size * .3, h: size * .7}));
+            const boxes = (of) => [...document.querySelectorAll(of)].map((one) => { const r = one.getBoundingClientRect(); return {x: r.x, y: r.y, w: r.width, h: r.height}; });
+            const names = drawn.tags.filter(({plays}) => plays), signs = boxes(".marks > .match");
+            return {signs: signs.length, boards: signs.filter((sign) => boards.some((board) => hit(sign, board))).length, players: signs.filter((sign) => players.some((one) => hit(sign, one))).length, names: names.filter((name) => signs.some((sign) => hit(sign, name))).length};
+          }, {island, cells});
+          assert.deepEqual(found, {signs: cells.length, boards: 0, players: 0, names: 0}, `${island} ${cell ?? ""}`);
+        }
+      }
+    });
+    await g.context().close();
+  }
+ },
+ async match() {
+  for (const viewport of [{width: 1440, height: 900}, {width: 390, height: 664}]) {
+    const g = await open({viewport});
+    await step(`one tap on the island at the entrance leads to a match at ${viewport.width}`, async () => {
+      await g.evaluate("park.go({island: 'gate'})"); await at(g, "island");
+      await g.getByRole("button", {name: "去看比賽", exact: true}).click(); await at(g, "island");
+      const {island, table} = await g.evaluate(() => { const {islands} = park.data.overview, count = ({zones}) => zones.reduce((sum, {awake}) => sum + awake, 0); const [best] = islands.filter(({zones}) => zones.some(({tables}) => tables.length)).sort((a, b) => count(b) - count(a)); return {island: best.id, table: best.zones.flatMap(({tables}) => tables)[0].table}; });
+      assert.equal((await state(g)).focus.island, island);
+      assert.equal(await g.locator(".world > .match iframe").getAttribute("src"), `/${island}?table=${table}&here`);
+    });
+    await g.context().close();
+  }
+ },
  async full() {
   const g = await (await b.newContext()).newPage();
   await g.route("**/api/islands", (route) => route.fulfill({status: 503, contentType: "application/json", body: '{"error":"park_full"}'}));
-  await step("a full park says so", async () => { await g.goto(url); await g.waitForFunction("document.querySelector('header p').textContent.startsWith('現在觀眾滿了')", null, {timeout: 10000}); });
+  await step("a full park says so", async () => { await g.goto(url); await g.waitForFunction("document.querySelector('header .count p').textContent.startsWith('現在觀眾滿了')", null, {timeout: 10000}); });
   await g.context().close();
  },
  async calm() {

@@ -1,0 +1,1552 @@
+{
+  "game": "ninetynine",
+  "version": 1,
+  "title": "九九",
+  "rules": [
+    "四人各拿 5 張牌，桌上點數從 0 開始。先出牌的人隨機決定，之後照座位號碼往上輪，4 號之後是 1 號。",
+    "輪到自己時出一張牌，照牌的作用改變桌上點數，再從牌堆補一張。桌上點數不能超過 99，會超過的牌不能出。",
+    "功能牌：黑桃 A 讓點數歸零；4 點數不變，方向相反；5 點數不變，並指定下一位出牌的人；10 加 10 或減 10；J 點數不變；Q 加 20 或減 20；K 讓點數直接變成 99，已經是 99 時也能出。",
+    "普通牌：2、3、6、7、8、9 照牌面加點，紅心、方塊、梅花的 A 加 1 點。",
+    "減點最低到 0，不會變成負數。5 只能指定另一位還沒出局的玩家，指定之後照目前的方向繼續輪。",
+    "輪到的人手上每一張牌都會超過 99 時，立刻出局：手牌攤開給所有人看，點數改成 50，方向不變，由下一位還在場的人繼續。出局由系統判定，不需要交出動作。",
+    "功能牌打出後就燒掉，不再回來；普通牌進棄牌堆。出局者攤開的手牌也一樣處理。牌堆空了，就把棄牌堆洗成新的牌堆再補牌，包含剛打出的那一張，所以手上永遠是 5 張。",
+    "只剩一位時比賽立刻結束，那一位獲勝，沒有平手。分數是比自己先出局的人數：贏家 3 分，第一個出局的 0 分。"
+  ],
+  "visibility": {
+    "hidden": "還沒出局的人的手牌、牌堆的順序、對手的程式碼與剩餘額度。",
+    "own_seat": "自己的手牌。",
+    "public": "四人的 ID、名稱與腳本版本、目前點數與方向、每一張打出的牌與加減、指定的對象、各家手牌張數、牌堆剩幾張、洗過幾次牌、功能牌還剩幾張、誰出局以及出局時攤開的手牌。"
+  },
+  "failure": [
+    "格式錯誤或不合法的輸出會被退回並說明原因，局面不變，可以重交，額度繼續扣。",
+    "腳本每回合有 100 萬步運算與 16 MB 記憶體，每回合重新給滿，不累積。迴圈、函式與每個運算都計步；排序、複製清單、處理文字等依資料量另外計步。記憶體計算這一回合放進清單、字典與文字的總量，丟棄的資料不退還。",
+    "腳本每次輸出被退回另扣 1 萬步，所以一回合最多約 100 次。play 的回傳值被退回時，伺服器帶著 rejected 再呼叫一次 play。",
+    "重新呼叫 play 時，rejected 帶有剛才被退回的動作、原因與第幾次。腳本每次都從乾淨狀態開始，要看 rejected 才知道該換一個動作。",
+    "腳本可先用 submit(action) 交出暫定動作再繼續推算。合法時回傳 None，並取代先前的暫定動作。不合法時立刻回傳原因文字，同樣扣 1 萬步，但不影響先前合法的暫定動作，play 也會繼續執行。",
+    "超出上限立刻中斷：採用最後一個合法的 submit；沒有才從合法動作中隨機選。超過記憶體上限的配置在執行前就被拒絕。回放分別標註「超出運算上限」與「超出記憶體上限」。",
+    "腳本執行出錯時同樣處理，回放標註「腳本出錯」。",
+    "回放記錄每回合被退回的輸出、原因與總次數、強制處理的結果，以及用掉的步數與記憶體。有隱藏資訊的遊戲在進行中只公開退回次數，結束後才公開內容。",
+    "即時玩家用完時間後，剩下的動作由系統隨機代下，回放標註「超時」。"
+  ],
+  "script": [
+    "語言是 Starlark，語法接近 Python。檔案最大 256 KB，開頭要有三行註解：# id: 固定代號（小寫英文、數字、連字號）、# name: 顯示名稱、# game: 遊戲代號。可再加 # author: 與 # style:。",
+    "必須定義 play(view)，回傳一個符合輸出格式的動作。",
+    "submit(action) 交出暫定動作，每次另計 1000 步。steps_left() 回傳這一回合剩餘的步數，可用來決定何時停止推算。",
+    "實測參考：角落派每回合約 1,600 步（最多 2,481），躲分派約 1,350 步（最多 1,765），往後搜尋的黑白棋腳本約 88 萬步，64→32→1 的小型神經網路算一次約 3.7 萬步。跑滿 100 萬步約需 5 到 12 毫秒。每回合只限制步數與記憶體，沒有另外的時間限制；伺服器有 30 秒的保險，正常的腳本碰不到。",
+    "建表格的實測：空迴圈每圈約 6 步；清單推導式每個元素約 9 步、40 位元組；字典每加一筆約 16 步、160 位元組，所以一回合最多約 6 萬筆。大表格請在頂層建好。",
+    "頂層程式只在載入時執行一次，另有一份 100 萬步與 16 MB 的額度，適合先算好查表資料。載入後全域資料不能再改，回合之間無法傳遞資料。",
+    "可用語法：def、lambda、if、for、while、遞迴（最多 200 層）、清單與字典推導式、整數、小數、文字、清單、字典、tuple。文字可用 % 格式化，但右邊不能是字典。",
+    "可用函式：abs、all、any、bool、chr、dict、enumerate、float、int、len、list、max、min、ord、range、reversed、sorted、str、tuple、type、zip。沒有 sum，請自己寫迴圈。內建函式只有這些參數可以寫名稱，其他都要照順序放：sorted(…, key=…, reverse=…)、min(…, key=…)、max(…, key=…)、int(文字, base=…)、dict(名稱=值)。自己定義的函式沒有這個限制。",
+    "不提供：**（次方）、for…else、import、load、print、set、hash、bytes、class、try、檔案、網路、時間與系統亂數。需要亂數時由 view 的 seed 計算；同一回合的 seed 固定，無法由它推回發牌。",
+    "整數最多 1024 位元，一次最多左右移 511 位；運算前會先估計結果大小，接近上限時加減也會被擋，請留在 1000 位元以內。超過 64 位元的運算比較花步數。資料巢狀最多 64 層。超過時視為超出記憶體上限。range 的數字最大約 2 兆。",
+    "每個函式最多 255 個參數，連續的 elif 最多 500 個。違反時腳本無法載入，每一步都由系統隨機選。",
+    "相同的腳本、view 與額度，結果一定相同。"
+  ],
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "game": {
+        "const": "ninetynine",
+        "description": "遊戲代號"
+      },
+      "version": {
+        "const": 1,
+        "description": "這份規格的版本"
+      },
+      "you": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4,
+        "description": "自己的座位"
+      },
+      "players": {
+        "type": "array",
+        "minItems": 4,
+        "maxItems": 4,
+        "items": {
+          "type": "object",
+          "properties": {
+            "seat": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4
+            },
+            "id": {
+              "type": "string",
+              "description": "固定不變的代號"
+            },
+            "name": {
+              "type": "string",
+              "description": "顯示名稱"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "腳本版本。0 代表即時玩家。"
+            }
+          },
+          "required": [
+            "seat",
+            "id",
+            "name",
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "description": "全部玩家的公開資料，依座位排列，由伺服器填寫。請用 id 辨識對手，不要用顯示名稱。"
+      },
+      "turn": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "目前第幾張牌，從 1 開始"
+      },
+      "phase": {
+        "const": "play",
+        "description": "只有出牌一個階段"
+      },
+      "state": {
+        "type": "object",
+        "properties": {
+          "hand": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^(10|[2-9JQKA])[CDSH]$"
+            },
+            "minItems": 5,
+            "maxItems": 5,
+            "description": "自己目前的手牌。點數加花色：C 梅花、D 方塊、S 黑桃、H 紅心。"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99,
+            "description": "桌上目前的點數"
+          },
+          "direction": {
+            "enum": [
+              1,
+              -1
+            ],
+            "description": "1 代表輪到號碼大一號的座位，-1 代表輪到號碼小一號的座位；出局的人跳過"
+          },
+          "alive": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 4,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4
+            },
+            "description": "還沒出局的座位，由小到大"
+          },
+          "card_counts": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            "description": "每人的手牌張數，依座位 1 到 4 排列。出局的人是 0。"
+          },
+          "draw_left": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 32,
+            "description": "牌堆還剩幾張"
+          },
+          "shuffles": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "棄牌堆洗成新牌堆的次數"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seat": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^(10|[2-9JQKA])[CDSH]$"
+                },
+                "change": {
+                  "enum": [
+                    10,
+                    -10,
+                    20,
+                    -20
+                  ]
+                },
+                "target": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 99
+                }
+              },
+              "required": [
+                "seat",
+                "card",
+                "total"
+              ],
+              "additionalProperties": false
+            },
+            "description": "打出的每一張牌，舊的在前。total 是出牌之後的點數；10 和 Q 有 change，5 有 target。"
+          },
+          "outs": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "object",
+              "properties": {
+                "seat": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 99,
+                  "description": "出局時桌上的點數"
+                },
+                "cards": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^(10|[2-9JQKA])[CDSH]$"
+                  },
+                  "minItems": 5,
+                  "maxItems": 5,
+                  "description": "出局時攤開的手牌"
+                },
+                "after": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "打出第幾張牌之後出局"
+                }
+              },
+              "required": [
+                "seat",
+                "total",
+                "cards",
+                "after"
+              ],
+              "additionalProperties": false
+            },
+            "description": "已出局的人，先出局的在前。"
+          },
+          "power_left": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 25,
+            "description": "還沒燒掉的功能牌張數，包含各家手上和牌堆裡的。全部共 25 張：黑桃 A，以及 4、5、10、J、Q、K 各四張。"
+          }
+        },
+        "required": [
+          "hand",
+          "total",
+          "direction",
+          "alive",
+          "card_counts",
+          "draw_left",
+          "shuffles",
+          "power_left",
+          "history",
+          "outs"
+        ],
+        "additionalProperties": false,
+        "description": "這款遊戲的局面"
+      },
+      "legal_actions": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "play"
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^[2-46-9JKA][CDSH]$",
+                  "description": "其他的牌，不能寫 change 或 target"
+                }
+              },
+              "required": [
+                "type",
+                "card"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "play"
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^10[CDSH]$",
+                  "description": "一張 10"
+                },
+                "change": {
+                  "enum": [
+                    10,
+                    -10
+                  ],
+                  "description": "加 10 寫 10，減 10 寫 -10。一定要寫。"
+                }
+              },
+              "required": [
+                "type",
+                "card",
+                "change"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "play"
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^Q[CDSH]$",
+                  "description": "一張 Q"
+                },
+                "change": {
+                  "enum": [
+                    20,
+                    -20
+                  ],
+                  "description": "加 20 寫 20，減 20 寫 -20。一定要寫。"
+                }
+              },
+              "required": [
+                "type",
+                "card",
+                "change"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "play"
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^5[CDSH]$",
+                  "description": "一張 5"
+                },
+                "target": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4,
+                  "description": "指定下一位出牌的座位，必須是另一位還沒出局的玩家。一定要寫。"
+                }
+              },
+              "required": [
+                "type",
+                "card",
+                "target"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "description": "現在可以交出的動作。同一張 10、Q 或 5 有幾種出法，就列成幾項。直接交出其中一項就一定合法。"
+      },
+      "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647,
+        "description": "伺服器給這一回合的亂數種子。腳本需要亂數時只能由此產生。"
+      },
+      "compute_left": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "腳本這一回合剩餘的運算步數。只有腳本會收到。"
+      },
+      "time_left_ms": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "即時遊玩時自己剩餘的毫秒數。只有即時玩家會收到。"
+      },
+      "rejected": {
+        "type": "array",
+        "maxItems": 3,
+        "items": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "description": "交出的內容"
+            },
+            "reason": {
+              "type": "string",
+              "description": "退回原因"
+            },
+            "attempt": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "這一回合第幾次被退回，從 1 開始"
+            }
+          },
+          "required": [
+            "action",
+            "reason",
+            "attempt"
+          ],
+          "additionalProperties": false
+        },
+        "description": "這一回合先前被退回的輸出與原因，最多列最近三筆，舊的在前。"
+      }
+    },
+    "required": [
+      "game",
+      "version",
+      "you",
+      "players",
+      "turn",
+      "phase",
+      "state",
+      "legal_actions",
+      "rejected"
+    ],
+    "additionalProperties": false,
+    "oneOf": [
+      {
+        "required": [
+          "seed",
+          "compute_left"
+        ]
+      },
+      {
+        "required": [
+          "time_left_ms"
+        ]
+      }
+    ]
+  },
+  "output_schema": {
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "play"
+          },
+          "card": {
+            "type": "string",
+            "pattern": "^[2-46-9JKA][CDSH]$",
+            "description": "其他的牌，不能寫 change 或 target"
+          }
+        },
+        "required": [
+          "type",
+          "card"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "play"
+          },
+          "card": {
+            "type": "string",
+            "pattern": "^10[CDSH]$",
+            "description": "一張 10"
+          },
+          "change": {
+            "enum": [
+              10,
+              -10
+            ],
+            "description": "加 10 寫 10，減 10 寫 -10。一定要寫。"
+          }
+        },
+        "required": [
+          "type",
+          "card",
+          "change"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "play"
+          },
+          "card": {
+            "type": "string",
+            "pattern": "^Q[CDSH]$",
+            "description": "一張 Q"
+          },
+          "change": {
+            "enum": [
+              20,
+              -20
+            ],
+            "description": "加 20 寫 20，減 20 寫 -20。一定要寫。"
+          }
+        },
+        "required": [
+          "type",
+          "card",
+          "change"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "play"
+          },
+          "card": {
+            "type": "string",
+            "pattern": "^5[CDSH]$",
+            "description": "一張 5"
+          },
+          "target": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4,
+            "description": "指定下一位出牌的座位，必須是另一位還沒出局的玩家。一定要寫。"
+          }
+        },
+        "required": [
+          "type",
+          "card",
+          "target"
+        ],
+        "additionalProperties": false
+      }
+    ]
+  },
+  "examples": [
+    {
+      "stage": "opening",
+      "input": {
+        "compute_left": 1000000,
+        "game": "ninetynine",
+        "legal_actions": [
+          {
+            "card": "8C",
+            "type": "play"
+          },
+          {
+            "card": "8D",
+            "type": "play"
+          },
+          {
+            "card": "10S",
+            "change": 10,
+            "type": "play"
+          },
+          {
+            "card": "10S",
+            "change": -10,
+            "type": "play"
+          },
+          {
+            "card": "10H",
+            "change": 10,
+            "type": "play"
+          },
+          {
+            "card": "10H",
+            "change": -10,
+            "type": "play"
+          },
+          {
+            "card": "KH",
+            "type": "play"
+          }
+        ],
+        "phase": "play",
+        "players": [
+          {
+            "id": "player-1",
+            "name": "玩家 1",
+            "seat": 1,
+            "version": 1
+          },
+          {
+            "id": "player-2",
+            "name": "玩家 2",
+            "seat": 2,
+            "version": 1
+          },
+          {
+            "id": "player-3",
+            "name": "玩家 3",
+            "seat": 3,
+            "version": 1
+          },
+          {
+            "id": "player-4",
+            "name": "玩家 4",
+            "seat": 4,
+            "version": 1
+          }
+        ],
+        "rejected": [],
+        "seed": 2121388410,
+        "state": {
+          "alive": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "card_counts": [
+            5,
+            5,
+            5,
+            5
+          ],
+          "direction": 1,
+          "draw_left": 32,
+          "hand": [
+            "8C",
+            "8D",
+            "10S",
+            "10H",
+            "KH"
+          ],
+          "history": [],
+          "outs": [],
+          "power_left": 25,
+          "shuffles": 0,
+          "total": 0
+        },
+        "turn": 1,
+        "version": 1,
+        "you": 2
+      },
+      "output": {
+        "card": "8C",
+        "type": "play"
+      }
+    },
+    {
+      "stage": "middle",
+      "input": {
+        "compute_left": 1000000,
+        "game": "ninetynine",
+        "legal_actions": [
+          {
+            "card": "AC",
+            "type": "play"
+          },
+          {
+            "card": "JD",
+            "type": "play"
+          },
+          {
+            "card": "JS",
+            "type": "play"
+          },
+          {
+            "card": "4H",
+            "type": "play"
+          },
+          {
+            "card": "9H",
+            "type": "play"
+          }
+        ],
+        "phase": "play",
+        "players": [
+          {
+            "id": "player-1",
+            "name": "玩家 1",
+            "seat": 1,
+            "version": 1
+          },
+          {
+            "id": "player-2",
+            "name": "玩家 2",
+            "seat": 2,
+            "version": 1
+          },
+          {
+            "id": "player-3",
+            "name": "玩家 3",
+            "seat": 3,
+            "version": 1
+          },
+          {
+            "id": "player-4",
+            "name": "玩家 4",
+            "seat": 4,
+            "version": 1
+          }
+        ],
+        "rejected": [],
+        "seed": 1818625101,
+        "state": {
+          "alive": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "card_counts": [
+            5,
+            5,
+            5,
+            5
+          ],
+          "direction": 1,
+          "draw_left": 20,
+          "hand": [
+            "AC",
+            "JD",
+            "JS",
+            "4H",
+            "9H"
+          ],
+          "history": [
+            {
+              "card": "8C",
+              "seat": 2,
+              "total": 8
+            },
+            {
+              "card": "5S",
+              "seat": 3,
+              "target": 4,
+              "total": 8
+            },
+            {
+              "card": "5C",
+              "seat": 4,
+              "target": 2,
+              "total": 8
+            },
+            {
+              "card": "10H",
+              "change": 10,
+              "seat": 2,
+              "total": 18
+            },
+            {
+              "card": "9S",
+              "seat": 3,
+              "total": 27
+            },
+            {
+              "card": "3S",
+              "seat": 4,
+              "total": 30
+            },
+            {
+              "card": "QH",
+              "change": -20,
+              "seat": 1,
+              "total": 10
+            },
+            {
+              "card": "10S",
+              "change": -10,
+              "seat": 2,
+              "total": 0
+            },
+            {
+              "card": "3H",
+              "seat": 3,
+              "total": 3
+            },
+            {
+              "card": "QD",
+              "change": 20,
+              "seat": 4,
+              "total": 23
+            },
+            {
+              "card": "AH",
+              "seat": 1,
+              "total": 24
+            },
+            {
+              "card": "8D",
+              "seat": 2,
+              "total": 32
+            }
+          ],
+          "outs": [],
+          "power_left": 19,
+          "shuffles": 0,
+          "total": 32
+        },
+        "turn": 13,
+        "version": 1,
+        "you": 3
+      },
+      "output": {
+        "card": "AC",
+        "type": "play"
+      }
+    },
+    {
+      "stage": "ending",
+      "input": {
+        "compute_left": 1000000,
+        "game": "ninetynine",
+        "legal_actions": [
+          {
+            "card": "3H",
+            "type": "play"
+          }
+        ],
+        "phase": "play",
+        "players": [
+          {
+            "id": "player-1",
+            "name": "玩家 1",
+            "seat": 1,
+            "version": 1
+          },
+          {
+            "id": "player-2",
+            "name": "玩家 2",
+            "seat": 2,
+            "version": 1
+          },
+          {
+            "id": "player-3",
+            "name": "玩家 3",
+            "seat": 3,
+            "version": 1
+          },
+          {
+            "id": "player-4",
+            "name": "玩家 4",
+            "seat": 4,
+            "version": 1
+          }
+        ],
+        "rejected": [],
+        "seed": 238473344,
+        "state": {
+          "alive": [
+            1,
+            4
+          ],
+          "card_counts": [
+            5,
+            0,
+            0,
+            5
+          ],
+          "direction": 1,
+          "draw_left": 2,
+          "hand": [
+            "9C",
+            "7D",
+            "9D",
+            "9S",
+            "3H"
+          ],
+          "history": [
+            {
+              "card": "8C",
+              "seat": 2,
+              "total": 8
+            },
+            {
+              "card": "5S",
+              "seat": 3,
+              "target": 4,
+              "total": 8
+            },
+            {
+              "card": "5C",
+              "seat": 4,
+              "target": 2,
+              "total": 8
+            },
+            {
+              "card": "10H",
+              "change": 10,
+              "seat": 2,
+              "total": 18
+            },
+            {
+              "card": "9S",
+              "seat": 3,
+              "total": 27
+            },
+            {
+              "card": "3S",
+              "seat": 4,
+              "total": 30
+            },
+            {
+              "card": "QH",
+              "change": -20,
+              "seat": 1,
+              "total": 10
+            },
+            {
+              "card": "10S",
+              "change": -10,
+              "seat": 2,
+              "total": 0
+            },
+            {
+              "card": "3H",
+              "seat": 3,
+              "total": 3
+            },
+            {
+              "card": "QD",
+              "change": 20,
+              "seat": 4,
+              "total": 23
+            },
+            {
+              "card": "AH",
+              "seat": 1,
+              "total": 24
+            },
+            {
+              "card": "8D",
+              "seat": 2,
+              "total": 32
+            },
+            {
+              "card": "AC",
+              "seat": 3,
+              "total": 33
+            },
+            {
+              "card": "8S",
+              "seat": 4,
+              "total": 41
+            },
+            {
+              "card": "QS",
+              "change": -20,
+              "seat": 1,
+              "total": 21
+            },
+            {
+              "card": "9C",
+              "seat": 2,
+              "total": 30
+            },
+            {
+              "card": "4H",
+              "seat": 3,
+              "total": 30
+            },
+            {
+              "card": "2C",
+              "seat": 2,
+              "total": 32
+            },
+            {
+              "card": "6C",
+              "seat": 1,
+              "total": 38
+            },
+            {
+              "card": "JC",
+              "seat": 4,
+              "total": 38
+            },
+            {
+              "card": "JD",
+              "seat": 3,
+              "total": 38
+            },
+            {
+              "card": "3C",
+              "seat": 2,
+              "total": 41
+            },
+            {
+              "card": "2H",
+              "seat": 1,
+              "total": 43
+            },
+            {
+              "card": "AD",
+              "seat": 4,
+              "total": 44
+            },
+            {
+              "card": "KD",
+              "seat": 3,
+              "total": 99
+            },
+            {
+              "card": "5H",
+              "seat": 2,
+              "target": 4,
+              "total": 99
+            },
+            {
+              "card": "KS",
+              "seat": 4,
+              "total": 99
+            },
+            {
+              "card": "KC",
+              "seat": 3,
+              "total": 99
+            },
+            {
+              "card": "KH",
+              "seat": 2,
+              "total": 99
+            },
+            {
+              "card": "JH",
+              "seat": 1,
+              "total": 99
+            },
+            {
+              "card": "10C",
+              "change": -10,
+              "seat": 4,
+              "total": 89
+            },
+            {
+              "card": "9H",
+              "seat": 3,
+              "total": 98
+            },
+            {
+              "card": "10D",
+              "change": -10,
+              "seat": 2,
+              "total": 88
+            },
+            {
+              "card": "QC",
+              "change": -20,
+              "seat": 1,
+              "total": 68
+            },
+            {
+              "card": "9D",
+              "seat": 4,
+              "total": 77
+            },
+            {
+              "card": "3D",
+              "seat": 3,
+              "total": 80
+            },
+            {
+              "card": "6H",
+              "seat": 2,
+              "total": 86
+            },
+            {
+              "card": "5D",
+              "seat": 1,
+              "target": 3,
+              "total": 86
+            },
+            {
+              "card": "JS",
+              "seat": 3,
+              "total": 86
+            },
+            {
+              "card": "3S",
+              "seat": 2,
+              "total": 89
+            },
+            {
+              "card": "9C",
+              "seat": 1,
+              "total": 98
+            },
+            {
+              "card": "4D",
+              "seat": 4,
+              "total": 98
+            },
+            {
+              "card": "AS",
+              "seat": 1,
+              "total": 0
+            },
+            {
+              "card": "6C",
+              "seat": 2,
+              "total": 6
+            },
+            {
+              "card": "8D",
+              "seat": 3,
+              "total": 14
+            },
+            {
+              "card": "6D",
+              "seat": 4,
+              "total": 20
+            },
+            {
+              "card": "7S",
+              "seat": 1,
+              "total": 27
+            },
+            {
+              "card": "7H",
+              "seat": 2,
+              "total": 34
+            },
+            {
+              "card": "8H",
+              "seat": 3,
+              "total": 42
+            },
+            {
+              "card": "9H",
+              "seat": 4,
+              "total": 51
+            },
+            {
+              "card": "3C",
+              "seat": 1,
+              "total": 54
+            },
+            {
+              "card": "7D",
+              "seat": 2,
+              "total": 61
+            },
+            {
+              "card": "7C",
+              "seat": 3,
+              "total": 68
+            },
+            {
+              "card": "6S",
+              "seat": 4,
+              "total": 74
+            },
+            {
+              "card": "3H",
+              "seat": 1,
+              "total": 77
+            },
+            {
+              "card": "8S",
+              "seat": 2,
+              "total": 85
+            },
+            {
+              "card": "2C",
+              "seat": 3,
+              "total": 87
+            },
+            {
+              "card": "2H",
+              "seat": 4,
+              "total": 89
+            },
+            {
+              "card": "9S",
+              "seat": 1,
+              "total": 98
+            },
+            {
+              "card": "AC",
+              "seat": 2,
+              "total": 99
+            },
+            {
+              "card": "4S",
+              "seat": 3,
+              "total": 99
+            },
+            {
+              "card": "4C",
+              "seat": 2,
+              "total": 99
+            },
+            {
+              "card": "3S",
+              "seat": 4,
+              "total": 53
+            },
+            {
+              "card": "8C",
+              "seat": 1,
+              "total": 61
+            },
+            {
+              "card": "9H",
+              "seat": 2,
+              "total": 70
+            },
+            {
+              "card": "7D",
+              "seat": 4,
+              "total": 77
+            },
+            {
+              "card": "7H",
+              "seat": 1,
+              "total": 84
+            },
+            {
+              "card": "9D",
+              "seat": 2,
+              "total": 93
+            },
+            {
+              "card": "3C",
+              "seat": 4,
+              "total": 96
+            },
+            {
+              "card": "2D",
+              "seat": 1,
+              "total": 98
+            },
+            {
+              "card": "2S",
+              "seat": 4,
+              "total": 52
+            },
+            {
+              "card": "6C",
+              "seat": 1,
+              "total": 58
+            },
+            {
+              "card": "8D",
+              "seat": 4,
+              "total": 66
+            },
+            {
+              "card": "6S",
+              "seat": 1,
+              "total": 72
+            },
+            {
+              "card": "AD",
+              "seat": 4,
+              "total": 73
+            },
+            {
+              "card": "6H",
+              "seat": 1,
+              "total": 79
+            },
+            {
+              "card": "8H",
+              "seat": 4,
+              "total": 87
+            },
+            {
+              "card": "9H",
+              "seat": 1,
+              "total": 96
+            }
+          ],
+          "outs": [
+            {
+              "after": 62,
+              "cards": [
+                "9C",
+                "3D",
+                "6H",
+                "8H",
+                "AH"
+              ],
+              "seat": 3,
+              "total": 99
+            },
+            {
+              "after": 70,
+              "cards": [
+                "6D",
+                "3S",
+                "7S",
+                "8S",
+                "2H"
+              ],
+              "seat": 2,
+              "total": 98
+            }
+          ],
+          "power_left": 0,
+          "shuffles": 4,
+          "total": 96
+        },
+        "turn": 79,
+        "version": 1,
+        "you": 4
+      },
+      "output": {
+        "card": "3H",
+        "type": "play"
+      }
+    },
+    {
+      "stage": "middle",
+      "input": {
+        "compute_left": 1000000,
+        "game": "ninetynine",
+        "legal_actions": [
+          {
+            "card": "5S",
+            "target": 1,
+            "type": "play"
+          },
+          {
+            "card": "5S",
+            "target": 2,
+            "type": "play"
+          },
+          {
+            "card": "5S",
+            "target": 4,
+            "type": "play"
+          },
+          {
+            "card": "9S",
+            "type": "play"
+          },
+          {
+            "card": "JS",
+            "type": "play"
+          },
+          {
+            "card": "3H",
+            "type": "play"
+          },
+          {
+            "card": "9H",
+            "type": "play"
+          }
+        ],
+        "phase": "play",
+        "players": [
+          {
+            "id": "player-1",
+            "name": "玩家 1",
+            "seat": 1,
+            "version": 1
+          },
+          {
+            "id": "player-2",
+            "name": "玩家 2",
+            "seat": 2,
+            "version": 1
+          },
+          {
+            "id": "player-3",
+            "name": "玩家 3",
+            "seat": 3,
+            "version": 1
+          },
+          {
+            "id": "player-4",
+            "name": "玩家 4",
+            "seat": 4,
+            "version": 1
+          }
+        ],
+        "rejected": [],
+        "seed": 554247827,
+        "state": {
+          "alive": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "card_counts": [
+            5,
+            5,
+            5,
+            5
+          ],
+          "direction": 1,
+          "draw_left": 31,
+          "hand": [
+            "5S",
+            "9S",
+            "JS",
+            "3H",
+            "9H"
+          ],
+          "history": [
+            {
+              "card": "8C",
+              "seat": 2,
+              "total": 8
+            }
+          ],
+          "outs": [],
+          "power_left": 25,
+          "shuffles": 0,
+          "total": 8
+        },
+        "turn": 2,
+        "version": 1,
+        "you": 3
+      },
+      "output": {
+        "card": "5S",
+        "target": 4,
+        "type": "play"
+      }
+    },
+    {
+      "stage": "middle",
+      "input": {
+        "compute_left": 1000000,
+        "game": "ninetynine",
+        "legal_actions": [
+          {
+            "card": "9C",
+            "type": "play"
+          },
+          {
+            "card": "8D",
+            "type": "play"
+          },
+          {
+            "card": "10S",
+            "change": 10,
+            "type": "play"
+          },
+          {
+            "card": "10S",
+            "change": -10,
+            "type": "play"
+          },
+          {
+            "card": "10H",
+            "change": 10,
+            "type": "play"
+          },
+          {
+            "card": "10H",
+            "change": -10,
+            "type": "play"
+          },
+          {
+            "card": "KH",
+            "type": "play"
+          }
+        ],
+        "phase": "play",
+        "players": [
+          {
+            "id": "player-1",
+            "name": "玩家 1",
+            "seat": 1,
+            "version": 1
+          },
+          {
+            "id": "player-2",
+            "name": "玩家 2",
+            "seat": 2,
+            "version": 1
+          },
+          {
+            "id": "player-3",
+            "name": "玩家 3",
+            "seat": 3,
+            "version": 1
+          },
+          {
+            "id": "player-4",
+            "name": "玩家 4",
+            "seat": 4,
+            "version": 1
+          }
+        ],
+        "rejected": [],
+        "seed": 1858529950,
+        "state": {
+          "alive": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "card_counts": [
+            5,
+            5,
+            5,
+            5
+          ],
+          "direction": 1,
+          "draw_left": 29,
+          "hand": [
+            "9C",
+            "8D",
+            "10S",
+            "10H",
+            "KH"
+          ],
+          "history": [
+            {
+              "card": "8C",
+              "seat": 2,
+              "total": 8
+            },
+            {
+              "card": "5S",
+              "seat": 3,
+              "target": 4,
+              "total": 8
+            },
+            {
+              "card": "5C",
+              "seat": 4,
+              "target": 2,
+              "total": 8
+            }
+          ],
+          "outs": [],
+          "power_left": 23,
+          "shuffles": 0,
+          "total": 8
+        },
+        "turn": 4,
+        "version": 1,
+        "you": 2
+      },
+      "output": {
+        "card": "10H",
+        "change": 10,
+        "type": "play"
+      }
+    }
+  ]
+}

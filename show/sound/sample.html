@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>八爪樂園聲音試聽：碼頭與歡迎廣場</title>
+<style>
+:root { --ink: #231b1e; --cream: #fff4dc; --card: #fffaf0; --line: #d9c7a3; --sun: #ffc862; --sea: #2f7f93; --soft: #6b5a55; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--cream); color: var(--ink); font: 17px/1.6 "PingFang TC", "Noto Sans TC", system-ui, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 1.6rem; line-height: 1.3; margin: 0 0 4px; text-wrap: balance; }
+h2 { font-size: 1.1rem; margin: 28px 0 8px; }
+p { margin: 0 0 12px; }
+.soft { color: var(--soft); font-size: .92rem; }
+button { font: inherit; font-weight: 700; color: var(--ink); background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 9px 16px; min-height: 46px; cursor: pointer; }
+button[aria-pressed="true"] { background: var(--sun); border-color: var(--ink); }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--sea); outline-offset: 2px; }
+.main { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; position: sticky; top: 0; z-index: 2; background: var(--cream); padding: 12px 0; border-bottom: 2px solid var(--line); }
+#power { font-size: 1.1rem; padding: 12px 24px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; }
+label { display: grid; grid-template-columns: 5.5em 1fr; gap: 10px; align-items: center; min-height: 44px; }
+.main label { flex: 1 1 220px; grid-template-columns: 3em 1fr; }
+input[type="range"] { width: 100%; accent-color: var(--sea); }
+svg { display: block; width: 100%; height: auto; border-radius: 14px; }
+#scene.night { filter: brightness(.55) saturate(.8) hue-rotate(12deg); }
+.ends { display: flex; justify-content: space-between; font-size: .88rem; color: var(--soft); margin: -6px 0 6px 6.1em; }
+.item { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+.item div { flex: 1 1 260px; }
+.item b { display: block; }
+#now { min-height: 1.6em; font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+<h1>八爪樂園聲音試聽：碼頭與歡迎廣場</h1>
+<p class="soft">預設靜音，按「開聲音」才會播。這些聲音全由程式算出來，還沒有人聽過，請直接說哪個好、哪個怪。</p>
+
+<div class="main">
+  <button id="power" type="button" aria-pressed="false">開聲音</button>
+  <label>音量 <input id="volume" type="range" min="0" max="100" value="90"></label>
+</div>
+
+<h2>走一趟</h2>
+<p class="soft">按「從碼頭走到廣場」聽完整的一段，約 20 秒；或自己拖拉。</p>
+<svg id="scene" viewBox="0 0 720 220" role="img" aria-label="左邊是碼頭，右邊是有噴水池的歡迎廣場">
+  <rect width="720" height="220" fill="#7cc6d4"/>
+  <rect y="150" width="720" height="70" fill="#2f7f93"/>
+  <rect x="40" y="128" width="320" height="26" fill="#b98755"/>
+  <g stroke="#8d6239" stroke-width="3"><path d="M80 128v26M120 128v26M160 128v26M200 128v26M240 128v26M280 128v26M320 128v26"/></g>
+  <g fill="#8d6239"><rect x="62" y="154" width="12" height="46"/><rect x="182" y="154" width="12" height="46"/><rect x="302" y="154" width="12" height="46"/></g>
+  <path d="M8 158q34 26 70 0z" fill="#fff4dc" stroke="#231b1e" stroke-width="3"/>
+  <rect x="360" y="128" width="360" height="92" fill="#cfc4b4"/>
+  <g stroke="#ab9f8d" stroke-width="3" fill="none"><path d="M360 128h360M360 156h360M420 128v28M490 128v28M560 128v28M630 128v28M390 156v30M460 156v30M530 156v30M600 156v30M670 156v30"/></g>
+  <path d="M580 128q0-22 24-22h22q24 0 24 22z" fill="#8f8575"/>
+  <path d="M615 106V74M615 74q-26-14-32 22M615 74q26-14 32 22" stroke="#e8fbff" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <text x="200" y="40" text-anchor="middle" font-size="24" font-weight="700" fill="#231b1e">碼頭</text>
+  <text x="540" y="40" text-anchor="middle" font-size="24" font-weight="700" fill="#231b1e">歡迎廣場</text>
+  <g id="walker"><ellipse cx="0" cy="106" rx="20" ry="19" fill="#e2603f" stroke="#231b1e" stroke-width="3"/><path d="M-16 118q-6 10-2 10M-6 122q-2 8 0 8M6 122q2 8 0 8M16 118q6 10 2 10" stroke="#e2603f" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="-6" cy="103" r="3.5"/><circle cx="8" cy="103" r="3.5"/></g>
+</svg>
+<p id="now" role="status"></p>
+<div class="row">
+  <button id="walk" type="button">從碼頭走到廣場</button>
+  <button id="sky" type="button" aria-pressed="false">換成夜晚</button>
+</div>
+<label>位置 <input id="place" type="range" min="0" max="100" value="0" aria-label="位置，從碼頭到廣場"></label>
+<div class="ends"><span>碼頭</span><span>廣場</span></div>
+<label>鏡頭 <input id="zoom" type="range" min="0" max="100" value="0" aria-label="鏡頭，從拉近到整個樂園"></label>
+<div class="ends"><span>拉近</span><span>一座島</span><span>整個樂園</span></div>
+
+<h2>單獨聽環境音</h2>
+<div class="item" data-oc-anchor="pier" data-oc-anchor-label="碼頭環境音"><div><b>碼頭</b>水拍木樁、繩子和木頭的嘎吱聲、遠處浮標的鈴。每 36 秒循環。</div><button type="button" data-solo="pier" aria-pressed="false">只聽這個</button></div>
+<div class="item" data-oc-anchor="plaza" data-oc-anchor-label="歡迎廣場環境音"><div><b>歡迎廣場</b>噴水池的水柱與水滴、偶爾的旗子飄動。每 32 秒循環。</div><button type="button" data-solo="plaza" aria-pressed="false">只聽這個</button></div>
+<div class="item" data-oc-anchor="waves" data-oc-anchor-label="海的底聲"><div><b>海</b>整個樂園共用的底，之前做好的。</div><button type="button" data-solo="waves" aria-pressed="false">只聽這個</button></div>
+
+<h2>動作音效</h2>
+<div class="item" data-oc-anchor="steps" data-oc-anchor-label="腳步"><div><b>腳步</b>依腳下的地面換聲音，每一步的高低和大小略有不同。</div><button type="button" data-steps="step_wood">木板</button><button type="button" data-steps="step_stone">石板</button></div>
+<div class="item" data-oc-anchor="boat" data-oc-anchor-label="下船"><div><b>下船</b>水聲靠近、船身碰上碼頭、跳上木板。</div><button type="button" data-play="boat_land">播放</button></div>
+<div class="item" data-oc-anchor="drink" data-oc-anchor-label="拿飲料"><div><b>拿飲料</b>倒進杯子、冰塊碰撞、喝兩口。</div><button type="button" data-play="drink">播放</button></div>
+
+<h2>請幫忙聽這幾件事</h2>
+<ul>
+  <li>閉上眼睛，聽得出是碼頭和噴水池嗎？</li>
+  <li>走過去時，兩邊的聲音換得自然嗎？</li>
+  <li>腳步會不會太大聲，或聽久了煩？</li>
+  <li>用手機喇叭聽，哪個聽不清楚？</li>
+</ul>
+<p class="soft">音樂由別人另外做，在樂園裡有自己的開關，所以這頁沒有音樂。</p>
+</main>
+<script>
+const FILES = /*FILES*/{};
+const LOOPS = {waves: 52, pier: 36, plaza: 32, birds: 44, crickets: 36};
+const OVERLAP = 1, MAKEUP = 4.9;
+const $ = (id) => document.getElementById(id);
+const el = {power: $("power"), volume: $("volume"), place: $("place"), zoom: $("zoom"), sky: $("sky"), walk: $("walk"), now: $("now")};
+let context = null, master, far, ready = null, on = false, solo = null, night = false, tour = 0;
+const buffers = {}, voices = {};
+
+const bytes = (text) => Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0)).buffer;
+function open() {
+  context = new (window.AudioContext || window.webkitAudioContext)();
+  const guard = new DynamicsCompressorNode(context, {threshold: -9, knee: 6, ratio: 12, attack: 0.002, release: 0.2});
+  master = new GainNode(context, {gain: 0});
+  far = new BiquadFilterNode(context, {type: "lowpass", frequency: 18000, Q: 0.5});
+  far.connect(guard);
+  guard.connect(new GainNode(context, {gain: 10 ** (-MAKEUP / 20)})).connect(master).connect(context.destination);
+  return Promise.all(Object.keys(FILES).map((name) => new Promise((done, fail) => context.decodeAudioData(bytes(FILES[name]), done, fail)).then((buffer) => { buffers[name] = buffer; }))).then(() => {
+    for (const [name, seconds] of Object.entries(LOOPS)) {
+      const source = new AudioBufferSourceNode(context, {buffer: buffers[name], loop: true, loopStart: OVERLAP / 2, loopEnd: OVERLAP / 2 + seconds});
+      const level = new GainNode(context, {gain: 0}), side = new StereoPannerNode(context);
+      source.connect(level).connect(side).connect(far);
+      source.start(0, OVERLAP / 2);
+      voices[name] = {level, side};
+    }
+  });
+}
+
+/** Full within half a place, gone at one and a half. */
+const near = (distance) => { const p = Math.min(1, Math.max(0, 1.5 - Math.abs(distance))); return p * p * (3 - 2 * p); };
+const line = (at, ...values) => { const n = Math.min(values.length - 2, Math.floor(at * (values.length - 1))); return values[n] + (values[n + 1] - values[n]) * (at * (values.length - 1) - n); };
+const at = () => el.place.value / 100;
+const zoom = () => el.zoom.value / 100;
+function mix() {
+  $("walker").setAttribute("transform", `translate(${200 + 340 * at()} 0)`);
+  $("scene").classList.toggle("night", night);
+  el.power.textContent = on ? "聲音開著，按一下關掉" : "開聲音";
+  el.power.setAttribute("aria-pressed", on);
+  document.querySelectorAll("[data-solo]").forEach((one) => one.setAttribute("aria-pressed", on && solo === one.dataset.solo));
+  if (!context || !voices.waves) return;
+  const sea = line(zoom(), 0.6, 0.8, 1), local = line(zoom(), 1, 0.3, 0);
+  const want = {waves: sea * (1 - 0.45 * at()) * 0.24, birds: night ? 0 : sea * 0.07, crickets: night ? sea * 0.12 : 0, pier: local * near(at()) * 0.42, plaza: local * near(1 - at()) * 0.36};
+  const now = context.currentTime;
+  for (const [name, {level, side}] of Object.entries(voices)) {
+    level.gain.setTargetAtTime(solo ? (solo === name ? 0.4 : 0) : want[name], now, 0.25);
+    if (name === "pier") side.pan.setTargetAtTime(solo ? 0 : -0.6 * at(), now, 0.1);
+    if (name === "plaza") side.pan.setTargetAtTime(solo ? 0 : 0.6 * (1 - at()), now, 0.1);
+  }
+  far.frequency.setTargetAtTime(solo ? 18000 : line(zoom(), 18000, 9000, 5000), now, 0.2);
+  master.gain.setTargetAtTime(on ? (el.volume.value / 100) ** 2 * 2.5 : 0, now, 0.05);
+}
+
+async function turn(wanted) {
+  on = wanted;
+  if (on) {
+    ready ??= open();
+    // The tap itself has to wake the sound, or phones refuse.
+    context.resume();
+    el.power.textContent = "準備中…";
+    await ready;
+    if (on) await context.resume();
+  } else {
+    stopTour();
+    solo = null;
+    setTimeout(() => { if (!on) context?.suspend(); }, 300);
+  }
+  mix();
+}
+
+function play(name, {gain = 1, rate = 1, pan = 0, wait = 0} = {}) {
+  const source = new AudioBufferSourceNode(context, {buffer: buffers[name], playbackRate: rate});
+  source.connect(new GainNode(context, {gain: gain * 0.7})).connect(new StereoPannerNode(context, {pan})).connect(far);
+  source.start(context.currentTime + wait);
+}
+const vary = (by) => 1 + by * (Math.random() * 2 - 1);
+const step = (name, wait = 0) => play(name, {gain: 0.55 * vary(0.25), rate: vary(0.09), wait});
+
+function stopTour() { tour++; el.walk.textContent = "從碼頭走到廣場"; el.now.textContent = ""; }
+async function takeTour() {
+  if (el.walk.textContent.startsWith("停")) { stopTour(); return; }
+  if (!on) await turn(true);
+  solo = null; el.place.value = 0; el.zoom.value = 0; mix();
+  const mine = ++tour, said = (text) => { el.now.textContent = text; };
+  const pause = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000));
+  el.walk.textContent = "停下來";
+  await pause(1.5); if (mine !== tour) return;
+  said("小船靠岸，跳上碼頭"); play("boat_land");
+  await pause(3.2); if (mine !== tour) return;
+  const steps = 30;
+  for (let n = 1; n <= steps; n++) {
+    el.place.value = 100 * n / steps; mix();
+    const wood = at() < 0.47;
+    said(wood ? "走在碼頭的木板上" : "踏上廣場的石板");
+    step(wood ? "step_wood" : "step_stone");
+    await pause(0.42); if (mine !== tour) return;
+  }
+  said("在噴水池旁停下來"); await pause(2.5); if (mine !== tour) return;
+  said("拿一杯飲料"); play("drink");
+  await pause(3); if (mine !== tour) return;
+  stopTour();
+}
+
+el.power.onclick = () => turn(!on);
+el.walk.onclick = takeTour;
+el.sky.onclick = () => { night = !night; el.sky.textContent = night ? "換成白天" : "換成夜晚"; el.sky.setAttribute("aria-pressed", night); solo = null; mix(); };
+el.volume.oninput = mix;
+el.zoom.oninput = () => { solo = null; mix(); };
+el.place.oninput = () => { if (el.walk.textContent.startsWith("停")) stopTour(); solo = null; mix(); };
+document.querySelectorAll("[data-solo]").forEach((one) => { one.onclick = async () => { const wanted = solo === one.dataset.solo ? null : one.dataset.solo; stopTour(); if (!on) await turn(true); solo = wanted; mix(); }; });
+document.querySelectorAll("[data-play]").forEach((one) => { one.onclick = async () => { if (!on) await turn(true); play(one.dataset.play); }; });
+document.querySelectorAll("[data-steps]").forEach((one) => { one.onclick = async () => { if (!on) await turn(true); for (let n = 0; n < 8; n++) step(one.dataset.steps, n * 0.42); }; });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { stopTour(); context?.suspend(); } else if (on) context.resume(); });
+mix();
+</script>
+<!--COMMENTS-->
+</body>
+</html>

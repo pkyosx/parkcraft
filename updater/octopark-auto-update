@@ -1,0 +1,170 @@
+#!/usr/bin/python3
+"""Looks for new versions of the park and changes to them. Run as root, usually as `octopark auto-update ...`
+
+  on                 look every hour, and change to a new version by itself; fine to repeat
+  off                do neither; `octopark update` still works
+  status [--json]    whether it is on, and how the last look ended
+  run [--from <folder or https address>]
+                     what the timer does every five minutes: look if it is time to
+
+Ends with 0 when done, 1 when something is wrong and 2 when the command is wrong."""
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+OCTOPARK = "/usr/local/bin/octopark"
+TIMER = "octopark-auto-update.timer"
+STATE = Path("/var/lib/octopark-auto-update/state.json")
+HOUR = 3600
+FIRST_WAIT = 300
+MOST_WAIT = 6 * HOUR
+
+# What `octopark update` ends with.
+DONE, NEW, NOT_REACHED, BUSY, OLDER = 0, 10, 20, 25, 26
+REASONS = {0: "主人從這一版退回過", 21: "安裝包不對", 22: "換上去就退不回來，請先看新版的說明",
+           23: "沒有通過檢查，已退回原本的版本", 24: "換版失敗，樂園停著，請看 journalctl -u octopark"}
+OTHER_REASON = "更新失敗或中斷，請看 journalctl -u octopark-auto-update"
+
+
+def load():
+    state = {"next": 0, "misses": 0, "checked": 0, "code": None, "latest": None, "skipped": None}
+    try:
+        return state | json.loads(STATE.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return state
+
+
+def save(state):
+    STATE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    draft = STATE.with_suffix(".new")
+    with open(draft, "w", encoding="utf-8") as file:
+        file.write(json.dumps(state) + "\n")
+        file.flush()
+        os.fsync(file.fileno())
+    draft.replace(STATE)
+
+
+def octopark(*words, read=False):
+    """The code it ends with, and its answer in JSON if that is wanted. What it says goes to the journal."""
+    done = subprocess.run([OCTOPARK, *words], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE if read else None, text=True)
+    try:
+        return done.returncode, json.loads(done.stdout) if read else {}
+    except ValueError:
+        return done.returncode, {}
+
+
+def last_update():
+    return octopark("status", "--json", read=True)[1].get("last_update") or {}
+
+
+def why_not(latest, state):
+    """The code because of which this version must not be tried again, or None.
+
+    The last update may have been one by hand. If it went well and another version is in
+    place now, the owner has gone back from it."""
+    last = last_update()
+    if last.get("version") == latest and last["code"] not in (NOT_REACHED, BUSY):
+        return last["code"]
+    skipped = state["skipped"]
+    return skipped["code"] if skipped and skipped["version"] == latest else None
+
+
+def change(latest, source, state):
+    before = last_update()
+    # If the machine goes down now, this version is not tried again by itself.
+    save(state | {"skipped": {"version": latest, "code": 1}})
+    code, _ = octopark("update", *source)
+    # It reads the list once more, so it may have tried a version that came out just now.
+    after = last_update()
+    return code, after["version"] if after and after != before else latest
+
+
+def run(source):
+    state, now = load(), time.time()
+    # A wait that is longer than any we set comes from a clock that has been put right.
+    if now < state["next"] <= now + MOST_WAIT:
+        return
+    code, found = octopark("update", "--check", "--json", *source, read=True)
+    if code == BUSY:
+        return
+    latest = found.get("latest")
+    if code == NEW and latest:
+        reason = why_not(latest, state)
+        if reason is None:
+            code, latest = change(latest, source, state)
+            if code == BUSY:
+                return save(state)
+            if code not in (DONE, NOT_REACHED):
+                state["skipped"] = {"version": latest, "code": code}
+                print(f"不會再自動換到 {latest}：{REASONS.get(code, OTHER_REASON)}。等更新的版本出來才會再換；要再試這一版，執行 octopark update。")
+        else:
+            state["skipped"] = {"version": latest, "code": reason}
+        missed = code == NOT_REACHED
+    else:
+        missed = code not in (DONE, OLDER)
+    if code == DONE:
+        state["skipped"] = None
+    state["misses"] = state["misses"] + 1 if missed else 0
+    wait = min(FIRST_WAIT * 2 ** min(state["misses"] - 1, 10), MOST_WAIT) if missed else HOUR
+    now = time.time()
+    save(state | {"next": now + wait, "checked": now, "code": code, "latest": latest or state["latest"]})
+
+
+def is_on():
+    return subprocess.run(["systemctl", "is-active", "--quiet", TIMER]).returncode == 0
+
+
+def clock(seconds):
+    return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if seconds else None
+
+
+def show(json_wanted):
+    state, on = load(), is_on()
+    skipped = state["skipped"]
+    if json_wanted:
+        return print(json.dumps({"on": on, "checked": clock(state["checked"]), "code": state["code"], "latest": state["latest"],
+                                 "skipped": skipped, "next": clock(state["next"]) if on else None}))
+    print("自動更新  ", "開著，每小時看一次，有新版就換" if on else "關著。要打開，執行 octopark auto-update on")
+    print("上次檢查  ", clock(state["checked"]) or "還沒有")
+    if state["misses"]:
+        print("           沒有成功，不知道有沒有新版。會自己再試，間隔最長 6 小時")
+    if skipped:
+        print("沒有換上  ", f"{skipped['version']}：{REASONS.get(skipped['code'], OTHER_REASON)}")
+        print("           不會再自動換到這一版。要再試，執行 octopark update")
+
+
+def switch(on):
+    subprocess.run(["systemctl", "enable" if on else "disable", "--quiet", "--now", TIMER], check=True)
+    print("自動更新已打開：每小時看一次，有新版就換，換的時候樂園會停一下。沒過檢查會退回。" if on
+          else "自動更新已關閉。正在進行的更新會做完。之後要更新，執行 octopark update。")
+
+
+def main(words):
+    match words:
+        case ["on"]:
+            switch(True)
+        case ["off"]:
+            switch(False)
+        case ["status"] | ["status", "--json"]:
+            show(len(words) > 1)
+        case ["run"] | ["run", "--from", _]:
+            run(words[1:])
+        case _:
+            print(__doc__, file=sys.stderr)
+            return 2
+    return 0
+
+
+if __name__ == "__main__":
+    if os.geteuid():
+        sys.exit("請用 root 執行：sudo octopark auto-update ...")
+    # The journal gets each line when it is written, in order with those of `octopark`.
+    sys.stdout.reconfigure(line_buffering=True)
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except subprocess.CalledProcessError:
+        sys.exit("沒有完成：systemctl 回報錯誤。請看 systemctl status octopark-auto-update.timer。")

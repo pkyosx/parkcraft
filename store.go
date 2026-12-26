@@ -33,6 +33,11 @@ func (s *store) save(value any, path ...string) error {
 	if s.broken[target] {
 		return fmt.Errorf("%s cannot be read; repair or remove it first", target)
 	}
+	return replaceFile(target, data)
+}
+
+// replaceFile puts data in the place of a file in one step.
+func replaceFile(target string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 		return err
 	}
@@ -116,7 +121,7 @@ func (r *Resort) load(s *store) {
 		if err := json.Unmarshal(data, &item); err != nil {
 			return err
 		}
-		rules, err := decodeRules(item.Kind, item.Rules)
+		rules, err := kindOf(item.Kind).rules(item.Rules)
 		if err != nil {
 			return err
 		}

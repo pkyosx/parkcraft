@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
+	"maps"
 	"os"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
-	"ai-resort/internal/avatar"
 	"ai-resort/internal/spec"
 )
 
@@ -31,7 +33,7 @@ func jobFor(t *testing.T, game Release, sources ...string) *Job {
 	if err != nil {
 		t.Fatal(err)
 	}
-	job := &Job{Game: game, Rules: rules, Spec: game.Spec, Limits: avatar.DefaultLimits, Parallel: 1}
+	job := &Job{Game: game, Rules: rules, Spec: game.Spec, Limits: limitsOf(game), Parallel: 1}
 	for i, source := range sources {
 		job.Sources = append(job.Sources, source)
 		job.Avatars = append(job.Avatars, AvatarRef{ID: string(rune('a' + i)), Version: 1})
@@ -70,6 +72,9 @@ func TestWriteExamples(t *testing.T) {
 		{ID: "lighthouse", Kind: boardKind, Rules: starter()},
 		{ID: "reversi", Kind: reversiKind, Rules: reversiRules()},
 		{ID: "hearts", Kind: heartsKind, Rules: heartsRules()},
+		{ID: "ninetynine", Kind: ninetynineKind, Rules: ninetynineRules()},
+		{ID: "armies", Kind: armiesKind, Rules: armiesRules()},
+		{ID: "football", Kind: footballKind, Rules: footballRules()},
 	} {
 		game.Spec = read(game.ID)
 		game.Spec.Examples = examplesOf(t, game)
@@ -108,7 +113,7 @@ func examplesOf(t *testing.T, game Release) []spec.Example {
 	var turns []spec.Example
 	for number := 0; table.turnOf() > 0; number++ {
 		seat := table.turnOf()
-		view, err := scriptView(game, table, seat, turnSeed("examples", seat, number), avatar.DefaultLimits.Steps)
+		view, err := scriptView(game, table, seat, turnSeed("examples", seat, number), limitsOf(game).Steps)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -121,6 +126,16 @@ func examplesOf(t *testing.T, game Release) []spec.Example {
 	examples := []spec.Example{turns[0], turns[min(len(turns)/2, 12)], turns[len(turns)-1]}
 	for i := range examples {
 		examples[i].Stage = spec.Stages[i]
+	}
+	// Then one more for each way to write an action that is not shown yet.
+	shape := func(e spec.Example) string {
+		return strings.Join(slices.Sorted(maps.Keys(e.Output.(map[string]any))), " ")
+	}
+	for _, turn := range turns {
+		if !slices.ContainsFunc(examples, func(e spec.Example) bool { return shape(e) == shape(turn) }) {
+			turn.Stage = "middle"
+			examples = append(examples, turn)
+		}
 	}
 	return examples
 }
@@ -170,6 +185,47 @@ func TestAudit(t *testing.T) {
 		} else {
 			t.Logf("%s: %v", name, err)
 		}
+	}
+}
+
+func TestAuditSeats(t *testing.T) {
+	defer delete(gameKinds, "odd")
+	for _, c := range []struct{ seats, team int }{{3, 1}, {6, 1}, {2, 0}, {10, 4}, {12, 4}} {
+		odd := boards
+		odd.seats, odd.team = c.seats, c.team
+		gameKinds["odd"] = odd
+		game := newResort().games["reversi"]
+		game.Kind = "odd"
+		if err := audit(game); err == nil || !strings.Contains(err.Error(), "sides") && !strings.Contains(err.Error(), "teams") {
+			t.Errorf("%d seats in teams of %d: %v", c.seats, c.team, err)
+		}
+	}
+}
+
+func TestAuditNinetynine(t *testing.T) {
+	game := newResort().games[ninetynineKind]
+	shown := map[string]bool{}
+	for i, e := range game.Spec.Examples {
+		output := e.Output.(map[string]any)
+		for key := range output {
+			shown[key] = true
+		}
+		for _, wrong := range []map[string]any{
+			{"type": "play", "card": output["card"], "change": 5}, {"type": "play", "card": output["card"], "target": e.Input["you"]}, {"type": "play"},
+		} {
+			view, err := spec.Decoded(game.Spec)
+			if err != nil {
+				t.Fatal(err)
+			}
+			example(view, i)["output"] = wrong
+			data, _ := json.Marshal(view)
+			if _, err := spec.Parse(data); err == nil {
+				t.Errorf("example %d was accepted with %v", i+1, wrong)
+			}
+		}
+	}
+	if !shown["change"] || !shown["target"] {
+		t.Error("the examples must show how to write change and target", shown)
 	}
 }
 

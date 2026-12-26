@@ -27,6 +27,7 @@
         <select id="tables" aria-label="選擇比賽"></select>
       </div>
       <p id="goal" class="muted"></p>
+      <details id="limits" class="muted" hidden><summary>給寫程式的人：腳本的限制</summary><p id="limitsText"></p></details>
       <p id="matchStatus" role="status"></p>
       <div id="scoreboard" class="scores"></div>
       <div id="board" class="board" role="group" aria-label="棋盤"></div>
@@ -34,6 +35,7 @@
         <button id="previous" type="button" aria-label="上一步">←</button>
         <div class="timeline"><div id="marks" hidden></div><input id="scrub" type="range" min="0" value="0" aria-label="回放進度"></div>
         <button id="next" type="button" aria-label="下一步">→</button>
+        <button id="play" type="button" hidden>播放</button>
         <button id="live" type="button">最新局面</button>
       </div>
       <div id="jumps" class="jumps" hidden>
@@ -49,7 +51,13 @@
 </main>
 <script defer src="/tables.js"></script>
 <script defer src="/stage.js"></script>
+<script defer src="/cards.js"></script>
 <script defer src="/hearts.js"></script>
+<script defer src="/ninetynine.js"></script>
+<script defer src="/armies-field.js"></script>
+<script defer src="/armies.js"></script>
+<script defer src="/pitch.js"></script>
+<script defer src="/football.js"></script>
 <script defer src="/reversi.js"></script>
 <script defer src="/download.js" data-online></script>
 <script defer src="/watch.js"></script>

@@ -25,12 +25,15 @@ type leftResident struct {
 
 // zoneChanges remembers what a zone looked like, to tell a page only what is new.
 type zoneChanges struct {
-	rev   int
-	floor int
-	built time.Time
-	here  map[string]seenResident
-	order []string
-	gone  map[string]leftResident
+	rev    int
+	floor  int
+	built  time.Time
+	ground []Laid
+	// summons are the same in every zone of an island.
+	summons []Summons
+	here    map[string]seenResident
+	order   []string
+	gone    map[string]leftResident
 }
 
 // changes answers the pages that follow the zones of the islands.
@@ -52,11 +55,21 @@ type ZoneNews struct {
 	Zone      int               `json:"zone"`
 	Residents []json.RawMessage `json:"residents"`
 	Gone      []string          `json:"gone"`
+	// Speech is all of the last minute, aloud and whispered.
+	Speech []SpokenLine `json:"speech"`
+	// Quiet is set while nobody can talk because no checker answers.
+	Quiet bool `json:"quiet"`
+	// Ground is always all of it, as there is little.
+	Ground []Laid `json:"ground"`
+	// Scene is always all of it. What is not in it looks as ever.
+	Scene []SceneThing `json:"scene,omitempty"`
+	// Summons is always all of it.
+	Summons []Summons `json:"summons,omitempty"`
 }
 
 // since answers what changed after a revision, or everybody when that is not known.
 // The zone is looked at once a second at most, however many pages ask.
-func (c *changes) since(island string, zone int, rev string, now time.Time, look func() []ResidentView) ZoneNews {
+func (c *changes) since(island string, zone int, rev string, now time.Time, look func() ([]ResidentView, []Laid, []Summons)) ZoneNews {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	key := fmt.Sprintf("%s/%d", island, zone)
@@ -66,7 +79,9 @@ func (c *changes) since(island string, zone int, rev string, now time.Time, look
 		c.zones[key] = z
 	}
 	if z.rev == 0 || now.Sub(z.built).Abs() >= time.Second {
-		z.update(look(), now)
+		residents, ground, summons := look()
+		z.update(residents, now)
+		z.ground, z.summons = ground, summons
 	}
 	from := -1
 	if boot, number, found := strings.Cut(rev, "-"); found && boot == c.boot {
@@ -74,7 +89,7 @@ func (c *changes) since(island string, zone int, rev string, now time.Time, look
 			from = n
 		}
 	}
-	news := ZoneNews{Now: now.UTC(), Rev: fmt.Sprintf("%s-%d", c.boot, z.rev), Full: from < 0, Island: island, Zone: zone, Residents: []json.RawMessage{}, Gone: []string{}}
+	news := ZoneNews{Now: now.UTC(), Rev: fmt.Sprintf("%s-%d", c.boot, z.rev), Full: from < 0, Island: island, Zone: zone, Residents: []json.RawMessage{}, Gone: []string{}, Ground: z.ground, Summons: z.summons}
 	for _, id := range z.order {
 		if one := z.here[id]; one.rev > from {
 			news.Residents = append(news.Residents, one.data)

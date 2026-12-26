@@ -1,6 +1,6 @@
 const PAGE = 20;
 const ENOUGH = 100;
-const TITLES = {hearts: "傷心小棧", reversi: "黑白棋"};
+const TITLES = {armies: "兩軍大戰", football: "足球", hearts: "傷心小棧", ninetynine: "九九", reversi: "黑白棋"};
 const titleOf = (run) => TITLES[run.game.kind] ?? run.rules.title;
 const state = {runs: [], run: null, script: "", opponent: "", eventsOnly: false, shown: PAGE};
 
@@ -8,6 +8,7 @@ const keyOf = (ref) => `${ref.id}@${ref.version}`;
 const isControl = (id) => id.endsWith("-random");
 const isDemo = (id) => id.endsWith("-clumsy");
 const lowerWins = () => state.run.game.kind === "hearts";
+const sharedTable = () => lowerWins() || state.run.game.kind === "ninetynine";
 
 function nameOf(key) {
   const ref = state.run.avatars.find((item) => keyOf(item) === key);
@@ -38,7 +39,7 @@ function drawRanking() {
   const parts = [el("h2", {}, titleOf(run))];
   const people = run.avatars.length;
   const scope = run.compare ? "同一支腳本的新舊版本，對上相同對手" :
-    lowerWins() ? "四支腳本同桌，每副牌輪流換座位" : `${people} 支腳本兩兩對戰，每個開局互換先後手`;
+    sharedTable() ? "四支腳本同桌，每副牌輪流換座位" : `${people} 支腳本兩兩對戰，${run.game.kind === "armies" ? "一支指揮全隊，每組互換左右兩邊" : run.game.kind === "football" ? "每組互換左右兩邊" : "每個開局互換先後手"}`;
   if (run.superseded_by) {
     const open = el("button", {type: "button", className: "link"}, `看 ${run.superseded_by}`);
     open.onclick = () => guard(() => openRun(run.superseded_by));

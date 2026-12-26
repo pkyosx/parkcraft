@@ -13,14 +13,16 @@ import (
 const (
 	// watchedFor is how long somebody counts as watching after a request. The pages
 	// ask every few seconds.
-	watchedFor   = 30 * time.Second
-	viewerCookie = "octopark_viewer"
-	// mostPerSource keeps one address from making up a crowd in the public number.
-	mostPerSource = 20
+	watchedFor = 30 * time.Second
+	// mostPerSource is how many of one address the public number counts, and how many
+	// places it gets once half of them are taken. A whole office can have one address.
+	mostPerSource = 100
 	// fairShare is how many places one source gets, and in the end keeps, once more
 	// than almostFull percent are taken.
-	fairShare  = 3
+	fairShare  = 80
 	almostFull = 75
+	// testedViewers is the largest crowd the server has been tried with.
+	testedViewers = 400
 	// wantedFor is how long a refusal counts. A match lasts a few minutes.
 	wantedFor = 10 * time.Minute
 )
@@ -76,7 +78,7 @@ func (a *audience) watch(req *http.Request) bool {
 	source := lineOf(origin, address)
 	nameless := viewerKey(sha256.Sum256([]byte(origin + "\n" + req.UserAgent())))
 	who := nameless
-	if cookie, err := req.Cookie(viewerCookie); err == nil {
+	if cookie, err := cookieOf(req); err == nil {
 		who = sha256.Sum256([]byte(cookie.Value))
 	}
 	if a.seat(who, nameless, source) {
@@ -179,6 +181,14 @@ func (a *audience) count() int {
 		}
 	}
 	return total
+}
+
+// taken is how many places are in use, which count can be far below.
+func (a *audience) taken() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.forget()
+	return len(a.places)
 }
 
 func (a *audience) forget() {

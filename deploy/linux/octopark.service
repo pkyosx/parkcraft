@@ -1,7 +1,7 @@
 [Unit]
-Description=ParkCraft server
-After=network.target octopark-script.socket nftables.service
-Requires=octopark-script.socket nftables.service
+Description=The park
+After=network.target octopark-script.socket octopark-firewall.service
+Requires=octopark-script.socket octopark-firewall.service
 
 [Service]
 Slice=octopark.slice
@@ -9,7 +9,8 @@ User=octopark
 Group=octopark
 WorkingDirectory=/opt/octopark
 EnvironmentFile=/etc/octopark/server.env
-ExecStart=/opt/octopark/resort -listen ${LISTEN} -identities /etc/octopark/identities.json -data /opt/octopark/data $PUBLIC
+EnvironmentFile=-/etc/octopark/site.env
+ExecStart=/opt/octopark/resort -listen ${LISTEN} -identities /etc/octopark/identities.json -data /opt/octopark/data $PUBLIC $ADDRESSES $QUIZ $KEEPERS $CONSOLE $EXTRA
 Restart=on-failure
 RestartSec=2
 UMask=0077

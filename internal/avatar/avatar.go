@@ -183,7 +183,7 @@ func Load(name, source string, limits Limits) (*Avatar, error) {
 	}
 	play, ok := globals["play"].(*starlark.Function)
 	if !ok {
-		return nil, &LoadError{Fault: Failed, Detail: FaultDetail{Message: "the script must define play(view)"}}
+		return nil, &LoadError{Fault: Failed, Detail: FaultDetail{Message: "程式裡要有 play(view)，化身才知道怎麼出手（must define play(view)）"}}
 	}
 	a.play = play
 	return a, nil

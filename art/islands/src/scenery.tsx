@@ -52,10 +52,10 @@ export const Jetty: React.FC<P & {title: string; rows: FerryRow[]; side?: boolea
   );
 };
 /** 有條紋棚子的攤子，底部中央在 (x, y) */
-export const Stall: React.FC<P & {x: number; y?: number; name: string; color: string; w?: number; children?: React.ReactNode}> = ({mode, x, y = -78, name, color, w = 148, children}) => {
+export const Stall: React.FC<P & {x: number; y?: number; name: string; color: string; w?: number; /** 光暈的橫、直半徑；大攤子要收在畫框內 */ glow?: [number, number]; children?: React.ReactNode}> = ({mode, x, y = -78, name, color, w = 148, glow = [w * 0.95, w * 0.95], children}) => {
   const k = WOOD[mode], h = w / 2, n = Math.max(6, Math.round(w / 25)), low = (w + 32) / n, high = (w - 8) / n;
   return (
-    <g transform={`translate(${x} ${y})`}><GlowDot x={0} y={-80} r={w * 0.95} o={lampLevel(mode)} /><ellipse cy={2} rx={h + 14} ry={12} {...shade()} /><path d={`M${-h + 6} -128V0M${h - 6} -128V0`} stroke={k.dark} strokeWidth={8} />
+    <g transform={`translate(${x} ${y})`}><GlowDot x={0} y={-80} r={glow[0]} ry={glow[1]} o={lampLevel(mode)} /><ellipse cy={2} rx={h + 14} ry={12} {...shade()} /><path d={`M${-h + 6} -128V0M${h - 6} -128V0`} stroke={k.dark} strokeWidth={8} />
       <rect x={-h} y={-54} width={w} height={54} rx={8} fill={k.mid} /><rect x={-h - 8} y={-64} width={w + 16} height={15} rx={7} fill={k.light} />{children}
       {Array.from({length: n}, (_, i) => <path key={i} d={`M${-h - 16 + i * low} -124L${-h + 4 + i * high} -158h${high}L${-h - 16 + (i + 1) * low} -124a${low / 2} 14 0 0 1 ${-low} 0Z`} fill={tone(i % 2 ? '#fff4dc' : color, mode)} />)}
       <rect x={-16 - name.length * 16} y={-186} width={32 + name.length * 32} height={36} rx={11} fill="#fffdf6" stroke={k.dark} strokeWidth={4} /><Ink x={0} y={-160} size={23} fill="#4b2f6e">{name}</Ink></g>
@@ -68,7 +68,7 @@ export const Popcorn: React.FC<P> = ({mode}) => <><rect x={-40} y={-116} width={
 export const Fireflies: React.FC<P & {at: [number, number][]}> = ({mode, at}) => mode === 'day' ? null : <>{at.map(([x, y], i) => <g key={i} opacity={mode === 'dusk' ? 0.5 : 1}><GlowDot x={x} y={y} r={20} color="#e9ff9c" /><circle cx={x} cy={y} r={2.6} fill="#f6ffc4" className="op-twinkle" style={{animationDelay: `${-i * 0.7}s`}} /></g>)}</>;
 
 /** 站位與座位。view：坐在牌桌的哪一邊；flip：面向左；ground：直接坐在地上 */
-export type Seat = {kind: 'chair' | 'lounger' | 'bench' | 'ground' | 'play' | 'stand' | 'skate' | 'sled'; x: number; y: number; flip?: boolean; view?: 'side' | 'front' | 'back'};
+export type Seat = {kind: 'chair' | 'lounger' | 'bench' | 'ground' | 'play' | 'stand' | 'skate' | 'sled' | 'soak' | 'footbath' | 'sand'; x: number; y: number; flip?: boolean; view?: 'side' | 'front' | 'back'; /** 只有 soak 用：人物倍率 */ scale?: number};
 type Spot = [x: number, y: number];
 const stand = (list: Spot[], middle = 0): Seat[] => list.map(([x, y]) => ({kind: 'stand', x, y, ...(x > middle && {flip: true})}));
 /** 兩個人面對面聊天 */
@@ -79,6 +79,8 @@ const GROUPS: Seat[][] = [
   [{kind: 'stand', x: -172, y: -34}, ...pair(-62, -10), {kind: 'stand', x: 60, y: -40, flip: true}, {kind: 'stand', x: 118, y: -12}, {kind: 'stand', x: 186, y: -52, flip: true}, {kind: 'stand', x: -122, y: -74}, {kind: 'stand', x: 8, y: -72}],
   [...pair(60, -12), {kind: 'stand', x: -36, y: -40}, {kind: 'stand', x: -106, y: -16, flip: true}, {kind: 'stand', x: -166, y: -56}, {kind: 'stand', x: 166, y: -36, flip: true}, {kind: 'stand', x: 28, y: -76}, {kind: 'stand', x: 118, y: -78, flip: true}],
 ];
+/** 下方是碼頭的格子：船班牌會伸上來蓋住左下角，所以左邊的人站在牌子上緣之後，名牌才露得出來 */
+export const ABOVE_BOARD: Seat[] = stand([[18, -24], [118, -20], [-70, -57], [68, -42], [186, -52], [-128, -62], [-14, -76], [-186, -92]], 40);
 export const group = (n: number): Seat[] => GROUPS[n % GROUPS.length];
 export const bench = (x: number, y: number, w = 92): Seat[] => [-1, 1].map((q) => ({kind: 'bench', x: x + (q * w) / 4, y: y - 14, ...(q > 0 && {flip: true})}));
 export const lying = (x: number, y: number, flip = false): Seat => ({kind: 'lounger', x, y, flip});
@@ -87,7 +89,7 @@ export const ground = (list: Spot[], middle = 0): Seat[] => list.map(([x, y]) =>
 /** 背對觀眾：看海、看夕陽，或坐在營火的這一側 */
 export const seaward = (list: Spot[], kind: 'stand' | 'bench' | 'ground' = 'stand'): Seat[] => list.map(([x, y]) => ({kind, x, y, view: 'back'}));
 
-export type Table = {game: 'reversi' | 'cards'; variant: ReversiTableVariant | CardTableVariant; y: number};
+export type Table = {game: 'reversi' | 'cards'; variant: ReversiTableVariant | CardTableVariant | 'reverse' | 'cliff'; y: number};
 export const reversiTable = (variant: ReversiTableVariant): Table => ({game: 'reversi', variant, y: -84});
 export const cardTable = (variant: CardTableVariant): Table => ({game: 'cards', variant, y: -74});
 /** 觀眾站在桌子兩旁看牌，桌子正前方留空，才看得到桌面 */

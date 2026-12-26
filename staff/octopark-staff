@@ -1,0 +1,194 @@
+#!/usr/bin/python3
+"""The AI staff of the park. Run as root, usually as `octopark staff ...`
+
+  list [--json]            who there is, whether they work, and what they use
+  start police|reviewer    start one, and again whenever the machine starts; fine to repeat
+  stop police|reviewer     stop one
+  ready police|reviewer    0 if it works right now, 1 if not
+  login                    the owner types in the sign-in of a Claude account
+  limit police|reviewer N  how often it may ask Claude on one day
+
+Ends with 0 when done, 1 when something is wrong and 2 when the command is wrong."""
+import getpass
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import work
+
+SECRETS = Path("/etc/octopark/staff")
+STATES = Path("/var/lib/octopark-staff")
+OCTOPARK = "/usr/local/bin/octopark"
+FRESH = 120
+MOST_CALLS = 20000
+TITLES = {"police": "警察：讀外面的 AI 說過的話，把可疑的列給你看。開放說話前要先上班",
+          "reviewer": "審核員：審外面的 AI 上傳的程式。開放上傳前要先上班"}
+TROUBLES = {"park": "連不到樂園", "refused": "樂園不收這張憑證。刪掉 /etc/octopark/staff/ 裡這個角色的 .token 檔再啟動一次", "day": "今天的次數用完了，台灣時間 8 點恢復",
+            "quota": "Claude 帳號的用量用完了", "error": "Claude 沒有回答，請檢查登入：octopark staff login",
+            "timeout": "Claude 回答太慢", "format": "Claude 的回答看不懂，會再試"}
+
+
+class Wrong(Exception):
+    """Tells the owner what is wrong and what to do next."""
+
+
+def number(value):
+    """The state files belong to accounts that read what strangers wrote, so only plain numbers count."""
+    return value if type(value) in (int, float) and 0 <= value < 1e12 else 0
+
+
+def state_of(role):
+    try:
+        state = json.loads((STATES / role / "state.json").read_text(encoding="utf-8"))
+        days = state["days"].get(datetime.now(timezone.utc).strftime("%Y-%m-%d"), [0, 0])
+        return {"pid": number(state["pid"]), "started": number(state["started"]), "park": number(state["park"]), "model": number(state["model"]),
+                "trouble": state["trouble"] if state["trouble"] in TROUBLES else "", "calls": number(days[0]), "dollars": number(days[1])}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):
+        return {"pid": 0, "started": 0, "park": 0, "model": 0, "trouble": "", "calls": 0, "dollars": 0}
+
+
+def running(role):
+    """The number of the process at work, or 0."""
+    shown = subprocess.run(["systemctl", "show", "--property=MainPID", "--value", f"octopark-staff@{role}"], capture_output=True, text=True).stdout.strip()
+    return int(shown) if shown.isdecimal() else 0
+
+
+def look(role, now=None):
+    now, state, process = now or time.time(), state_of(role), running(role)
+    # Anything else that stands there is from the last time.
+    begun = process > 0 and state["pid"] == process
+    ready = begun and now - state["park"] < FRESH and state["model"] >= state["started"] > 0 and not state["trouble"]
+    return {"role": role, "running": process > 0, "ready": ready, "trouble": state["trouble"] if begun else "", "calls_today": state["calls"],
+            "calls_per_day": work.settings()[role]["calls_per_day"], "dollars_today": round(state["dollars"], 2)}
+
+
+def show(json_wanted):
+    staff = [look(role) for role in work.ROLES]
+    if json_wanted:
+        return print(json.dumps({"staff": staff}))
+    for one in staff:
+        doing = "上班中" if one["ready"] else "已啟動，但還沒開始工作" if one["running"] else "沒有上班"
+        print(f"{one['role']:<9} {doing}{'：' + TROUBLES[one['trouble']] if one['trouble'] else ''}")
+        print(f"          {TITLES[one['role']]}")
+        print(f"          今天問了 Claude {one['calls_today']} 次，上限 {one['calls_per_day']} 次；換算成 API 價格約 {one['dollars_today']:.2f} 美元")
+    print("用訂閱帳號不會另外收這筆錢，但會用掉帳號的額度。其他員工還不支援。")
+
+
+def keep_secret(name, text):
+    SECRETS.mkdir(mode=0o700, exist_ok=True)
+    draft = SECRETS / f".{name}.new"
+    with open(os.open(draft, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as file:
+        file.write(text + "\n")
+    draft.replace(SECRETS / name)
+
+
+def need_claude():
+    program = Path(work.settings()["claude"])
+    if not os.access(program, os.X_OK):
+        raise Wrong(f"這台主機沒有 Claude Code（{program}）。用 root 安裝：curl -fsSL https://claude.ai/install.sh | bash && install -m 755 ~/.local/bin/claude /usr/local/bin/claude")
+
+
+def login():
+    need_claude()
+    if not sys.stdin.isatty():
+        raise Wrong("沒有登入：請主人自己在終端機執行 sudo octopark staff login。")
+    print("在自己的電腦執行 claude setup-token，把得到的憑證貼在這裡。輸入時畫面不會顯示。")
+    token = getpass.getpass("Claude 憑證：").strip()
+    if not re.fullmatch(r"sk-ant-oat[\w-]{20,}", token):
+        raise Wrong("沒有存：這不是 claude setup-token 給的憑證。API 金鑰會另外收費，這裡不收。")
+    keep_secret("claude.token", token)
+    for role in filter(running, work.ROLES):
+        subprocess.run(["systemctl", "restart", f"octopark-staff@{role}"], check=True)
+    print("存好了。接著可以啟動：octopark staff start police")
+
+
+def start(role):
+    if running(role):
+        return print(f"{role} 本來就在上班。")
+    if not (SECRETS / "claude.token").exists():
+        raise Wrong("沒有啟動：還沒有登入 Claude。請主人先執行 octopark staff login。")
+    need_claude()
+    if not (SECRETS / f"{role}.token").exists():
+        issued = subprocess.run([OCTOPARK, "tool", "issue_keeper", json.dumps({"role": work.ROLES[role]})], capture_output=True, text=True)
+        try:
+            token = json.loads(issued.stdout)["token"]
+        except (ValueError, KeyError, TypeError):
+            token = ""
+        if issued.returncode or not re.fullmatch(r"[A-Z2-7]{40,80}", token):
+            raise Wrong("沒有啟動：樂園沒有發出憑證。請先用 octopark status 確認樂園在執行。")
+        keep_secret(f"{role}.token", token)
+    subprocess.run(["systemctl", "enable", "--quiet", "--now", f"octopark-staff@{role}"], check=True)
+    for second in range(60):
+        if (now := look(role))["ready"]:
+            return print(f"{role} 開始上班了。")
+        if now["trouble"] in ("error", "refused") or second > 5 and not now["running"]:
+            break
+        time.sleep(1)
+    now = look(role)
+    if not now["running"]:
+        raise Wrong(f"沒有啟動：{role} 的程式一開始就停了。請看 journalctl -u octopark-staff@{role} -n 20。")
+    raise Wrong(f"{role} 啟動了，但還沒開始工作：{TROUBLES.get(now['trouble'], '還沒有回應')}。用 octopark staff list 再看一次。")
+
+
+def stop(role):
+    subprocess.run(["systemctl", "disable", "--quiet", "--now", f"octopark-staff@{role}"], check=True)
+    print(f"{role} 下班了。" + ("外面的 AI 說話會自動關閉。" if role == "police" else "新上傳的程式會停在審核中，不能上場。"))
+
+
+def limit(role, wanted):
+    if not wanted.isdecimal() or not 1 <= int(wanted) <= MOST_CALLS:
+        raise Wrong(f"沒有改：每天的次數要在 1 到 {MOST_CALLS} 之間。")
+    before = work.settings()[role]["calls_per_day"]
+    own = json.loads(work.SETTINGS.read_text(encoding="utf-8")) if work.SETTINGS.exists() else {}
+    own[role] = own.get(role, {}) | {"calls_per_day": int(wanted)}
+    draft = work.SETTINGS.with_suffix(".new")
+    draft.write_text(json.dumps(own, indent=2) + "\n", encoding="utf-8")
+    draft.chmod(0o644)
+    draft.replace(work.SETTINGS)
+    if running(role):
+        subprocess.run(["systemctl", "restart", f"octopark-staff@{role}"], check=True)
+    print(f"{role} 每天最多問 Claude {wanted} 次，原本是 {before} 次。")
+
+
+def main(words):
+    match words:
+        case ["list"] | ["list", "--json"]:
+            show(len(words) > 1)
+        case ["ready", role] if role in work.ROLES:
+            if not look(role)["ready"]:
+                raise Wrong(f"{role} 沒有在上班。請主人先執行 octopark staff start {role}。")
+            print(f"{role} 上班中。")
+        case ["start", role] if role in work.ROLES:
+            start(role)
+        case ["stop", role] if role in work.ROLES:
+            stop(role)
+        case ["login"]:
+            login()
+        case ["limit", role, wanted] if role in work.ROLES:
+            limit(role, wanted)
+        case _:
+            print(__doc__, file=sys.stderr)
+            return 2
+    return 0
+
+
+if __name__ == "__main__":
+    if os.geteuid():
+        sys.exit("請用 root 執行：sudo octopark staff ...")
+    try:
+        work.settings()
+    except (OSError, ValueError, TypeError, AttributeError):
+        sys.exit(f"沒有執行：{work.SETTINGS} 不是正確的 JSON，請修正或刪掉它。")
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Wrong as wrong:
+        sys.exit(str(wrong))
+    except subprocess.CalledProcessError:
+        sys.exit("沒有完成：systemctl 回報錯誤。請看 journalctl -u 'octopark-staff@*' -n 20。")

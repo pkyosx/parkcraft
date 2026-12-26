@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func cards(list string) []Card {
+func named(list string) []Card {
 	var out []Card
 	for _, name := range strings.Fields(list) {
 		out = append(out, Card(name))
@@ -18,14 +18,14 @@ func cards(list string) []Card {
 func playing(seat int, hands ...string) *Hand {
 	h := &Hand{phase: Playing, seat: seat, tricks: []Trick{{Number: 1, Winner: seat}}}
 	for i, hand := range hands {
-		h.cards[i] = cards(hand)
+		h.cards[i] = named(hand)
 	}
 	return h
 }
 
 func play(t *testing.T, h *Hand, list string) {
 	t.Helper()
-	for _, card := range cards(list) {
+	for _, card := range named(list) {
 		if err := h.Play(h.Seat(), card); err != nil {
 			t.Fatalf("%s by seat %d: %v", card, h.Seat(), err)
 		}
@@ -56,7 +56,7 @@ func TestDeal(t *testing.T) {
 	if h.Counts() != [Seats]int{13, 13, 13, 13} || h.Phase() != Passing || h.Seat() != 0 {
 		t.Fatalf("unexpected opening state: %v %s %d", h.Counts(), h.Phase(), h.Seat())
 	}
-	if got := h.Cards(2)[:3]; !slices.Equal(got, cards("3C 7C JC")) {
+	if got := h.Cards(2)[:3]; !slices.Equal(got, named("3C 7C JC")) {
 		t.Fatalf("cards were not dealt one at a time: %v", got)
 	}
 	deck[0] = deck[1]
@@ -71,7 +71,7 @@ func TestDeal(t *testing.T) {
 func TestPass(t *testing.T) {
 	h := suitHands(t)
 	for _, bad := range []string{"2C 3C", "2C 2C 3C", "2C 3C 4C 5C", "2C 3C 2D", "2C 3C ZZ"} {
-		if err := h.Pass(1, cards(bad)); err == nil {
+		if err := h.Pass(1, named(bad)); err == nil {
 			t.Fatalf("pass %q should be rejected", bad)
 		}
 	}
@@ -79,25 +79,25 @@ func TestPass(t *testing.T) {
 		seat int
 		list string
 	}{{1, "4C 2C 3C"}, {2, "2D 3D 4D"}, {3, "2S 3S 4S"}} {
-		if err := h.Pass(pass.seat, cards(pass.list)); err != nil {
+		if err := h.Pass(pass.seat, named(pass.list)); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if h.Phase() != Passing || len(h.Received(2)) != 0 || h.Counts() != [Seats]int{13, 13, 13, 13} {
 		t.Fatal("cards moved before every player had passed")
 	}
-	if err := h.Pass(1, cards("5C 6C 7C")); err == nil {
+	if err := h.Pass(1, named("5C 6C 7C")); err == nil {
 		t.Fatal("a second pass should be rejected")
 	}
-	if err := h.Pass(4, cards("2H 3H 4H")); err != nil {
+	if err := h.Pass(4, named("2H 3H 4H")); err != nil {
 		t.Fatal(err)
 	}
 	for seat, want := range []string{"2H 3H 4H", "2C 3C 4C", "2D 3D 4D", "2S 3S 4S"} {
-		if got := h.Received(seat + 1); !slices.Equal(got, cards(want)) {
+		if got := h.Received(seat + 1); !slices.Equal(got, named(want)) {
 			t.Fatalf("seat %d received %v, want %s", seat+1, got, want)
 		}
 	}
-	if h.Phase() != Playing || h.Seat() != 2 || !slices.Equal(h.Legal(2), cards("2C")) {
+	if h.Phase() != Playing || h.Seat() != 2 || !slices.Equal(h.Legal(2), named("2C")) {
 		t.Fatalf("the new holder of 2C should lead it: seat %d, %v", h.Seat(), h.Legal(2))
 	}
 }
@@ -124,7 +124,7 @@ func TestLegal(t *testing.T) {
 			if test.trick != nil {
 				h.tricks = []Trick{*test.trick}
 			}
-			if got := h.Legal(1); !slices.Equal(got, cards(test.want)) {
+			if got := h.Legal(1); !slices.Equal(got, named(test.want)) {
 				t.Fatalf("got %v, want %s", got, test.want)
 			}
 			if got := h.Legal(2); got != nil {

@@ -78,9 +78,38 @@ func TestPagesHostileNames(t *testing.T) {
 	c.feeds.undecided = func() []Undecided {
 		return []Undecided{{ID: "c1", Subject: Party{aiKind, "two", said}, Origin: hostileStyle, Failure: hostileStyle}}
 	}
+	// Nobody has decided about this one when the court closes, so the owner is asked.
+	if err := c.controls.setOpen(courtSwitch, true); err != nil {
+		t.Fatal(err)
+	}
+	line := []Utterance{{ID: "u9", Kind: saying, At: c.clock, Place: "gate/arch", From: "one", Text: hostileName}}
+	noticed := sighting{Suspect{ID: "v1", Kind: flaggedSuspect, At: c.clock, Who: "one", Why: said, Records: line}, line}
+	c.patrols.suspects = []Suspect{noticed.Suspect}
+	c.sue(noticed)
+	if err := c.controls.setOpen(courtSwitch, false); err != nil {
+		t.Fatal(err)
+	}
+	if c.court.tend(); len(c.court.list()) != 1 || c.court.list()[0].Stage != atOwner {
+		t.Fatal("nobody is asked:", text(c.court.list()))
+	}
 	if err := c.controls.announce(hostileName, 1); err != nil {
 		t.Fatal(err)
 	}
+
+	if _, err := c.entrants.issue(IssueInput{ID: "writer", Name: hostileName + "writer", Model: "model", Effort: "low"}); err != nil {
+		t.Fatal(err)
+	}
+	isles := c.arena.isles
+	isles.wake("writer")
+	isles.mu.Lock()
+	trip := isles.holiday.trip(isles.residents["writer"])
+	trip.Words = hostileStyle
+	isles.holiday.state.Park.Running = []*Gathering{{
+		ID: "story-1-1", Spot: Spot{"lighthouse", 1, "campfire"}, Kind: story, Start: c.clock, End: c.clock.Add(time.Hour),
+		Lines: []StoryLine{{ID: "story-1-1-1", By: "writer", Text: hostileStyle, At: c.clock}}, Guests: []*Guest{{ID: "writer", Here: true}},
+	}}
+	isles.sleep(isles.residents["writer"], c.clock)
+	isles.mu.Unlock()
 
 	public := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.URL.Path == "/offline-harness" {
@@ -92,10 +121,11 @@ func TestPagesHostileNames(t *testing.T) {
 			time.Sleep(3 * time.Second)
 			return
 		}
-		if req.URL.Path == "/" || req.URL.Path == "/reversi" {
+		if req.URL.Path == "/" || req.URL.Path == "/reversi" || req.URL.Path == "/postcards" {
 			// These pages draw themselves after loading. The browser waits for the
 			// picture in real time, so that they can.
 			page := httptest.NewRecorder()
+			req.Header.Del("Accept-Encoding")
 			c.park.handler.ServeHTTP(page, req)
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			_, _ = w.Write([]byte(page.Body.String() + `<img src="/hold" alt="">`))
@@ -121,7 +151,7 @@ func TestPagesHostileNames(t *testing.T) {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
-		page, err := exec.CommandContext(ctx, chrome, "--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run",
+		page, err := exec.CommandContext(ctx, chrome, "--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--force-prefers-reduced-motion",
 			"--user-data-dir="+t.TempDir(), "--window-size=1400,1600", "--virtual-time-budget=6000", "--dump-dom", address).Output()
 		if err != nil {
 			t.Fatalf("%s: %v", address, err)
@@ -132,6 +162,7 @@ func TestPagesHostileNames(t *testing.T) {
 		"home":               public.URL + "/",
 		"live match":         public.URL + "/reversi",
 		"ranking":            public.URL + "/ranking?game=reversi&avatar=one-reversi",
+		"postcards":          public.URL + "/postcards",
 		"replay":             public.URL + "/watch?match=" + match,
 		"console, entrants":  desk.URL + "/admin/#entrants",
 		"console, avatars":   desk.URL + "/admin/#avatars",
@@ -143,6 +174,8 @@ func TestPagesHostileNames(t *testing.T) {
 		"console, profile":   desk.URL + "/admin/#residents?kind=ai&id=one",
 		"console, cases":     desk.URL + "/admin/#cases",
 		"console, log":       desk.URL + "/admin/#log",
+		"console, court":     desk.URL + "/admin/#court",
+		"console, suspects":  desk.URL + "/admin/#suspects",
 		"console, controls":  desk.URL + "/admin/#controls",
 	} {
 		page := open(address)
@@ -154,6 +187,9 @@ func TestPagesHostileNames(t *testing.T) {
 			t.Errorf("%s: the name is not on the page", name)
 		}
 	}
+	if page := open(desk.URL + "/admin/#court"); !strings.Contains(page, "<dt>為什麼停下</dt><dd class=\"wrap\">法院關閉了</dd>") {
+		t.Error("the court does not tell why the trial waits for the owner")
+	}
 	if page := open(public.URL + "/offline-harness?id=" + match); !strings.Contains(page, `<p id="verdict">clean shown</p>`) {
 		at := strings.Index(page, `<p id="verdict">`)
 		t.Errorf("downloaded replay: %.60s", page[max(at, 0):])
@@ -162,8 +198,5 @@ func TestPagesHostileNames(t *testing.T) {
 
 // newAdminAt keeps the login of the console but answers at another address.
 func newAdminAt(c *console, host string) http.Handler {
-	a := newAdmin(c.Resort, AdminConfig{Host: host, PasswordFile: c.file})
-	_, current, _ := a.password()
-	a.sessions[c.cookie.Value] = session{token: c.token, expires: c.clock.Add(sessionLife), password: current}
-	return a.handler()
+	return newAdmin(c.Resort, AdminConfig{Host: host, PasswordFile: c.file, People: []string{"Alice"}}).handler()
 }

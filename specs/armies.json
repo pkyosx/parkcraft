@@ -1,0 +1,2795 @@
+{
+  "game": "armies",
+  "version": 1,
+  "title": "兩軍大戰",
+  "rules": [
+    "兩隊各 5 個化身，座位 1 到 5 是左邊的珊瑚隊，6 到 10 是右邊的海浪隊。每個化身指揮 10 個角色，全場 100 個。",
+    "先選角色：每個化身有 10 枚貝殼，要買兩小隊，每小隊是 5 隻相同的角色。順序是 1、6、7、2、3、8、9、4、5、10，第二輪整個倒過來。飛魚不限量，其他每種全場只有 4 小隊。第一次買完必須至少留下買飛魚的錢。貝殼只在這場比賽有用。",
+    "先買的小隊站前面。每個化身從上到下占三列，兩隊左右對稱。",
+    "每回合全部化身同時下令，看不到彼此這回合的命令。角色最多走 move 格，距離是橫向加直向的格數，中途可以越過別人。",
+    "全部角色同時移動。遇到下面的情況就彈回原位：兩個以上的角色要去同一格；要去的格子有人而且沒有離開（包含被彈回的）；兩個對手想互換位置。隊友可以互換位置，排成一列也可以一起往前。不分敵我、沒有先後、不抽籤。",
+    "移動後同時自動出手，每個角色一次：海星先幫 range 格內受傷最多的隊友補體力，沒有人受傷才出手；其他角色打 range 格內體力最少的對手。一樣時選較近的，再一樣選座位與編號較前面的。體力歸零就變成泡泡離場，同一回合互打可以一起變成泡泡。",
+    "每回合結束時算分：這回合每把一個對手變成泡泡得 1 分，每占住一支旗子得 1 分，最後 10 回合（第 21 到 30 回合）改成 3 分。旗子那一格加周圍 8 格內，角色較多的隊占住，一樣多就沒有人占住。",
+    "30 回合後分數高的隊獲勝，同分平手。一隊全部變成泡泡就直接輸，兩隊同時全部變成泡泡就比分數。角色全部變成泡泡的化身不再行動，仍和隊伍一起算輸贏。"
+  ],
+  "visibility": {
+    "hidden": "所有人這一回合的命令（包含隊友的）、對手的暗號、其他化身的程式碼與剩餘額度。暗號在比賽結束後公開。",
+    "own_seat": "自己每個角色能去的格子，以及隊友上一回合送的暗號。隊友之間只能用暗號溝通：每回合可以送一個 0 到 999 的整數，代表什麼由各化身自己約定。",
+    "public": "全部角色的位置、種類與體力、雙方買了什麼、剩下的貝殼、分數、旗子、每個座位的 ID、名稱與腳本版本。"
+  },
+  "failure": [
+    "格式錯誤或不合法的輸出會被退回並說明原因，局面不變，可以重交，額度繼續扣。",
+    "腳本每回合有 100 萬步運算與 16 MB 記憶體，每回合重新給滿，不累積。迴圈、函式與每個運算都計步；排序、複製清單、處理文字等依資料量另外計步。記憶體計算這一回合放進清單、字典與文字的總量，丟棄的資料不退還。",
+    "腳本每次輸出被退回另扣 1 萬步，所以一回合最多約 100 次。play 的回傳值被退回時，伺服器帶著 rejected 再呼叫一次 play。",
+    "重新呼叫 play 時，rejected 帶有剛才被退回的動作、原因與第幾次。腳本每次都從乾淨狀態開始，要看 rejected 才知道該換一個動作。",
+    "腳本可先用 submit(action) 交出暫定動作再繼續推算。合法時回傳 None，並取代先前的暫定動作。不合法時立刻回傳原因文字，同樣扣 1 萬步，但不影響先前合法的暫定動作，play 也會繼續執行。",
+    "超出上限立刻中斷：採用最後一個合法的 submit；沒有才從合法動作中隨機選。超過記憶體上限的配置在執行前就被拒絕。回放分別標註「超出運算上限」與「超出記憶體上限」。",
+    "腳本執行出錯時同樣處理，回放標註「腳本出錯」。",
+    "回放記錄每回合被退回的輸出、原因與總次數、強制處理的結果，以及用掉的步數與記憶體。有隱藏資訊的遊戲在進行中只公開退回次數，結束後才公開內容。",
+    "即時玩家用完時間後，剩下的動作由系統隨機代下，回放標註「超時」。"
+  ],
+  "script": [
+    "語言是 Starlark，語法接近 Python。檔案最大 256 KB，開頭要有三行註解：# id: 固定代號（小寫英文、數字、連字號）、# name: 顯示名稱、# game: 遊戲代號。可再加 # author: 與 # style:。",
+    "必須定義 play(view)，回傳一個符合輸出格式的動作。",
+    "submit(action) 交出暫定動作，每次另計 1000 步。steps_left() 回傳這一回合剩餘的步數，可用來決定何時停止推算。",
+    "實測參考：角落派每回合約 1,600 步（最多 2,481），往後搜尋的黑白棋腳本約 88 萬步，64→32→1 的小型神經網路算一次約 3.7 萬步。跑滿 100 萬步約需 5 到 12 毫秒。",
+    "頂層程式只在載入時執行一次，另有一份 100 萬步與 16 MB 的額度，適合先算好查表資料。載入後全域資料不能再改，回合之間無法傳遞資料。",
+    "可用語法：def、lambda、if、for、while、遞迴（最多 200 層）、清單與字典推導式、整數、小數、文字、清單、字典、tuple。文字可用 % 格式化，但右邊不能是字典。",
+    "可用函式：abs、all、any、bool、chr、dict、enumerate、float、int、len、list、max、min、ord、range、reversed、sorted、str、tuple、type、zip。沒有 sum，請自己寫迴圈。內建函式只有這些參數可以寫名稱，其他都要照順序放：sorted(…, key=…, reverse=…)、min(…, key=…)、max(…, key=…)、int(文字, base=…)、dict(名稱=值)。自己定義的函式沒有這個限制。",
+    "不提供：import、load、print、set、hash、bytes、class、try、檔案、網路、時間與系統亂數。需要亂數時由 view 的 seed 計算；同一回合的 seed 固定，無法由它推回發牌。",
+    "整數最多 1024 位元，資料巢狀最多 64 層。超過時視為超出記憶體上限。range 的數字最大約 2 兆。",
+    "每個函式最多 255 個參數，連續的 elif 最多 500 個。違反時腳本無法載入，每一步都由系統隨機選。",
+    "相同的腳本、view 與額度，結果一定相同。"
+  ],
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "game": {
+        "const": "armies",
+        "description": "遊戲代號"
+      },
+      "version": {
+        "const": 1,
+        "description": "這份規格的版本"
+      },
+      "you": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10,
+        "description": "自己的座位"
+      },
+      "players": {
+        "type": "array",
+        "minItems": 10,
+        "maxItems": 10,
+        "items": {
+          "type": "object",
+          "properties": {
+            "seat": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "id": {
+              "type": "string",
+              "description": "固定不變的代號"
+            },
+            "name": {
+              "type": "string",
+              "description": "顯示名稱"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "腳本版本。0 代表即時玩家。"
+            }
+          },
+          "required": [
+            "seat",
+            "id",
+            "name",
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "description": "全部玩家的公開資料，依座位排列，由伺服器填寫。請用 id 辨識對手，不要用顯示名稱。"
+      },
+      "turn": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "1 到 20 是選角色的順位，21 到 50 是第 1 到第 30 回合"
+      },
+      "phase": {
+        "enum": [
+          "pick",
+          "move"
+        ],
+        "description": "目前階段"
+      },
+      "state": {
+        "type": "object",
+        "properties": {
+          "team": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2,
+            "description": "自己的隊伍。1 是左邊的珊瑚隊（座位 1 到 5），2 是右邊的海浪隊（座位 6 到 10）。"
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 30,
+            "description": "第幾回合，從 1 開始；選角色時是 0"
+          },
+          "rounds": {
+            "const": 30,
+            "description": "全部回合數"
+          },
+          "width": {
+            "const": 23,
+            "description": "場地寬。x 由左到右是 1 到 23。"
+          },
+          "height": {
+            "const": 15,
+            "description": "場地高。y 由上到下是 1 到 15。"
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 23
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 15
+                },
+                "holder": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2,
+                  "description": "現在占住的隊伍，0 代表沒有"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "holder"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "三支旗子，都在正中間那一欄，每場的高低不同。旗子那一格加周圍 8 格內，角色較多的隊占住。"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "兩隊分數，第一個是隊伍 1"
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "enum": [
+                    "shark",
+                    "star",
+                    "shrimp",
+                    "puffer",
+                    "flyfish"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "一小隊 5 隻的價錢"
+                },
+                "hp": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "滿體力"
+                },
+                "power": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "每次出手扣對方多少體力"
+                },
+                "move": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "一回合最多走幾格"
+                },
+                "range": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "能對幾格內的對象出手"
+                },
+                "heal": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "每回合幫一個隊友補多少體力"
+                },
+                "endless": {
+                  "const": true,
+                  "description": "有這個欄位的角色不會被搶光"
+                },
+                "left": {
+                  "type": "integer",
+                  "minimum": -1,
+                  "description": "還剩幾小隊可以選，-1 代表不限"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "price",
+                "hp",
+                "power",
+                "move",
+                "range",
+                "heal",
+                "left"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 5,
+            "maxItems": 5,
+            "description": "五種角色的能力、價錢與剩餘數量"
+          },
+          "coins": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "minItems": 10,
+            "maxItems": 10,
+            "description": "每個座位剩下的貝殼"
+          },
+          "picks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seat": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10
+                },
+                "kind": {
+                  "enum": [
+                    "shark",
+                    "star",
+                    "shrimp",
+                    "puffer",
+                    "flyfish"
+                  ]
+                }
+              },
+              "required": [
+                "seat",
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 20,
+            "description": "已經選走的小隊，舊的在前"
+          },
+          "units": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seat": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10
+                },
+                "unit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10,
+                  "description": "那個座位的第幾個角色，整場不變"
+                },
+                "kind": {
+                  "enum": [
+                    "shark",
+                    "star",
+                    "shrimp",
+                    "puffer",
+                    "flyfish"
+                  ]
+                },
+                "x": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 23
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 15
+                },
+                "hp": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "seat",
+                "unit",
+                "kind",
+                "x",
+                "y",
+                "hp"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100,
+            "description": "場上還在的所有角色。選角色時是空的。"
+          },
+          "reach": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "unit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10
+                },
+                "cells": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 1,
+                  "description": "[x, y]，第一個是現在的位置"
+                }
+              },
+              "required": [
+                "unit",
+                "cells"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 10,
+            "description": "自己的每個角色這回合可以去的格子。有別人在的格子也列出來，因為對方可能會離開。"
+          },
+          "signals": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999
+            },
+            "minItems": 5,
+            "maxItems": 5,
+            "description": "自己隊上五個座位上一回合送的暗號，依座位排列，沒有送是 0"
+          }
+        },
+        "required": [
+          "team",
+          "round",
+          "rounds",
+          "width",
+          "height",
+          "flags",
+          "points",
+          "kinds",
+          "coins",
+          "picks",
+          "units",
+          "reach",
+          "signals"
+        ],
+        "additionalProperties": false,
+        "description": "這款遊戲的局面"
+      },
+      "legal_actions": {
+        "type": "array",
+        "items": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "pick"
+                },
+                "kind": {
+                  "enum": [
+                    "shark",
+                    "star",
+                    "shrimp",
+                    "puffer",
+                    "flyfish"
+                  ],
+                  "description": "要買哪一種，一次一小隊 5 隻"
+                }
+              },
+              "required": [
+                "type",
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "move"
+                },
+                "orders": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "unit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10,
+                        "description": "自己的第幾個角色"
+                      },
+                      "x": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 23
+                      },
+                      "y": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 15
+                      }
+                    },
+                    "required": [
+                      "unit",
+                      "x",
+                      "y"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 0,
+                  "maxItems": 0
+                }
+              },
+              "required": [
+                "type",
+                "orders"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "move"
+                },
+                "free": {
+                  "const": true
+                }
+              },
+              "required": [
+                "type",
+                "free"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "minItems": 1,
+        "description": "選角色時列出現在買得起的每一種。移動時第一項是全部留在原地；第二項的 free 代表可以照 state.reach 自己填寫 orders，那一項不能直接交出。"
+      },
+      "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647,
+        "description": "伺服器給這一回合的亂數種子。腳本需要亂數時只能由此產生。"
+      },
+      "compute_left": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "腳本這一回合剩餘的運算步數。只有腳本會收到。"
+      },
+      "time_left_ms": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "即時遊玩時自己剩餘的毫秒數。只有即時玩家會收到。"
+      },
+      "rejected": {
+        "type": "array",
+        "maxItems": 3,
+        "items": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "description": "交出的內容"
+            },
+            "reason": {
+              "type": "string",
+              "description": "退回原因"
+            },
+            "attempt": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "這一回合第幾次被退回，從 1 開始"
+            }
+          },
+          "required": [
+            "action",
+            "reason",
+            "attempt"
+          ],
+          "additionalProperties": false
+        },
+        "description": "這一回合先前被退回的輸出與原因，最多列最近三筆，舊的在前。"
+      }
+    },
+    "required": [
+      "game",
+      "version",
+      "you",
+      "players",
+      "turn",
+      "phase",
+      "state",
+      "legal_actions",
+      "rejected"
+    ],
+    "additionalProperties": false,
+    "oneOf": [
+      {
+        "required": [
+          "seed",
+          "compute_left"
+        ]
+      },
+      {
+        "required": [
+          "time_left_ms"
+        ]
+      }
+    ]
+  },
+  "output_schema": {
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "pick"
+          },
+          "kind": {
+            "enum": [
+              "shark",
+              "star",
+              "shrimp",
+              "puffer",
+              "flyfish"
+            ],
+            "description": "要買哪一種，一次一小隊 5 隻"
+          }
+        },
+        "required": [
+          "type",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "move"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "unit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10,
+                  "description": "自己的第幾個角色"
+                },
+                "x": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 23
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 15
+                }
+              },
+              "required": [
+                "unit",
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 10,
+            "description": "要移動的角色與目的地。沒寫到的角色留在原地。每個角色最多出現一次。"
+          },
+          "signal": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999,
+            "description": "送給隊友的暗號，下一回合才看得到。可以不寫。"
+          }
+        },
+        "required": [
+          "type",
+          "orders"
+        ],
+        "additionalProperties": false
+      }
+    ]
+  },
+  "examples": [
+    {
+      "stage": "opening",
+      "input": {
+        "compute_left": 1000000,
+        "game": "armies",
+        "legal_actions": [
+          {
+            "kind": "shark",
+            "type": "pick"
+          },
+          {
+            "kind": "star",
+            "type": "pick"
+          },
+          {
+            "kind": "shrimp",
+            "type": "pick"
+          },
+          {
+            "kind": "puffer",
+            "type": "pick"
+          },
+          {
+            "kind": "flyfish",
+            "type": "pick"
+          }
+        ],
+        "phase": "pick",
+        "players": [
+          {
+            "id": "player-1",
+            "name": "玩家 1",
+            "seat": 1,
+            "version": 1
+          },
+          {
+            "id": "player-2",
+            "name": "玩家 2",
+            "seat": 2,
+            "version": 1
+          },
+          {
+            "id": "player-3",
+            "name": "玩家 3",
+            "seat": 3,
+            "version": 1
+          },
+          {
+            "id": "player-4",
+            "name": "玩家 4",
+            "seat": 4,
+            "version": 1
+          },
+          {
+            "id": "player-5",
+            "name": "玩家 5",
+            "seat": 5,
+            "version": 1
+          },
+          {
+            "id": "player-6",
+            "name": "玩家 6",
+            "seat": 6,
+            "version": 1
+          },
+          {
+            "id": "player-7",
+            "name": "玩家 7",
+            "seat": 7,
+            "version": 1
+          },
+          {
+            "id": "player-8",
+            "name": "玩家 8",
+            "seat": 8,
+            "version": 1
+          },
+          {
+            "id": "player-9",
+            "name": "玩家 9",
+            "seat": 9,
+            "version": 1
+          },
+          {
+            "id": "player-10",
+            "name": "玩家 10",
+            "seat": 10,
+            "version": 1
+          }
+        ],
+        "rejected": [],
+        "seed": 1369305927,
+        "state": {
+          "coins": [
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10
+          ],
+          "flags": [
+            {
+              "holder": 0,
+              "x": 12,
+              "y": 3
+            },
+            {
+              "holder": 0,
+              "x": 12,
+              "y": 8
+            },
+            {
+              "holder": 0,
+              "x": 12,
+              "y": 14
+            }
+          ],
+          "height": 15,
+          "kinds": [
+            {
+              "heal": 0,
+              "hp": 11,
+              "id": "shark",
+              "left": 4,
+              "move": 2,
+              "name": "鯊魚",
+              "power": 4,
+              "price": 7,
+              "range": 1
+            },
+            {
+              "heal": 2,
+              "hp": 5,
+              "id": "star",
+              "left": 4,
+              "move": 2,
+              "name": "海星",
+              "power": 1,
+              "price": 6,
+              "range": 2
+            },
+            {
+              "heal": 0,
+              "hp": 5,
+              "id": "shrimp",
+              "left": 4,
+              "move": 1,
+              "name": "水槍蝦",
+              "power": 2,
+              "price": 5,
+              "range": 3
+            },
+            {
+              "heal": 0,
+              "hp": 14,
+              "id": "puffer",
+              "left": 4,
+              "move": 2,
+              "name": "河豚",
+              "power": 3,
+              "price": 4,
+              "range": 1
+            },
+            {
+              "endless": true,
+              "heal": 0,
+              "hp": 7,
+              "id": "flyfish",
+              "left": -1,
+              "move": 3,
+              "name": "飛魚",
+              "power": 2,
+              "price": 3,
+              "range": 1
+            }
+          ],
+          "picks": [],
+          "points": [
+            0,
+            0
+          ],
+          "reach": [],
+          "round": 0,
+          "rounds": 30,
+          "signals": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "team": 1,
+          "units": [],
+          "width": 23
+        },
+        "turn": 1,
+        "version": 1,
+        "you": 1
+      },
+      "output": {
+        "kind": "shark",
+        "type": "pick"
+      }
+    },
+    {
+      "stage": "middle",
+      "input": {
+        "compute_left": 1000000,
+        "game": "armies",
+        "legal_actions": [
+          {
+            "kind": "star",
+            "type": "pick"
+          },
+          {
+            "kind": "shrimp",
+            "type": "pick"
+          },
+          {
+            "kind": "puffer",
+            "type": "pick"
+          },
+          {
+            "kind": "flyfish",
+            "type": "pick"
+          }
+        ],
+        "phase": "pick",
+        "players": [
+          {
+            "id": "player-1",
+            "name": "玩家 1",
+            "seat": 1,
+            "version": 1
+          },
+          {
+            "id": "player-2",
+            "name": "玩家 2",
+            "seat": 2,
+            "version": 1
+          },
+          {
+            "id": "player-3",
+            "name": "玩家 3",
+            "seat": 3,
+            "version": 1
+          },
+          {
+            "id": "player-4",
+            "name": "玩家 4",
+            "seat": 4,
+            "version": 1
+          },
+          {
+            "id": "player-5",
+            "name": "玩家 5",
+            "seat": 5,
+            "version": 1
+          },
+          {
+            "id": "player-6",
+            "name": "玩家 6",
+            "seat": 6,
+            "version": 1
+          },
+          {
+            "id": "player-7",
+            "name": "玩家 7",
+            "seat": 7,
+            "version": 1
+          },
+          {
+            "id": "player-8",
+            "name": "玩家 8",
+            "seat": 8,
+            "version": 1
+          },
+          {
+            "id": "player-9",
+            "name": "玩家 9",
+            "seat": 9,
+            "version": 1
+          },
+          {
+            "id": "player-10",
+            "name": "玩家 10",
+            "seat": 10,
+            "version": 1
+          }
+        ],
+        "rejected": [],
+        "seed": 189684146,
+        "state": {
+          "coins": [
+            3,
+            6,
+            4,
+            6,
+            1,
+            5,
+            4,
+            7,
+            7,
+            2
+          ],
+          "flags": [
+            {
+              "holder": 0,
+              "x": 12,
+              "y": 3
+            },
+            {
+              "holder": 0,
+              "x": 12,
+              "y": 8
+            },
+            {
+              "holder": 0,
+              "x": 12,
+              "y": 14
+            }
+          ],
+          "height": 15,
+          "kinds": [
+            {
+              "heal": 0,
+              "hp": 11,
+              "id": "shark",
+              "left": 3,
+              "move": 2,
+              "name": "鯊魚",
+              "power": 4,
+              "price": 7,
+              "range": 1
+            },
+            {
+              "heal": 2,
+              "hp": 5,
+              "id": "star",
+              "left": 2,
+              "move": 2,
+              "name": "海星",
+              "power": 1,
+              "price": 6,
+              "range": 2
+            },
+            {
+              "heal": 0,
+              "hp": 5,
+              "id": "shrimp",
+              "left": 1,
+              "move": 1,
+              "name": "水槍蝦",
+              "power": 2,
+              "price": 5,
+              "range": 3
+            },
+            {
+              "heal": 0,
+              "hp": 14,
+              "id": "puffer",
+              "left": 1,
+              "move": 2,
+              "name": "河豚",
+              "power": 3,
+              "price": 4,
+              "range": 1
+            },
+            {
+              "endless": true,
+              "heal": 0,
+              "hp": 7,
+              "id": "flyfish",
+              "left": -1,
+              "move": 3,
+              "name": "飛魚",
+              "power": 2,
+              "price": 3,
+              "range": 1
+            }
+          ],
+          "picks": [
+            {
+              "kind": "shark",
+              "seat": 1
+            },
+            {
+              "kind": "shrimp",
+              "seat": 6
+            },
+            {
+              "kind": "star",
+              "seat": 7
+            },
+            {
+              "kind": "puffer",
+              "seat": 2
+            },
+            {
+              "kind": "star",
+              "seat": 3
+            },
+            {
+              "kind": "flyfish",
+              "seat": 8
+            },
+            {
+              "kind": "flyfish",
+              "seat": 9
+            },
+            {
+              "kind": "puffer",
+              "seat": 4
+            },
+            {
+              "kind": "shrimp",
+              "seat": 5
+            },
+            {
+              "kind": "shrimp",
+              "seat": 10
+            },
+            {
+              "kind": "flyfish",
+              "seat": 10
+            },
+            {
+              "kind": "puffer",
+              "seat": 5
+            }
+          ],
+          "points": [
+            0,
+            0
+          ],
+          "reach": [],
+          "round": 0,
+          "rounds": 30,
+          "signals": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "team": 1,
+          "units": [],
+          "width": 23
+        },
+        "turn": 13,
+        "version": 1,
+        "you": 4
+      },
+      "output": {
+        "kind": "puffer",
+        "type": "pick"
+      }
+    },
+    {
+      "stage": "ending",
+      "input": {
+        "compute_left": 1000000,
+        "game": "armies",
+        "legal_actions": [
+          {
+            "orders": [],
+            "type": "move"
+          },
+          {
+            "free": true,
+            "type": "move"
+          }
+        ],
+        "phase": "move",
+        "players": [
+          {
+            "id": "player-1",
+            "name": "玩家 1",
+            "seat": 1,
+            "version": 1
+          },
+          {
+            "id": "player-2",
+            "name": "玩家 2",
+            "seat": 2,
+            "version": 1
+          },
+          {
+            "id": "player-3",
+            "name": "玩家 3",
+            "seat": 3,
+            "version": 1
+          },
+          {
+            "id": "player-4",
+            "name": "玩家 4",
+            "seat": 4,
+            "version": 1
+          },
+          {
+            "id": "player-5",
+            "name": "玩家 5",
+            "seat": 5,
+            "version": 1
+          },
+          {
+            "id": "player-6",
+            "name": "玩家 6",
+            "seat": 6,
+            "version": 1
+          },
+          {
+            "id": "player-7",
+            "name": "玩家 7",
+            "seat": 7,
+            "version": 1
+          },
+          {
+            "id": "player-8",
+            "name": "玩家 8",
+            "seat": 8,
+            "version": 1
+          },
+          {
+            "id": "player-9",
+            "name": "玩家 9",
+            "seat": 9,
+            "version": 1
+          },
+          {
+            "id": "player-10",
+            "name": "玩家 10",
+            "seat": 10,
+            "version": 1
+          }
+        ],
+        "rejected": [],
+        "seed": 849021933,
+        "state": {
+          "coins": [
+            0,
+            3,
+            1,
+            2,
+            1,
+            2,
+            1,
+            0,
+            4,
+            2
+          ],
+          "flags": [
+            {
+              "holder": 0,
+              "x": 12,
+              "y": 3
+            },
+            {
+              "holder": 2,
+              "x": 12,
+              "y": 8
+            },
+            {
+              "holder": 1,
+              "x": 12,
+              "y": 14
+            }
+          ],
+          "height": 15,
+          "kinds": [
+            {
+              "heal": 0,
+              "hp": 11,
+              "id": "shark",
+              "left": 2,
+              "move": 2,
+              "name": "鯊魚",
+              "power": 4,
+              "price": 7,
+              "range": 1
+            },
+            {
+              "heal": 2,
+              "hp": 5,
+              "id": "star",
+              "left": 2,
+              "move": 2,
+              "name": "海星",
+              "power": 1,
+              "price": 6,
+              "range": 2
+            },
+            {
+              "heal": 0,
+              "hp": 5,
+              "id": "shrimp",
+              "left": 1,
+              "move": 1,
+              "name": "水槍蝦",
+              "power": 2,
+              "price": 5,
+              "range": 3
+            },
+            {
+              "heal": 0,
+              "hp": 14,
+              "id": "puffer",
+              "left": 0,
+              "move": 2,
+              "name": "河豚",
+              "power": 3,
+              "price": 4,
+              "range": 1
+            },
+            {
+              "endless": true,
+              "heal": 0,
+              "hp": 7,
+              "id": "flyfish",
+              "left": -1,
+              "move": 3,
+              "name": "飛魚",
+              "power": 2,
+              "price": 3,
+              "range": 1
+            }
+          ],
+          "picks": [
+            {
+              "kind": "shark",
+              "seat": 1
+            },
+            {
+              "kind": "shrimp",
+              "seat": 6
+            },
+            {
+              "kind": "star",
+              "seat": 7
+            },
+            {
+              "kind": "puffer",
+              "seat": 2
+            },
+            {
+              "kind": "star",
+              "seat": 3
+            },
+            {
+              "kind": "flyfish",
+              "seat": 8
+            },
+            {
+              "kind": "flyfish",
+              "seat": 9
+            },
+            {
+              "kind": "puffer",
+              "seat": 4
+            },
+            {
+              "kind": "shrimp",
+              "seat": 5
+            },
+            {
+              "kind": "shrimp",
+              "seat": 10
+            },
+            {
+              "kind": "flyfish",
+              "seat": 10
+            },
+            {
+              "kind": "puffer",
+              "seat": 5
+            },
+            {
+              "kind": "puffer",
+              "seat": 4
+            },
+            {
+              "kind": "flyfish",
+              "seat": 9
+            },
+            {
+              "kind": "shark",
+              "seat": 8
+            },
+            {
+              "kind": "flyfish",
+              "seat": 3
+            },
+            {
+              "kind": "flyfish",
+              "seat": 2
+            },
+            {
+              "kind": "flyfish",
+              "seat": 7
+            },
+            {
+              "kind": "flyfish",
+              "seat": 6
+            },
+            {
+              "kind": "flyfish",
+              "seat": 1
+            }
+          ],
+          "points": [
+            41,
+            45
+          ],
+          "reach": [
+            {
+              "cells": [
+                [
+                  12,
+                  8
+                ],
+                [
+                  12,
+                  7
+                ],
+                [
+                  11,
+                  8
+                ],
+                [
+                  13,
+                  8
+                ],
+                [
+                  12,
+                  9
+                ]
+              ],
+              "unit": 1
+            },
+            {
+              "cells": [
+                [
+                  17,
+                  13
+                ],
+                [
+                  17,
+                  12
+                ],
+                [
+                  16,
+                  13
+                ],
+                [
+                  18,
+                  13
+                ],
+                [
+                  17,
+                  14
+                ]
+              ],
+              "unit": 2
+            },
+            {
+              "cells": [
+                [
+                  20,
+                  13
+                ],
+                [
+                  20,
+                  12
+                ],
+                [
+                  19,
+                  13
+                ],
+                [
+                  21,
+                  13
+                ],
+                [
+                  20,
+                  14
+                ]
+              ],
+              "unit": 3
+            },
+            {
+              "cells": [
+                [
+                  23,
+                  10
+                ],
+                [
+                  23,
+                  9
+                ],
+                [
+                  22,
+                  10
+                ],
+                [
+                  23,
+                  11
+                ]
+              ],
+              "unit": 4
+            },
+            {
+              "cells": [
+                [
+                  22,
+                  14
+                ],
+                [
+                  22,
+                  13
+                ],
+                [
+                  21,
+                  14
+                ],
+                [
+                  23,
+                  14
+                ],
+                [
+                  22,
+                  15
+                ]
+              ],
+              "unit": 5
+            },
+            {
+              "cells": [
+                [
+                  14,
+                  1
+                ],
+                [
+                  11,
+                  1
+                ],
+                [
+                  12,
+                  1
+                ],
+                [
+                  13,
+                  1
+                ],
+                [
+                  15,
+                  1
+                ],
+                [
+                  16,
+                  1
+                ],
+                [
+                  17,
+                  1
+                ],
+                [
+                  12,
+                  2
+                ],
+                [
+                  13,
+                  2
+                ],
+                [
+                  14,
+                  2
+                ],
+                [
+                  15,
+                  2
+                ],
+                [
+                  16,
+                  2
+                ],
+                [
+                  13,
+                  3
+                ],
+                [
+                  14,
+                  3
+                ],
+                [
+                  15,
+                  3
+                ],
+                [
+                  14,
+                  4
+                ]
+              ],
+              "unit": 6
+            },
+            {
+              "cells": [
+                [
+                  19,
+                  10
+                ],
+                [
+                  19,
+                  7
+                ],
+                [
+                  18,
+                  8
+                ],
+                [
+                  19,
+                  8
+                ],
+                [
+                  20,
+                  8
+                ],
+                [
+                  17,
+                  9
+                ],
+                [
+                  18,
+                  9
+                ],
+                [
+                  19,
+                  9
+                ],
+                [
+                  20,
+                  9
+                ],
+                [
+                  21,
+                  9
+                ],
+                [
+                  16,
+                  10
+                ],
+                [
+                  17,
+                  10
+                ],
+                [
+                  18,
+                  10
+                ],
+                [
+                  20,
+                  10
+                ],
+                [
+                  21,
+                  10
+                ],
+                [
+                  22,
+                  10
+                ],
+                [
+                  17,
+                  11
+                ],
+                [
+                  18,
+                  11
+                ],
+                [
+                  19,
+                  11
+                ],
+                [
+                  20,
+                  11
+                ],
+                [
+                  21,
+                  11
+                ],
+                [
+                  18,
+                  12
+                ],
+                [
+                  19,
+                  12
+                ],
+                [
+                  20,
+                  12
+                ],
+                [
+                  19,
+                  13
+                ]
+              ],
+              "unit": 7
+            },
+            {
+              "cells": [
+                [
+                  22,
+                  13
+                ],
+                [
+                  22,
+                  10
+                ],
+                [
+                  21,
+                  11
+                ],
+                [
+                  22,
+                  11
+                ],
+                [
+                  23,
+                  11
+                ],
+                [
+                  20,
+                  12
+                ],
+                [
+                  21,
+                  12
+                ],
+                [
+                  22,
+                  12
+                ],
+                [
+                  23,
+                  12
+                ],
+                [
+                  19,
+                  13
+                ],
+                [
+                  20,
+                  13
+                ],
+                [
+                  21,
+                  13
+                ],
+                [
+                  23,
+                  13
+                ],
+                [
+                  20,
+                  14
+                ],
+                [
+                  21,
+                  14
+                ],
+                [
+                  22,
+                  14
+                ],
+                [
+                  23,
+                  14
+                ],
+                [
+                  21,
+                  15
+                ],
+                [
+                  22,
+                  15
+                ],
+                [
+                  23,
+                  15
+                ]
+              ],
+              "unit": 8
+            },
+            {
+              "cells": [
+                [
+                  21,
+                  8
+                ],
+                [
+                  21,
+                  5
+                ],
+                [
+                  20,
+                  6
+                ],
+                [
+                  21,
+                  6
+                ],
+                [
+                  22,
+                  6
+                ],
+                [
+                  19,
+                  7
+                ],
+                [
+                  20,
+                  7
+                ],
+                [
+                  21,
+                  7
+                ],
+                [
+                  22,
+                  7
+                ],
+                [
+                  23,
+                  7
+                ],
+                [
+                  18,
+                  8
+                ],
+                [
+                  19,
+                  8
+                ],
+                [
+                  20,
+                  8
+                ],
+                [
+                  22,
+                  8
+                ],
+                [
+                  23,
+                  8
+                ],
+                [
+                  19,
+                  9
+                ],
+                [
+                  20,
+                  9
+                ],
+                [
+                  21,
+                  9
+                ],
+                [
+                  22,
+                  9
+                ],
+                [
+                  23,
+                  9
+                ],
+                [
+                  20,
+                  10
+                ],
+                [
+                  21,
+                  10
+                ],
+                [
+                  22,
+                  10
+                ],
+                [
+                  21,
+                  11
+                ]
+              ],
+              "unit": 9
+            },
+            {
+              "cells": [
+                [
+                  17,
+                  10
+                ],
+                [
+                  17,
+                  7
+                ],
+                [
+                  16,
+                  8
+                ],
+                [
+                  17,
+                  8
+                ],
+                [
+                  18,
+                  8
+                ],
+                [
+                  15,
+                  9
+                ],
+                [
+                  16,
+                  9
+                ],
+                [
+                  17,
+                  9
+                ],
+                [
+                  18,
+                  9
+                ],
+                [
+                  19,
+                  9
+                ],
+                [
+                  14,
+                  10
+                ],
+                [
+                  15,
+                  10
+                ],
+                [
+                  16,
+                  10
+                ],
+                [
+                  18,
+                  10
+                ],
+                [
+                  19,
+                  10
+                ],
+                [
+                  20,
+                  10
+                ],
+                [
+                  15,
+                  11
+                ],
+                [
+                  16,
+                  11
+                ],
+                [
+                  17,
+                  11
+                ],
+                [
+                  18,
+                  11
+                ],
+                [
+                  19,
+                  11
+                ],
+                [
+                  16,
+                  12
+                ],
+                [
+                  17,
+                  12
+                ],
+                [
+                  18,
+                  12
+                ],
+                [
+                  17,
+                  13
+                ]
+              ],
+              "unit": 10
+            }
+          ],
+          "round": 30,
+          "rounds": 30,
+          "signals": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "team": 2,
+          "units": [
+            {
+              "hp": 11,
+              "kind": "shark",
+              "seat": 1,
+              "unit": 1,
+              "x": 9,
+              "y": 3
+            },
+            {
+              "hp": 11,
+              "kind": "shark",
+              "seat": 1,
+              "unit": 2,
+              "x": 1,
+              "y": 3
+            },
+            {
+              "hp": 11,
+              "kind": "shark",
+              "seat": 1,
+              "unit": 3,
+              "x": 3,
+              "y": 4
+            },
+            {
+              "hp": 4,
+              "kind": "shark",
+              "seat": 1,
+              "unit": 4,
+              "x": 9,
+              "y": 6
+            },
+            {
+              "hp": 11,
+              "kind": "shark",
+              "seat": 1,
+              "unit": 5,
+              "x": 10,
+              "y": 4
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 1,
+              "unit": 6,
+              "x": 4,
+              "y": 9
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 1,
+              "unit": 7,
+              "x": 5,
+              "y": 3
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 1,
+              "unit": 8,
+              "x": 5,
+              "y": 2
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 1,
+              "unit": 9,
+              "x": 2,
+              "y": 12
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 1,
+              "unit": 10,
+              "x": 8,
+              "y": 4
+            },
+            {
+              "hp": 14,
+              "kind": "puffer",
+              "seat": 2,
+              "unit": 1,
+              "x": 4,
+              "y": 5
+            },
+            {
+              "hp": 14,
+              "kind": "puffer",
+              "seat": 2,
+              "unit": 2,
+              "x": 7,
+              "y": 5
+            },
+            {
+              "hp": 14,
+              "kind": "puffer",
+              "seat": 2,
+              "unit": 3,
+              "x": 7,
+              "y": 6
+            },
+            {
+              "hp": 14,
+              "kind": "puffer",
+              "seat": 2,
+              "unit": 4,
+              "x": 5,
+              "y": 4
+            },
+            {
+              "hp": 14,
+              "kind": "puffer",
+              "seat": 2,
+              "unit": 5,
+              "x": 3,
+              "y": 11
+            },
+            {
+              "hp": 2,
+              "kind": "flyfish",
+              "seat": 2,
+              "unit": 6,
+              "x": 14,
+              "y": 3
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 2,
+              "unit": 7,
+              "x": 1,
+              "y": 5
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 2,
+              "unit": 8,
+              "x": 10,
+              "y": 1
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 2,
+              "unit": 9,
+              "x": 5,
+              "y": 10
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 2,
+              "unit": 10,
+              "x": 4,
+              "y": 3
+            },
+            {
+              "hp": 5,
+              "kind": "star",
+              "seat": 3,
+              "unit": 1,
+              "x": 6,
+              "y": 12
+            },
+            {
+              "hp": 5,
+              "kind": "star",
+              "seat": 3,
+              "unit": 4,
+              "x": 5,
+              "y": 8
+            },
+            {
+              "hp": 5,
+              "kind": "star",
+              "seat": 3,
+              "unit": 5,
+              "x": 2,
+              "y": 6
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 3,
+              "unit": 6,
+              "x": 6,
+              "y": 11
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 3,
+              "unit": 7,
+              "x": 8,
+              "y": 3
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 3,
+              "unit": 8,
+              "x": 1,
+              "y": 13
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 3,
+              "unit": 9,
+              "x": 2,
+              "y": 5
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 3,
+              "unit": 10,
+              "x": 3,
+              "y": 13
+            },
+            {
+              "hp": 8,
+              "kind": "puffer",
+              "seat": 4,
+              "unit": 1,
+              "x": 9,
+              "y": 8
+            },
+            {
+              "hp": 14,
+              "kind": "puffer",
+              "seat": 4,
+              "unit": 2,
+              "x": 1,
+              "y": 14
+            },
+            {
+              "hp": 14,
+              "kind": "puffer",
+              "seat": 4,
+              "unit": 3,
+              "x": 5,
+              "y": 13
+            },
+            {
+              "hp": 14,
+              "kind": "puffer",
+              "seat": 4,
+              "unit": 4,
+              "x": 5,
+              "y": 11
+            },
+            {
+              "hp": 14,
+              "kind": "puffer",
+              "seat": 4,
+              "unit": 5,
+              "x": 4,
+              "y": 6
+            },
+            {
+              "hp": 14,
+              "kind": "puffer",
+              "seat": 4,
+              "unit": 6,
+              "x": 3,
+              "y": 6
+            },
+            {
+              "hp": 14,
+              "kind": "puffer",
+              "seat": 4,
+              "unit": 7,
+              "x": 1,
+              "y": 15
+            },
+            {
+              "hp": 12,
+              "kind": "puffer",
+              "seat": 4,
+              "unit": 8,
+              "x": 11,
+              "y": 13
+            },
+            {
+              "hp": 14,
+              "kind": "puffer",
+              "seat": 4,
+              "unit": 9,
+              "x": 4,
+              "y": 12
+            },
+            {
+              "hp": 14,
+              "kind": "puffer",
+              "seat": 4,
+              "unit": 10,
+              "x": 9,
+              "y": 14
+            },
+            {
+              "hp": 1,
+              "kind": "shrimp",
+              "seat": 5,
+              "unit": 1,
+              "x": 9,
+              "y": 15
+            },
+            {
+              "hp": 5,
+              "kind": "shrimp",
+              "seat": 5,
+              "unit": 2,
+              "x": 2,
+              "y": 14
+            },
+            {
+              "hp": 3,
+              "kind": "shrimp",
+              "seat": 5,
+              "unit": 3,
+              "x": 7,
+              "y": 10
+            },
+            {
+              "hp": 5,
+              "kind": "shrimp",
+              "seat": 5,
+              "unit": 4,
+              "x": 4,
+              "y": 14
+            },
+            {
+              "hp": 5,
+              "kind": "shrimp",
+              "seat": 5,
+              "unit": 5,
+              "x": 4,
+              "y": 13
+            },
+            {
+              "hp": 14,
+              "kind": "puffer",
+              "seat": 5,
+              "unit": 6,
+              "x": 2,
+              "y": 7
+            },
+            {
+              "hp": 14,
+              "kind": "puffer",
+              "seat": 5,
+              "unit": 7,
+              "x": 2,
+              "y": 11
+            },
+            {
+              "hp": 14,
+              "kind": "puffer",
+              "seat": 5,
+              "unit": 8,
+              "x": 4,
+              "y": 15
+            },
+            {
+              "hp": 14,
+              "kind": "puffer",
+              "seat": 5,
+              "unit": 9,
+              "x": 5,
+              "y": 14
+            },
+            {
+              "hp": 14,
+              "kind": "puffer",
+              "seat": 5,
+              "unit": 10,
+              "x": 7,
+              "y": 15
+            },
+            {
+              "hp": 5,
+              "kind": "shrimp",
+              "seat": 6,
+              "unit": 1,
+              "x": 16,
+              "y": 1
+            },
+            {
+              "hp": 5,
+              "kind": "shrimp",
+              "seat": 6,
+              "unit": 2,
+              "x": 21,
+              "y": 6
+            },
+            {
+              "hp": 5,
+              "kind": "shrimp",
+              "seat": 6,
+              "unit": 3,
+              "x": 20,
+              "y": 6
+            },
+            {
+              "hp": 5,
+              "kind": "shrimp",
+              "seat": 6,
+              "unit": 4,
+              "x": 19,
+              "y": 1
+            },
+            {
+              "hp": 5,
+              "kind": "shrimp",
+              "seat": 6,
+              "unit": 5,
+              "x": 21,
+              "y": 4
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 6,
+              "unit": 6,
+              "x": 10,
+              "y": 7
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 6,
+              "unit": 7,
+              "x": 21,
+              "y": 13
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 6,
+              "unit": 8,
+              "x": 16,
+              "y": 7
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 6,
+              "unit": 9,
+              "x": 16,
+              "y": 3
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 6,
+              "unit": 10,
+              "x": 17,
+              "y": 1
+            },
+            {
+              "hp": 5,
+              "kind": "star",
+              "seat": 7,
+              "unit": 1,
+              "x": 23,
+              "y": 6
+            },
+            {
+              "hp": 5,
+              "kind": "star",
+              "seat": 7,
+              "unit": 2,
+              "x": 20,
+              "y": 2
+            },
+            {
+              "hp": 5,
+              "kind": "star",
+              "seat": 7,
+              "unit": 3,
+              "x": 18,
+              "y": 4
+            },
+            {
+              "hp": 5,
+              "kind": "star",
+              "seat": 7,
+              "unit": 4,
+              "x": 16,
+              "y": 6
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 7,
+              "unit": 6,
+              "x": 19,
+              "y": 5
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 7,
+              "unit": 7,
+              "x": 18,
+              "y": 13
+            },
+            {
+              "hp": 5,
+              "kind": "flyfish",
+              "seat": 7,
+              "unit": 8,
+              "x": 13,
+              "y": 11
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 7,
+              "unit": 9,
+              "x": 18,
+              "y": 1
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 7,
+              "unit": 10,
+              "x": 17,
+              "y": 14
+            },
+            {
+              "hp": 2,
+              "kind": "flyfish",
+              "seat": 8,
+              "unit": 1,
+              "x": 8,
+              "y": 10
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 8,
+              "unit": 2,
+              "x": 15,
+              "y": 4
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 8,
+              "unit": 3,
+              "x": 16,
+              "y": 11
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 8,
+              "unit": 4,
+              "x": 14,
+              "y": 9
+            },
+            {
+              "hp": 11,
+              "kind": "shark",
+              "seat": 8,
+              "unit": 6,
+              "x": 21,
+              "y": 11
+            },
+            {
+              "hp": 11,
+              "kind": "shark",
+              "seat": 8,
+              "unit": 7,
+              "x": 21,
+              "y": 14
+            },
+            {
+              "hp": 11,
+              "kind": "shark",
+              "seat": 8,
+              "unit": 8,
+              "x": 19,
+              "y": 9
+            },
+            {
+              "hp": 11,
+              "kind": "shark",
+              "seat": 8,
+              "unit": 9,
+              "x": 18,
+              "y": 9
+            },
+            {
+              "hp": 11,
+              "kind": "shark",
+              "seat": 8,
+              "unit": 10,
+              "x": 18,
+              "y": 12
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 9,
+              "unit": 1,
+              "x": 19,
+              "y": 14
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 9,
+              "unit": 3,
+              "x": 22,
+              "y": 6
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 9,
+              "unit": 4,
+              "x": 18,
+              "y": 5
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 9,
+              "unit": 5,
+              "x": 18,
+              "y": 8
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 9,
+              "unit": 6,
+              "x": 23,
+              "y": 4
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 9,
+              "unit": 7,
+              "x": 21,
+              "y": 7
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 9,
+              "unit": 8,
+              "x": 19,
+              "y": 11
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 9,
+              "unit": 9,
+              "x": 17,
+              "y": 4
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 9,
+              "unit": 10,
+              "x": 14,
+              "y": 10
+            },
+            {
+              "hp": 5,
+              "kind": "shrimp",
+              "seat": 10,
+              "unit": 1,
+              "x": 12,
+              "y": 8
+            },
+            {
+              "hp": 5,
+              "kind": "shrimp",
+              "seat": 10,
+              "unit": 2,
+              "x": 17,
+              "y": 13
+            },
+            {
+              "hp": 5,
+              "kind": "shrimp",
+              "seat": 10,
+              "unit": 3,
+              "x": 20,
+              "y": 13
+            },
+            {
+              "hp": 5,
+              "kind": "shrimp",
+              "seat": 10,
+              "unit": 4,
+              "x": 23,
+              "y": 10
+            },
+            {
+              "hp": 5,
+              "kind": "shrimp",
+              "seat": 10,
+              "unit": 5,
+              "x": 22,
+              "y": 14
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 10,
+              "unit": 6,
+              "x": 14,
+              "y": 1
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 10,
+              "unit": 7,
+              "x": 19,
+              "y": 10
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 10,
+              "unit": 8,
+              "x": 22,
+              "y": 13
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 10,
+              "unit": 9,
+              "x": 21,
+              "y": 8
+            },
+            {
+              "hp": 7,
+              "kind": "flyfish",
+              "seat": 10,
+              "unit": 10,
+              "x": 17,
+              "y": 10
+            }
+          ],
+          "width": 23
+        },
+        "turn": 50,
+        "version": 1,
+        "you": 10
+      },
+      "output": {
+        "orders": [
+          {
+            "unit": 1,
+            "x": 11,
+            "y": 8
+          },
+          {
+            "unit": 2,
+            "x": 17,
+            "y": 13
+          },
+          {
+            "unit": 3,
+            "x": 20,
+            "y": 14
+          },
+          {
+            "unit": 4,
+            "x": 23,
+            "y": 11
+          },
+          {
+            "unit": 5,
+            "x": 22,
+            "y": 15
+          },
+          {
+            "unit": 6,
+            "x": 14,
+            "y": 1
+          },
+          {
+            "unit": 7,
+            "x": 21,
+            "y": 10
+          },
+          {
+            "unit": 8,
+            "x": 23,
+            "y": 14
+          },
+          {
+            "unit": 9,
+            "x": 22,
+            "y": 8
+          },
+          {
+            "unit": 10,
+            "x": 17,
+            "y": 7
+          }
+        ],
+        "type": "move"
+      }
+    }
+  ]
+}

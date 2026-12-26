@@ -12,4 +12,7 @@ describe("pictureOf", () => {
     for (const time of ["2026-12-24T01:00", "2026-12-26T06:00", "2026-12-26T19:00", "2026-11-24T20:00"]) assert.equal(pictureOf("night", at(time)), "night", time);
     assert.deepEqual([pictureOf("day", at("2026-12-24T12:00")), pictureOf("dusk", at("2026-12-24T18:00"))], ["day", "dusk"]);
   });
+  it("shows the decorated picture at every time of day while the park is decorated", () => {
+    for (const sky of ["day", "dusk", "night"] as const) assert.equal(pictureOf(sky, at("2026-12-24T20:00"), true), `${sky}-xmas`);
+  });
 });

@@ -6,7 +6,7 @@ import (
 )
 
 // parkVersion is shown to viewers. Raise it with every release.
-const parkVersion = "v0.4"
+const parkVersion = "v0.38.0"
 
 // commit is filled in when a release is built:
 //

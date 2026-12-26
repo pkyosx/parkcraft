@@ -1,0 +1,12 @@
+[Unit]
+Description=ParkCraft: time to look for a new version
+
+[Timer]
+# Whether it is time is up to the program: usually every hour, and sooner if nothing was reached.
+OnCalendar=*:0/5
+# Every machine at a moment of its own, so that not all of them ask at once.
+RandomizedDelaySec=5min
+FixedRandomDelay=yes
+
+[Install]
+WantedBy=timers.target

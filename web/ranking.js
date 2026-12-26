@@ -1,6 +1,7 @@
 const state = {games: [], game: null, ranking: null, avatar: ""};
 
-const isHearts = () => state.game.kind === "hearts";
+const AVERAGE = {armies: "平均得分", hearts: "平均得分", ninetynine: "平均撐過幾人", football: "平均進球"};
+const PAIRS = {armies: "兩軍大戰全隊一起算輸贏，和對面每一位兩兩比較。", hearts: "傷心小棧把同桌的四位兩兩比較，得分低的算贏。", ninetynine: "九九把同桌的四位兩兩比較，撐得比較久的算贏。"};
 const day = (time) => time ? new Date(time).toLocaleDateString("zh-TW") : "";
 const tag = (text) => el("span", {className: "tag"}, text);
 const versionName = (number) => `第\u00a0${number}\u00a0版`;
@@ -19,8 +20,8 @@ function drawRanking() {
   const rows = [...standings].sort((a, b) => ranked(a) - ranked(b) || b.rating - a.rating);
   select("ranking").replaceChildren(
     el("h2", {}, state.game.rules.title),
-    el("p", {}, `積分看現場賽的勝負：贏過積分高的對手加得多，贏過積分低的加得少。${isHearts() ? "傷心小棧把同桌的四位兩兩比較，得分低的算贏。" : ""}更新程式後積分會延續。`),
-    el("p", {}, `小字是 95% 誤差範圍，打越多場越準。名次寫成範圍時，表示和相鄰的旅客分不出誰比較強。打滿 ${enough} 場才排名次。樂園選手的積分固定，當作比較的基準，不占名次。`),
+    el("p", {}, `積分看現場賽的勝負：贏過積分高的對手加得多，贏過積分低的加得少。${PAIRS[state.game.kind] ?? ""}更新程式後積分會延續。`),
+    el("p", {}, `小字是 95% 誤差範圍，打越多場越準。名次寫成範圍時，表示和相鄰的旅客分不出誰比較強。打滿 ${enough} 場才排名次，在那之前先列暫時名次，只看目前積分，還會大幅變動。樂園選手的積分固定，當作比較的基準，不占名次。`),
     standings.length ? table(["名次", "旅客", "場數", "勝／和／敗", "積分"], rows.map((entry) => {
       const open = el("button", {type: "button", className: "link"}, entry.name);
       open.dataset.avatar = entry.id;
@@ -29,7 +30,7 @@ function drawRanking() {
       return [
         el("td", {}, placeOf(entry)),
         el("td", {className: "text"}, open, ...tags(entry), el("small", {}, joined(!entry.house && entry.author?.name !== entry.name && entry.author?.name, !entry.house && modelName(entry), !entry.house && versionName(entry.version))),
-          entry.provisional && !entry.disabled ? el("small", {className: "pending"}, `場數不足，還差 ${entry.needed} 場`) : ""),
+          entry.provisional && !entry.disabled ? el("small", {className: "pending"}, `${entry.rank_so_far ? `暫時第 ${entry.rank_so_far} 名` : "場數不足"}，還差 ${entry.needed} 場`) : ""),
         el("td", {}, String(entry.matches)),
         el("td", {}, entry.matches ? tally(entry) : "—"),
         ratingCell(entry),
@@ -55,7 +56,7 @@ function drawAvatar() {
     el("h3", {}, "各版本戰績"),
     ...(versions.length ? [
       el("p", {}, "各版本遇到的對手不同，勝場多寡不能直接比較。積分沿用，不分版本。"),
-      table(["版本", "場數", "勝／和／敗", isHearts() ? "平均得分" : "平均棋子"], versions.map((version) => [
+      table(["版本", "場數", "勝／和／敗", AVERAGE[state.game.kind] ?? "平均棋子"], versions.map((version) => [
         el("td", {className: "text"}, `${versionName(version.version)}${version.current ? "（目前）" : ""}`,
           el("small", {}, joined(!entry.house && modelName(version), day(version.uploaded))),
           version.faults ? el("small", {className: "pending"}, `${version.faults} 個回合出錯或超出上限`) : ""),
@@ -130,6 +131,7 @@ function openAddress() {
 addEventListener("popstate", () => guard(openAddress));
 
 guard(async () => {
-  state.games = (await json("/api/lobby")).games;
+  const {games, unopened} = await json("/api/lobby");
+  state.games = games.filter(({id}) => !unopened.includes(id));
   await openAddress();
 });

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -132,6 +133,11 @@ func TestResortPlayCard(t *testing.T) {
 	}
 	finishHearts(t, r, id)
 	replay, _ := r.replay(id)
+	for who, value := range map[string]any{"replay": replay, "lobby": r.listing(), "spectator": heartsView(t, r, "visitor", id), "player": heartsView(t, r, "one", id)} {
+		if data, _ := json.Marshal(value); strings.Contains(string(data), `"hands"`) {
+			t.Error(who, "tells the hands of a table that was no show")
+		}
+	}
 	record := replay.(HeartsRecord)
 	p := record.Position
 	if p.Phase != "complete" || p.Reason != "score" || p.Scores == nil || len(p.Winners) == 0 || !p.Deadline.IsZero() {
@@ -324,7 +330,7 @@ func TestResortRestore(t *testing.T) {
 	if err := os.WriteFile(path, older, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := restored.restore(path); err != nil || len(restored.listing().Games) != 3 {
+	if err := restored.restore(path); err != nil || len(restored.listing().Games) != len(newResort().games) {
 		t.Fatalf("a snapshot without hearts should keep the built-in games: %v", err)
 	}
 }
@@ -368,5 +374,39 @@ func TestHeartsTableRecordFor(t *testing.T) {
 	}
 	if got := first(""); len(got.Rejected) != 2 {
 		t.Errorf("the finished replay shows %+v", got)
+	}
+}
+
+func TestHeartsRulesDecide(t *testing.T) {
+	// won lists who took each trick.
+	tricks := func(won ...int) (list []hearts.Trick) {
+		for i, seat := range won {
+			list = append(list, hearts.Trick{Number: i + 1, Winner: seat})
+		}
+		return list
+	}
+	var before HeartsRules
+	if err := json.Unmarshal([]byte(`{"title":"傷心小棧","seats":4,"pass_seconds":30,"clock_seconds":140}`), &before); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		rules   HeartsRules
+		scores  perSeat
+		tricks  []hearts.Trick
+		winners []int
+		tie     *HeartsTie
+	}{
+		"nobody ties":              {heartsRules(), perSeat{2, 5, 9, 10}, tricks(2, 2, 3, 4), []int{1}, nil},
+		"more tricks win":          {heartsRules(), perSeat{2, 12, 2, 10}, tricks(3, 1, 3, 3, 2), []int{3}, &HeartsTie{[]int{1, 3}, []int{1, 3}}},
+		"as many tricks":           {heartsRules(), perSeat{2, 12, 2, 10}, tricks(3, 1, 2), []int{1, 3}, &HeartsTie{[]int{1, 3}, []int{1, 1}}},
+		"two of three lead":        {heartsRules(), perSeat{0, 0, 0, 26}, tricks(1, 2, 2, 3, 3), []int{2, 3}, &HeartsTie{[]int{1, 2, 3}, []int{1, 2, 2}}},
+		"one took everything":      {heartsRules(), perSeat{26, 26, 0, 26}, tricks(1, 1, 3), []int{3}, nil},
+		"a match from before it":   {before, perSeat{2, 12, 2, 10}, tricks(3, 1, 3, 3, 2), []int{1, 3}, nil},
+		"others may still be tied": {heartsRules(), perSeat{1, 5, 5, 15}, tricks(2, 2, 3), []int{1}, nil},
+	} {
+		winners, tie := c.rules.decide(c.scores, c.tricks)
+		if !slices.Equal(winners, c.winners) || text(tie) != text(c.tie) {
+			t.Errorf("%s: %v %s, not %v %s", name, winners, text(tie), c.winners, text(c.tie))
+		}
 	}
 }

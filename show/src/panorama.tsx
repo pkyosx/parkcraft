@@ -2,6 +2,8 @@ import React, {useEffect, useRef, useState} from "react";
 import {BLURS} from "./blurs";
 import {flight, limit, toScreen, zoomAt} from "./world/camera";
 import type {Camera, View} from "./world/camera";
+import {paintFireworks, showAt} from "./world/fireworks";
+import type {Fireworks} from "./world/fireworks";
 import type {At, Sky} from "./world/map";
 import {pictureOf} from "./world/season";
 
@@ -30,8 +32,33 @@ export function skyAt(now: number): Sky {
 
 export type Sign = {key: string; site: string; body: React.ReactNode};
 
-export function Panorama({now, signs, children}: {now: number; signs: Sign[]; children?: React.ReactNode}) {
-  const sky = skyAt(now);
+/** Fireworks between the picture and its signs. `clock` is the time of the server. */
+function Show({fireworks, clock, view, top, sky}: {fireworks: Fireworks; clock: () => number; view: View; top: number; sky: Sky}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const ratio = Math.min(2, devicePixelRatio), c = canvas.current!.getContext("2d")!;
+    [canvas.current!.width, canvas.current!.height] = [Math.round(view.w * ratio), Math.round(view.h * ratio)];
+    c.setTransform(ratio, 0, 0, ratio, 0, 0);
+    let request = 0, timer = 0;
+    const draw = () => {
+      const t = showAt({fireworks}, clock());
+      c.clearRect(0, 0, view.w, view.h);
+      if (t === null) {
+        // The clock is an estimate, so it may be told of a show just before that begins.
+        if (clock() < Date.parse(fireworks.since)) timer = window.setTimeout(draw, 100);
+        return;
+      }
+      paintFireworks(c, view, top, sky, t, calm.matches);
+      if (calm.matches) timer = window.setTimeout(draw, 1000);
+      else request = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => { cancelAnimationFrame(request); clearTimeout(timer); };
+  }, [fireworks.since, view.w, view.h, top, sky]);
+  return <canvas ref={canvas} className="pano-show" aria-hidden="true" />;
+}
+
+export function Panorama({now, signs, fireworks, christmas, clock, sky = skyAt(now), children}: {now: number; /** Missing until the server has answered. */ sky?: Sky; signs: Sign[]; /** The park is decorated for Christmas. */ christmas?: boolean; fireworks?: Fireworks | null; clock: () => number; children?: React.ReactNode}) {
   const box = useRef<HTMLDivElement>(null);
   const [form, setForm] = useState<keyof typeof LAYOUTS>(upright.matches ? "phone" : "desktop");
   const [view, setView] = useState<View>({w: 0, h: 0});
@@ -134,7 +161,7 @@ export function Panorama({now, signs, children}: {now: number; signs: Sign[]; ch
   };
 
   const shape = `park-${form === "phone" ? "tall" : "wide"}-`;
-  const wanted = shape + pictureOf(sky, now);
+  const wanted = shape + pictureOf(sky, now, christmas);
   return (
     <section className="pano" data-near={near ? "" : undefined} aria-label="八爪樂園全景" onKeyDown={key}>
       <div ref={box} className="pano-view" tabIndex={0} role="group" aria-label="全景地圖。加號與減號縮放，放大後用方向鍵移動，0 回到全景。"
@@ -150,6 +177,7 @@ export function Panorama({now, signs, children}: {now: number; signs: Sign[]; ch
               }} />
             ))}
           </div>
+          {fireworks && <Show fireworks={fireworks} clock={clock} view={view} top={wide.matches ? ROOM.under - ROOM.below : 0} sky={sky} />}
           {Object.entries(sites).map(([site, [px, py, low]]) => {
             const here = signs.filter((sign) => sign.site === site);
             const [x, top] = toScreen(camera, view, [px, py]);

@@ -1,8 +1,10 @@
 name: test
-# Other branches only check format and compile, to save runner time. For all tests
-# put [ci] into the message of the last commit, or start this by hand.
+# Everything runs on main and on pull requests. Other branches only check format and
+# compile, to save runner time. For all tests put [ci] into the message of the last
+# commit, or start this by hand.
 on:
   workflow_dispatch:
+  pull_request:
   push:
     paths:
       - "**"
@@ -40,9 +42,10 @@ jobs:
           test -z "$unformatted"
       - run: go build ./...
       - run: go vet ./...
-        if: github.event_name == 'workflow_dispatch' || contains(fromJSON('["main"]'), github.ref_name) || contains(github.event.head_commit.message, '[ci]')
-      - run: go test ./internal/...
-        if: github.event_name == 'workflow_dispatch' || contains(fromJSON('["main"]'), github.ref_name) || contains(github.event.head_commit.message, '[ci]')
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.ref_name == 'main' || contains(github.event.head_commit.message, '[ci]')
+      - run: python3 -m unittest updater/test_updater.py staff/test_staff.py
+      - run: go test ./internal/... ./cmd/... ./receiver/...
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.ref_name == 'main' || contains(github.event.head_commit.message, '[ci]')
 
   # web/show.js is built from show/ and must match it.
   show:
@@ -57,11 +60,12 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npx tsc --noEmit
+          npm run looks
           npm run build
-          git diff --exit-code ../web
+          git diff --exit-code ../web ../admin
 
   server:
-    if: github.event_name == 'workflow_dispatch' || contains(fromJSON('["main"]'), github.ref_name) || contains(github.event.head_commit.message, '[ci]')
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.ref_name == 'main' || contains(github.event.head_commit.message, '[ci]')
     strategy:
       fail-fast: false
       matrix:
@@ -75,7 +79,7 @@ jobs:
             select: -test.skip=^Test((New)?Stage|Admin|Arena|NewArena|LoadEntrants|Sources|OriginOf|ResortRouterEntrants|Pages)
     name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -88,9 +92,13 @@ jobs:
           CGO_ENABLED: "0"
         run: |
           mkdir /tmp/server /tmp/tests
+          # Without the programs the tests of the receiver are skipped.
+          ./receiver/pack.sh
           go build -trimpath -o /tmp/server/resort .
           go test -trimpath -c -o /tmp/tests/resort.test .
-          cp -r specs examples avatars /tmp/tests/
+          cp -r specs examples avatars testdata /tmp/tests/
+          # Tests compare these with what the server does.
+          cp --parents web/privacy.html deploy/linux/backup.sh show/src/world/tests/words.json /tmp/tests/
           echo '{}' >/tmp/server/identities.json
       - name: Install the isolated script service
         run: sudo deploy/linux/install.sh /tmp/server --scripts-only
@@ -101,9 +109,9 @@ jobs:
 
   # Starts the installed server and looks at the machine from inside it.
   service:
-    if: github.event_name == 'workflow_dispatch' || contains(fromJSON('["main"]'), github.ref_name) || contains(github.event.head_commit.message, '[ci]')
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.ref_name == 'main' || contains(github.event.head_commit.message, '[ci]')
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -114,21 +122,148 @@ jobs:
       - name: Install
         run: |
           mkdir /tmp/server
+          # Another machine must get the same files as the checksums.
+          ./receiver/pack.sh
           CGO_ENABLED=0 go build -trimpath -o /tmp/server/resort .
           echo '[]' >/tmp/server/identities.json
+          # The rules of somebody else have to survive an install and an update.
+          sudo nft 'table ip other { chain input { type filter hook input priority 5; policy accept; tcp dport 9 drop; }; }'
+          others() { sudo nft -s list tables | grep -v ' octopark' | while read -r table; do sudo nft -s list $table </dev/null; done; }
+          others >/tmp/before.txt
           sudo deploy/linux/install.sh /tmp/server
+          sudo deploy/linux/install.sh /tmp/server
+          others | diff /tmp/before.txt -
       - name: Check
         run: |
           curl -sf --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:18742/api/live >/dev/null || { sudo journalctl -u octopark.service --no-pager | tail -40; exit 1; }
           sudo deploy/linux/check-server.sh
+          reach() { sudo "$@" timeout 5 bash -c 'exec 3<>/dev/tcp/1.1.1.1/443' 2>/dev/null; }
+          reach env
+          for account in octopark octopark-script; do
+            ! reach setpriv --reuid $account --regid $account --clear-groups || exit 1
+          done
           # A first exhibition proves that the script service and the data folder work.
           for _ in $(seq 60); do sudo find /opt/octopark/data/live/logs -name '*.json' | grep -q . && exit 0; sleep 1; done
           sudo journalctl -u octopark.service --no-pager | tail -40
           exit 1
+      - name: Isolation of scripts
+        run: |
+          check() { for _ in $(seq 10); do sudo deploy/linux/check-scripts.sh && return; sleep 3; done; return 1; }
+          check
+          # The check has to notice when a protection is gone. The name sorts last.
+          weaker=/etc/systemd/system/octopark-script@.service.d/zzzzz-weaker.conf
+          for setting in PrivateNetwork=no BindReadOnlyPaths=/etc/hostname CapabilityBoundingSet=CAP_NET_RAW BindPaths=/var/tmp ''; do
+            printf '[Service]\n%s\n' "$setting" | sudo tee $weaker >/dev/null
+            sudo systemctl daemon-reload
+            [ -n "$setting" ] || break
+            echo "== $setting"
+            said=$(sudo deploy/linux/check-scripts.sh 2>&1) && { echo "not noticed: $setting"; exit 1; }
+            grep WRONG <<<"$said" | grep -v 'no script process' || { echo "$said"; exit 1; }
+          done
+          check
+      - name: Lose the firewall
+        run: |
+          rules=/etc/octopark/firewall.nft
+          active() { systemctl is-active --quiet "$1"; }
+          soon() { for _ in $(seq 20); do "$@" && return; sleep 0.5; done; echo "not within 10 seconds: $*"; exit 1; }
+          stopped() { ! active "$1"; }
+          refused() { if "$@"; then echo "should have failed: $*"; exit 1; fi; }
+          echo '== other rules are loaded again: ours come back'
+          sudo systemctl start nftables
+          sudo systemctl restart nftables
+          soon active octopark
+          soon sudo deploy/linux/check-server.sh
+          sudo systemctl reload nftables
+          soon sudo deploy/linux/check-server.sh
+          echo '== a broken file, loaded by us: the old rules and the server stay'
+          sudo cp $rules /tmp/rules.nft
+          echo broken | sudo tee -a $rules >/dev/null
+          refused sudo systemctl reload octopark-firewall
+          sleep 3
+          sudo deploy/linux/check-server.sh
+          active octopark-firewall
+          echo '== a broken file, and somebody else removes every table: all stops'
+          sudo systemctl reload nftables
+          for unit in octopark octopark-firewall; do soon stopped $unit; done
+          refused sudo systemctl start octopark
+          stopped octopark
+          echo '== the file is mended: the server runs again'
+          sudo cp /tmp/rules.nft $rules
+          sudo systemctl reset-failed octopark-firewall octopark
+          sudo systemctl start octopark
+          soon sudo deploy/linux/check-server.sh
+      - name: Change the version as a whole
+        run: |
+          cd /tmp
+          now() { basename "$(readlink /opt/octopark/current)"; }
+          runs() { [ "$(now)" = "$1" ] && systemctl is-active --quiet octopark && sudo "$here/check-server.sh" && sudo "$here/check-scripts.sh"; }
+          copy() { mkdir "/tmp/$1" && cp /tmp/server/* "/tmp/$1/" && cp -R "$here" "/tmp/$1/linux"; }
+          here=$GITHUB_WORKSPACE/deploy/linux
+          first=$(now)
+          runs "$first"
+          echo '== a program that does not start: the version before returns'
+          copy dead
+          # It passes the first question of the installer, so that the change itself is tried.
+          printf '#!/bin/sh\n[ "$1" = -check-receiver ]\n' >dead/resort
+          ! sudo dead/linux/install.sh /tmp/dead || exit 1
+          runs "$first"
+          echo '== scripts with a network: the version before returns'
+          copy weak
+          sed -i 's/^PrivateNetwork=yes/PrivateNetwork=no/' weak/linux/zzzz-isolation.conf
+          ! sudo weak/linux/install.sh /tmp/weak || exit 1
+          runs "$first"
+          echo '== a good version, whose settings come along, and back again'
+          copy good
+          sed -i 's/^TasksMax=64/TasksMax=65/' good/linux/octopark-script@.service
+          tasks() { systemctl show octopark-script@check.service -p TasksMax --value; }
+          sudo good/linux/install.sh /tmp/good
+          second=$(now)
+          [ "$second" != "$first" ]
+          runs "$second"
+          [ "$(tasks)" = 65 ]
+          sudo /opt/octopark/tools/switch.sh back
+          runs "$first"
+          [ "$(tasks)" = 64 ]
+          cut_off() { echo "$first" | sudo tee /opt/octopark/switching >/dev/null; sudo ln -sfnT "versions/$second" /opt/octopark/current; }
+          echo '== cut off in the middle: the next change undoes that first'
+          cut_off
+          sudo /opt/octopark/tools/switch.sh to "$second" 2>&1 | tee /tmp/said
+          grep -qF "a change was cut off; $first is in place again" /tmp/said
+          [ ! -e /opt/octopark/switching ]
+          runs "$second"
+          sudo /opt/octopark/tools/switch.sh back
+          runs "$first"
+          echo '== cut off in the middle: the service for the next start puts the version back'
+          cut_off
+          sudo systemctl start octopark-recover
+          [ ! -e /opt/octopark/switching ]
+          sudo systemctl restart octopark
+          for _ in $(seq 20); do runs "$first" && exit 0; sleep 1; done
+          exit 1
+      - name: Nothing to return to
+        run: |
+          refused() { if "$@"; then echo "should have failed: $*"; exit 1; fi; }
+          here=$GITHUB_WORKSPACE/deploy/linux
+          echo '== the first install fails: the park does not start later on'
+          sudo systemctl stop octopark
+          sudo unlink /opt/octopark/current
+          sudo systemctl daemon-reload
+          refused sudo /tmp/dead/linux/install.sh /tmp/dead
+          refused sudo systemctl start octopark
+          echo '== the first install is cut off: the same after the next start'
+          sudo "$here/install.sh" /tmp/server
+          systemctl is-active octopark
+          sudo systemctl stop octopark
+          echo | sudo tee /opt/octopark/switching >/dev/null
+          sudo systemctl start octopark-recover
+          refused sudo systemctl start octopark
+          echo '== installed again, it runs'
+          sudo "$here/install.sh" /tmp/server
+          systemctl is-active octopark
 
   # Opens every page in a real browser, with names that try to become HTML.
   pages:
-    if: github.event_name == 'workflow_dispatch' || contains(fromJSON('["main"]'), github.ref_name) || contains(github.event.head_commit.message, '[ci]')
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.ref_name == 'main' || contains(github.event.head_commit.message, '[ci]')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -145,7 +280,7 @@ jobs:
           mkdir /tmp/server /tmp/tests
           go build -trimpath -o /tmp/server/resort .
           go test -trimpath -c -o /tmp/tests/resort.test .
-          cp -r specs examples avatars /tmp/tests/
+          cp -r specs examples avatars testdata /tmp/tests/
           echo '{}' >/tmp/server/identities.json
       - name: Install the isolated script service
         run: sudo deploy/linux/install.sh /tmp/server --scripts-only

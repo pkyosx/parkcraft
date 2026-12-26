@@ -42,7 +42,7 @@ func TestSecurityIslesOthers(t *testing.T) {
 			}
 		}
 	}
-	for _, path := range []string{"/api/islands", "/api/islands/lighthouse", "/api/islands/lighthouse/1", "/api/residents/one", "/api/entrants", "/api/live"} {
+	for _, path := range []string{"/api/islands", "/api/atlas", "/api/staff", "/api/court/hearings", "/api/islands/lighthouse", "/api/islands/lighthouse/1", "/api/residents/one", "/api/entrants", "/api/live"} {
 		answer := httptest.NewRecorder()
 		p.handler.ServeHTTP(answer, httptest.NewRequest("GET", path, nil))
 		if answer.Code != 200 || strings.Contains(answer.Body.String(), secret) {

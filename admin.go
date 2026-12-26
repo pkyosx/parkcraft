@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"cmp"
+	"context"
 	"crypto/pbkdf2"
 	crand "crypto/rand"
 	"crypto/sha256"
@@ -32,12 +33,10 @@ import (
 var adminAssets embed.FS
 
 const (
-	sessionLife    = 8 * time.Hour
 	loginTries     = 5
 	loginLock      = 15 * time.Minute
 	passwordLength = 8
 	passwordRounds = 600_000
-	adminCookie    = "octopark_admin"
 	pageSize       = 50
 	shownErrors    = 100
 	isolationAge   = 5 * time.Minute
@@ -52,24 +51,36 @@ type AdminConfig struct {
 	Host         string
 	PasswordFile string
 	BackupFile   string
-	PublicURL    string
-	Cgroup       string
-	// People are the names to choose from at login. All share one password, so a
-	// name tells who says they made a change, and proves nothing.
+	// PublicURLs has the main address of the park first.
+	PublicURLs []string
+	Cgroup     string
+	// People are the owners' names to choose from at login. They share one password,
+	// so a name tells who says they made a change, and proves nothing.
 	People []string
+	// OutsideURL is where the owners reach the console from elsewhere. EntranceFile says
+	// whether they may: without it, or once it has changed, their logins there are over.
+	OutsideURL, EntranceFile string
+	// Helper is a name with a password of its own, which may only do what helperMay lists.
+	Helper string
+	// HelperFull gives the helper the rights of the owners, for an AI that runs the park on the
+	// same machine. It still cannot log in from elsewhere.
+	HelperFull bool
 }
 
 type passwordHash struct {
 	Salt   []byte `json:"salt"`
 	Rounds int    `json:"rounds"`
 	Hash   []byte `json:"hash"`
+	// Long tells that the password had outsideLength characters, without which it does not
+	// work from outside.
+	Long bool `json:"long,omitempty"`
 }
 
 func hashPassword(password string) (passwordHash, error) {
 	if utf8.RuneCountInString(password) < passwordLength {
 		return passwordHash{}, fmt.Errorf("the password needs at least %d characters", passwordLength)
 	}
-	h := passwordHash{Salt: make([]byte, 16), Rounds: passwordRounds}
+	h := passwordHash{Salt: make([]byte, 16), Rounds: passwordRounds, Long: utf8.RuneCountInString(password) >= outsideLength}
 	_, _ = crand.Read(h.Salt)
 	var err error
 	h.Hash, err = pbkdf2.Key(sha256.New, password, h.Salt, h.Rounds, 32)
@@ -81,30 +92,34 @@ func (h passwordHash) fits(password string) bool {
 	return err == nil && len(h.Hash) == 32 && subtle.ConstantTimeCompare(key, h.Hash) == 1
 }
 
-type session struct {
-	token   string
-	who     string
-	expires time.Time
-	// password is the hash the login was checked against. A new password ends it.
-	password string
-}
-
 type admin struct {
 	resort   *Resort
 	config   AdminConfig
 	mu       sync.Mutex
 	sessions map[string]session
-	fails    int
-	locked   time.Time
-	system   systemState
+	// guesses are the wrong passwords from outside by source, and guessing limits all of them.
+	guesses  map[string]*tries
+	guessing *limiter
+	codes    codeBook
+	// drawn are the secrets of phone codes that wait for their first use, by name.
+	drawn  map[string]drawnCode
+	owners *account
+	helper *account
+	mux    *http.ServeMux
+	// routes are the patterns of the interface of the console.
+	routes []string
+	system systemState
 }
 
 func newAdmin(r *Resort, config AdminConfig) *admin {
-	return &admin{resort: r, config: config, sessions: map[string]session{}}
+	c := &admin{resort: r, config: config, sessions: map[string]session{}, guesses: map[string]*tries{}, guessing: newLimiter(r.now), drawn: map[string]drawnCode{}, owners: &account{file: config.PasswordFile}, helper: &account{file: config.helperFile()}}
+	c.loadSessions()
+	c.loadCodes()
+	return c
 }
 
-func (c *admin) password() (passwordHash, string, error) {
-	data, err := os.ReadFile(c.config.PasswordFile)
+func (a *account) password() (passwordHash, string, error) {
+	data, err := os.ReadFile(a.file)
 	if err != nil {
 		return passwordHash{}, "", err
 	}
@@ -116,25 +131,39 @@ func refuse(w http.ResponseWriter, status int, text string) {
 	writeJSON(w, status, map[string]string{"error": text})
 }
 
-func (c *admin) handler() http.Handler {
-	mux := http.NewServeMux()
-	for path, file := range map[string]string{"/admin/{$}": "admin/index.html", "/admin/admin.css": "admin/admin.css", "/admin/admin.js": "admin/admin.js"} {
-		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, req *http.Request) { http.ServeFileFS(w, req, adminAssets, file) })
+func (c *admin) pages() http.Handler {
+	if c.mux != nil {
+		return c.mux
 	}
-	for _, file := range []string{"desk.js", "desk.css"} {
-		mux.HandleFunc("GET /admin/"+file, func(w http.ResponseWriter, req *http.Request) { http.ServeFileFS(w, req, adminAssets, "admin/"+file) })
+	mux := http.NewServeMux()
+	c.mux = mux
+	for path, file := range map[string]string{"/admin/{$}": "admin/index.html", "/admin/admin.css": "admin/admin.css", "/admin/admin.js": "admin/admin.js"} {
+		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, req *http.Request) { siteFiles{adminAssets}.serve(w, req, file) })
+	}
+	for _, file := range []string{"desk.js", "desk.css", "staff.js", "keepsakes.js", "suspects.js", "mutings.js", "handed.js", "qrcode.js", "desk-code.js", "talk-reports.js", "reviews.js", "letters.js", "tips.js", "board.js", "court.js", "remarks.js", "paper.js", "todo.js", "people-map.js", "people-map.js.LEGAL.txt"} {
+		mux.HandleFunc("GET /admin/"+file, func(w http.ResponseWriter, req *http.Request) { siteFiles{adminAssets}.serve(w, req, "admin/"+file) })
 	}
 	for _, file := range []string{"style.css", "results.css", "tables.js"} {
-		mux.HandleFunc("GET /"+file, func(w http.ResponseWriter, req *http.Request) { http.ServeFileFS(w, req, assets, "web/"+file) })
+		mux.HandleFunc("GET /"+file, func(w http.ResponseWriter, req *http.Request) { assets.serve(w, req, "web/"+file) })
+	}
+	for _, sky := range []string{"day", "dusk", "night", "christmas", "day-xmas", "dusk-xmas", "night-xmas"} {
+		for _, size := range []string{"", "-small"} {
+			file := "/art/park-wide-" + sky + size + ".webp"
+			mux.HandleFunc("GET "+file, func(w http.ResponseWriter, req *http.Request) { http.ServeFileFS(w, req, worldAssets, "web"+file) })
+		}
 	}
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, req *http.Request) { http.Redirect(w, req, "/admin/", http.StatusFound) })
-	mux.HandleFunc("POST /admin/api/login", c.login)
-	mux.HandleFunc("GET /admin/api/people", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]any{"people": append([]string{}, c.config.People...)})
+	serve := func(pattern string, answer http.HandlerFunc) {
+		c.routes = append(c.routes, pattern)
+		mux.HandleFunc(pattern, answer)
+	}
+	serve("POST /admin/api/login", c.login)
+	serve("GET /admin/api/people", func(w http.ResponseWriter, req *http.Request) {
+		writeJSON(w, http.StatusOK, c.greeting(req))
 	})
 
 	read := func(path string, answer func(*http.Request) (any, error)) {
-		mux.HandleFunc("GET /admin/api/"+path, c.signedIn(func(w http.ResponseWriter, req *http.Request, _ session) {
+		serve("GET /admin/api/"+path, c.signedIn(func(w http.ResponseWriter, req *http.Request, _ session) {
 			value, err := answer(req)
 			if err != nil {
 				refuse(w, http.StatusNotFound, "沒有這個項目")
@@ -143,11 +172,13 @@ func (c *admin) handler() http.Handler {
 			writeJSON(w, http.StatusOK, value)
 		}))
 	}
-	mux.HandleFunc("GET /admin/api/session", c.signedIn(func(w http.ResponseWriter, _ *http.Request, s session) {
-		writeJSON(w, http.StatusOK, map[string]any{"token": s.token, "who": s.who, "expires": s.expires})
+	serve("GET /admin/api/session", c.signedIn(func(w http.ResponseWriter, _ *http.Request, s session) {
+		writeJSON(w, http.StatusOK, map[string]any{"token": s.token, "who": s.Who, "expires": s.Expires, "limited": c.limited(s.account)})
 	}))
 	read("summary", func(*http.Request) (any, error) { return c.summary(), nil })
-	read("entrants", func(*http.Request) (any, error) { return map[string]any{"entrants": c.entrants()}, nil })
+	read("entrants", func(*http.Request) (any, error) {
+		return map[string]any{"entrants": c.entrants(), "posts": c.resort.duties(), "staff_open": c.resort.arena.isles.open(staffSwitch)}, nil
+	})
 	read("avatars", func(*http.Request) (any, error) { return map[string]any{"avatars": c.resort.avatars()}, nil })
 	read("avatars/{id}/{version}", func(req *http.Request) (any, error) { return c.version(req.PathValue("id"), req.PathValue("version")) })
 	read("matches", func(req *http.Request) (any, error) { return c.matches(req) })
@@ -165,8 +196,8 @@ func (c *admin) handler() http.Handler {
 	})
 
 	change := func(path, problem string, run func(*http.Request, *Action) error) {
-		mux.HandleFunc("POST /admin/api/"+path, c.signedIn(func(w http.ResponseWriter, req *http.Request, s session) {
-			action := Action{Who: s.who}
+		serve("POST /admin/api/"+path, c.signedIn(func(w http.ResponseWriter, req *http.Request, s session) {
+			action := Action{Who: s.Who, helper: c.limited(s.account)}
 			err := run(req, &action)
 			action.OK = err == nil
 			if action.Detail == "" {
@@ -177,7 +208,15 @@ func (c *admin) handler() http.Handler {
 			}
 			if err != nil {
 				log.Printf("console: %s %s: %v", action.Action, action.Target, err)
-				refuse(w, http.StatusConflict, cmp.Or(reasonOf(err), problem))
+				answer := map[string]any{"error": cmp.Or(reasonOf(err), problem)}
+				if doubt := (doubtful{}); errors.As(err, &doubt) {
+					answer["doubts"], answer["of"] = doubt.quotes, doubt.of
+				}
+				status := http.StatusConflict
+				if errors.As(err, &ownersOnly{}) {
+					status = http.StatusForbidden
+				}
+				writeJSON(w, status, answer)
 				return
 			}
 			writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -191,21 +230,64 @@ func (c *admin) handler() http.Handler {
 		})
 	}
 	c.deskRoutes(read, change)
+	c.reviewRoutes(read, change)
+	c.remarkRoutes(serve, change)
+	c.letterRoutes(read, change)
+	c.tipRoutes(read, change)
+	c.nameRoutes(read, change)
+	c.staffRoutes(read, change)
+	c.keepsakeRoutes(read, act)
+	c.patrolRoutes(read, change)
+	c.handedRoutes(read)
+	c.talkReportRoutes(read)
+	c.mutingRoutes(read, change)
+	c.paperRoutes(serve, read, change)
+	c.photoRoutes(read, change)
 	a := c.resort.arena
-	blocking := func(blocked bool) func(*http.Request) (string, error) {
-		return func(req *http.Request) (string, error) {
-			id := req.PathValue("id")
-			return id, a.block(id, blocked)
+	blocking := func(blocked bool, name string) func(*http.Request, *Action) error {
+		return func(req *http.Request, action *Action) error {
+			action.Action, action.Target = name, req.PathValue("id")
+			return c.resort.block(action.Target, blocked, action.Who)
 		}
 	}
-	act("entrants/{id}/block", "停用 AI", "沒有停用：找不到這個 AI，或無法存檔。", blocking(true))
-	act("entrants/{id}/unblock", "恢復 AI", "沒有恢復：找不到這個 AI，或無法存檔。", blocking(false))
+	change("entrants/{id}/block", "沒有停用：找不到這個 AI，或無法存檔。", blocking(true, "停用 AI"))
+	change("entrants/{id}/unblock", "沒有恢復：找不到這個 AI，或無法存檔。", blocking(false, "恢復 AI"))
+	voicing := func(speaks bool) func(*http.Request) (string, error) {
+		return func(req *http.Request) (string, error) {
+			id := req.PathValue("id")
+			return id, a.isles.voice(id, speaks)
+		}
+	}
+	act("entrants/{id}/voice/allow", "讓 AI 說話", "沒有改變：找不到這個 AI，或無法存檔。", voicing(true))
+	act("entrants/{id}/voice/deny", "不讓 AI 說話", "沒有改變：找不到這個 AI，或無法存檔。", voicing(false))
+	change("entrants/{id}/mute", "沒有暫停：找不到這個 AI，或無法存檔。", func(req *http.Request, action *Action) error {
+		action.Action, action.Target = "暫停說話", req.PathValue("id")
+		if a.isles.kindOf(action.Target) == "" {
+			return told("沒有暫停：這裡只能暫停外面的 AI。自己的 AI 請用「不讓牠說話」。")
+		}
+		err := a.isles.mute(action.Target)
+		c.resort.mutings.hold(action.Target, action.Who)
+		return err
+	})
+	change("entrants/{id}/unmute", "沒有恢復：這個 AI 沒有被暫停說話，或無法存檔。", func(req *http.Request, action *Action) error {
+		action.Action, action.Target = "恢復說話", req.PathValue("id")
+		err := a.isles.unmute(action.Target)
+		if err == nil {
+			c.resort.mutings.freed(action.Target, action.Who)
+		}
+		return err
+	})
+	change("entrants/{id}/purse/void", "沒有收回：找不到這個 AI，或無法存檔。", func(req *http.Request, action *Action) (err error) {
+		action.Action, action.Target = "收回貝殼幣和東西", req.PathValue("id")
+		action.Detail, err = a.isles.life.seize(action.Target, action.Who)
+		return err
+	})
 	barring := func(blocked bool) func(*http.Request) (string, error) {
 		return func(req *http.Request) (string, error) {
 			return c.resort.sources.setBlocked(req.PathValue("ip"), blocked)
 		}
 	}
-	act("sources/{ip}/block", "封鎖 IP", "沒有封鎖：找不到這個 IP，或無法存檔。內部連線不能封鎖。", barring(true))
+	act("sources/{ip}/block", "封鎖 IP", "沒有封鎖：找不到這個 IP，或無法存檔。內部通道不能封鎖。", barring(true))
 	act("sources/{ip}/unblock", "解除封鎖 IP", "沒有解除封鎖：找不到這個 IP，或無法存檔。", barring(false))
 	change("sources/{ip}/block-entrants", "沒有全部停用：找不到這個 IP，或無法存檔。", func(req *http.Request, action *Action) error {
 		target, ids, err := c.resort.sources.entrantsAt(req.PathValue("ip"))
@@ -214,11 +296,15 @@ func (c *admin) handler() http.Handler {
 			if c.resort.entrants.blocked(id) {
 				continue
 			}
-			failure := a.block(id, true)
+			failure := c.resort.block(id, true, action.Who)
 			c.resort.journal.note(Action{Who: action.Who, Action: "停用 AI", Target: id, OK: failure == nil, Detail: "因停用這個 IP 的全部 AI"})
 			err = errors.Join(err, failure)
 		}
 		return err
+	})
+	change("guests/block", "沒有全部停用：無法存檔。", func(_ *http.Request, action *Action) error {
+		action.Action, action.Target = "關閉報名並停用全部外來的 AI", "外來的 AI"
+		return c.resort.shutGuestsOut()
 	})
 	act("entrance/close", "關閉入口", "沒有關閉：無法存檔。", func(*http.Request) (string, error) { return "入口", c.resort.entrants.setOpen(false) })
 	act("entrance/open", "開放入口", "沒有開放：無法存檔。", func(*http.Request) (string, error) { return "入口", c.resort.entrants.setOpen(true) })
@@ -227,51 +313,68 @@ func (c *admin) handler() http.Handler {
 	act("shows/{id}/cancel", "取消場次", "沒有取消：這一場已經開播、已經取消，或不存在。", func(req *http.Request) (string, error) {
 		return req.PathValue("id"), a.stage.cancel(req.PathValue("id"))
 	})
-	mux.HandleFunc("POST /admin/api/logout", c.signedIn(func(w http.ResponseWriter, req *http.Request, s session) {
-		cookie, _ := req.Cookie(adminCookie)
-		c.mu.Lock()
-		delete(c.sessions, cookie.Value)
-		c.mu.Unlock()
-		http.SetCookie(w, &http.Cookie{Name: adminCookie, Path: "/admin", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
-		c.resort.journal.note(Action{Who: s.who, Action: "登出", Target: "後台", OK: true})
+	c.codeRoutes(serve)
+	serve("POST /admin/api/logout", c.signedIn(func(w http.ResponseWriter, req *http.Request, s session) {
+		cookie, _ := sessionCookie(req)
+		c.end(w, cookie.Value, callerOf(req))
+		c.resort.journal.note(Action{Who: s.Who, Action: "登出", Target: "後台", OK: true, Detail: c.loginNote(callerOf(req), "")})
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	}))
+	return mux
+}
 
+func guardConsole(w http.ResponseWriter) {
+	h := w.Header()
+	h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Cache-Control", "no-store")
+}
+
+func (c *admin) handler() http.Handler {
+	pages := c.pages()
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Referrer-Policy", "no-referrer")
-		h.Set("Cache-Control", "no-store")
+		guardConsole(w)
 		// Nothing that was passed on by a proxy belongs here.
 		if req.Host != c.config.Host || len(req.Header.Values("X-Forwarded-For")) > 0 {
-			refuse(w, http.StatusForbidden, "只能用設定好的本機網址打開後台")
+			refuse(w, http.StatusForbidden, "只能從本機通道使用後台")
 			return
 		}
 		if req.Method != http.MethodGet && req.Header.Get("Origin") != "http://"+c.config.Host {
 			refuse(w, http.StatusForbidden, "來源網頁不符")
 			return
 		}
-		req.Body = http.MaxBytesReader(w, req.Body, 4<<10)
-		mux.ServeHTTP(w, req)
+		servePages(pages, w, req)
 	})
+}
+
+func servePages(pages http.Handler, w http.ResponseWriter, req *http.Request) {
+	whole := req.Body
+	more := func(most int64, patience time.Duration) io.Reader {
+		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(patience))
+		return http.MaxBytesReader(w, whole, most)
+	}
+	req = req.WithContext(context.WithValue(req.Context(), moreKey{}, more))
+	req.Body = http.MaxBytesReader(w, req.Body, 4<<10)
+	pages.ServeHTTP(w, req)
+}
+
+type moreKey struct{}
+
+// moreOf answers the content of a request beyond the usual limits of size and time. Only
+// what comes after signedIn may ask for it.
+func moreOf(req *http.Request, most int64, patience time.Duration) io.Reader {
+	return req.Context().Value(moreKey{}).(func(int64, time.Duration) io.Reader)(most, patience)
 }
 
 func (c *admin) signedIn(next func(http.ResponseWriter, *http.Request, session)) http.HandlerFunc {
 	return func(w http.ResponseWriter, req *http.Request) {
-		cookie, err := req.Cookie(adminCookie)
+		cookie, err := sessionCookie(req)
 		if err != nil {
 			refuse(w, http.StatusUnauthorized, "請先登入")
 			return
 		}
-		_, current, err := c.password()
-		c.mu.Lock()
-		s, known := c.sessions[cookie.Value]
-		if known && (err != nil || s.password != current || !c.resort.now().Before(s.expires)) {
-			delete(c.sessions, cookie.Value)
-			known = false
-		}
-		c.mu.Unlock()
+		s, known := c.sessionOf(cookie.Value, callerOf(req))
 		if !known {
 			refuse(w, http.StatusUnauthorized, "登入已失效，請重新登入")
 			return
@@ -279,6 +382,18 @@ func (c *admin) signedIn(next func(http.ResponseWriter, *http.Request, session))
 		if req.Method != http.MethodGet && subtle.ConstantTimeCompare([]byte(req.Header.Get("X-Admin-Token")), []byte(s.token)) != 1 {
 			refuse(w, http.StatusForbidden, "驗證碼不符，請重新登入")
 			return
+		}
+		if !strings.HasSuffix(req.Pattern, "/logout") {
+			c.renew(w, cookie.Value, callerOf(req))
+		}
+		if c.barred(w, req, s) {
+			return
+		}
+		if c.limited(s.account) {
+			// Of the record, the helper sees its own part: the rest has addresses and remarks.
+			query := req.URL.Query()
+			query.Set("who", s.Who)
+			req.URL.RawQuery = query.Encode()
 		}
 		next(w, req, s)
 	}
@@ -288,49 +403,82 @@ func (c *admin) login(w http.ResponseWriter, req *http.Request) {
 	var input struct {
 		Password string `json:"password"`
 		Name     string `json:"name"`
+		Code     string `json:"code"`
 	}
 	if json.NewDecoder(req.Body).Decode(&input) != nil {
 		refuse(w, http.StatusBadRequest, "格式錯誤")
 		return
 	}
-	if !slices.Contains(c.config.People, input.Name) {
+	a := c.accountOf(input.Name)
+	if a == nil {
 		refuse(w, http.StatusBadRequest, "請選你是誰")
+		return
+	}
+	from := callerOf(req)
+	if from.outside() && a == c.helper {
+		refuse(w, http.StatusForbidden, "這個帳號不能從外面登入")
 		return
 	}
 	// One attempt at a time, so that parallel guesses cannot slip past the count.
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	now := c.resort.now()
-	lockedOut := func() {
-		writeJSON(w, http.StatusTooManyRequests, map[string]any{"error": "輸錯太多次，暫時鎖定", "retry_after": int(c.locked.Sub(now).Seconds()) + 1})
+	hash, current, err := a.password()
+	if err != nil {
+		command := map[bool]string{false: "password", true: "password-helper"}[a == c.helper]
+		refuse(w, http.StatusServiceUnavailable, "還沒有設定密碼，請在主機上執行 octopark "+command)
+		return
 	}
-	if now.Before(c.locked) {
+	by, known := c.guesser(req, input.Name, current)
+	now, counted := c.resort.now(), c.triesOf(a, by)
+	lockedOut := func() {
+		writeJSON(w, http.StatusTooManyRequests, map[string]any{"error": "輸錯太多次，暫時鎖定", "retry_after": int(counted.locked.Sub(now).Seconds()) + 1})
+	}
+	if now.Before(counted.locked) {
 		lockedOut()
 		return
 	}
-	hash, current, err := c.password()
-	if err != nil {
-		refuse(w, http.StatusServiceUnavailable, "還沒有設定密碼，請先用 -set-admin-password 設定")
+	if !known && !c.guessing.allow("", outsidePerSecond, outsideBurst) {
+		refuse(w, http.StatusTooManyRequests, "現在有太多人從外面嘗試登入，請改用 7 天內登入過的瀏覽器或主力機，或晚點再試")
 		return
 	}
-	if !hash.fits(input.Password) {
-		c.fails++
-		c.resort.journal.note(Action{Action: "登入", Target: "後台", Detail: "密碼不正確"})
-		if c.fails >= loginTries {
-			c.fails, c.locked = 0, now.Add(loginLock)
+	mine, step, wrong := c.codes.Codes[input.Name], int64(0), "密碼不正確"
+	if from.outside() && (!hash.Long || mine.Secret == nil) {
+		refuse(w, http.StatusServiceUnavailable, "要先在主力機把密碼換成 16 個字以上，並設定手機驗證碼，才能從外面登入")
+		return
+	}
+	fits := hash.fits(input.Password)
+	if !known {
+		// Whoever guesses is not told which of the two was right.
+		var coded bool
+		step, coded = stepOf(mine.Secret, input.Code, now, mine.Step)
+		fits, wrong = fits && coded, "密碼或驗證碼不正確"
+	}
+	if !fits {
+		c.guessed(counted, by)
+		detail := wrong
+		if a == c.helper {
+			detail = c.config.Helper + " 的密碼不正確"
+		}
+		c.resort.journal.note(Action{Action: "登入", Target: "後台", Detail: c.loginNote(from, detail)})
+		if counted.fails >= loginTries {
+			counted.fails, counted.locked = 0, now.Add(loginLock)
 			lockedOut()
 			return
 		}
-		writeJSON(w, http.StatusForbidden, map[string]any{"error": "密碼不正確", "remaining": loginTries - c.fails})
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": wrong, "remaining": loginTries - counted.fails})
 		return
 	}
-	c.fails = 0
-	maps.DeleteFunc(c.sessions, func(_ string, s session) bool { return !now.Before(s.expires) })
-	id, s := crand.Text()+crand.Text(), session{token: crand.Text() + crand.Text(), who: input.Name, expires: now.Add(sessionLife).UTC(), password: current}
-	c.sessions[id] = s
-	http.SetCookie(w, &http.Cookie{Name: adminCookie, Value: id, Path: "/admin", MaxAge: int(sessionLife.Seconds()), HttpOnly: true, SameSite: http.SameSiteStrictMode})
-	c.resort.journal.note(Action{Who: s.who, Action: "登入", Target: "後台", OK: true})
-	writeJSON(w, http.StatusOK, map[string]any{"token": s.token, "who": s.who, "expires": s.expires})
+	if !known {
+		if err := c.spend(w, input.Name, current, from, step); err != nil {
+			log.Printf("a login from outside was refused, because its code could not be used up: %v", err)
+			refuse(w, http.StatusInternalServerError, "沒有登入：無法存檔")
+			return
+		}
+	}
+	counted.fails = 0
+	s := c.begin(w, input.Name, a, current, from)
+	c.resort.journal.note(Action{Who: s.Who, Action: "登入", Target: "後台", OK: true, Detail: c.loginNote(from, "")})
+	writeJSON(w, http.StatusOK, map[string]any{"token": s.token, "who": s.Who, "expires": s.Expires, "limited": c.limited(a)})
 }
 
 // Digest counts the matches of a run by whether they are official.
@@ -436,27 +584,16 @@ func (r *Resort) tables() []MatchRow {
 	defer r.mu.Unlock()
 	list := []MatchRow{}
 	for id, match := range r.matches {
-		row := MatchRow{ID: id, Status: complete, Kind: "table"}
-		var names []string
-		var scores []int
-		switch t := match.(type) {
-		case *Match:
-			if t.Simulation || !t.done() {
-				continue
-			}
-			row.Game, row.Finished = t.Game, t.Events[len(t.Events)-1].At
-			names, scores = t.Players[:], t.Position.Scores[:]
-		case *heartsTable:
-			if t.record.Simulation || !t.done() || t.record.Position.Scores == nil {
-				continue
-			}
-			row.Game, row.Finished = t.record.Game, t.record.Events[len(t.record.Events)-1].At
-			names, scores = t.record.Players[:], t.record.Position.Scores[:]
+		t, ok := match.(contested)
+		if !ok {
+			continue
 		}
-		for i, name := range names {
-			row.Players = append(row.Players, MatchPlayer{Name: name, Score: scores[i]})
+		row := t.final()
+		if row == nil {
+			continue
 		}
-		list = append(list, row)
+		row.ID = id
+		list = append(list, *row)
 	}
 	slices.SortFunc(list, func(a, b MatchRow) int { return b.Finished.Compare(a.Finished) })
 	return list
@@ -551,7 +688,7 @@ func (c *admin) matches(req *http.Request) (any, error) {
 				row.Kind = "ranking"
 			}
 			for i, index := range entry.Seats {
-				player := MatchPlayer{Name: run.Avatars[index].Name, Version: run.Avatars[index].Version}
+				player := MatchPlayer{Name: run.Avatars[index].shown().Name, Version: run.Avatars[index].Version}
 				if i < len(entry.Scores) {
 					player.Score = entry.Scores[i]
 				}
@@ -576,6 +713,7 @@ type AdminAvatar struct {
 	Name     string         `json:"name"`
 	Game     string         `json:"game"`
 	House    bool           `json:"house"`
+	Lent     string         `json:"lent,omitempty"`
 	Author   *AuthorRef     `json:"author"`
 	Model    string         `json:"model"`
 	Effort   string         `json:"effort"`
@@ -606,7 +744,7 @@ func (r *Resort) avatars() []AdminAvatar {
 	for _, id := range slices.Sorted(maps.Keys(a.scripts)) {
 		versions := a.scripts[id]
 		last := versions[len(versions)-1]
-		item := AdminAvatar{ID: id, Name: last.Name, Game: last.Game, House: last.Author == platform, Model: last.Model, Effort: last.Effort, Version: last.Version}
+		item := AdminAvatar{ID: id, Name: last.Name, Game: last.Game, House: last.Author == platform, Lent: last.Lent, Model: last.Model, Effort: last.Effort, Version: last.Version}
 		if item.House && !builtInIDs[id] || !slices.ContainsFunc(games, last.suits) {
 			continue
 		}
@@ -634,16 +772,26 @@ type AdminEntrant struct {
 	LastActive *time.Time     `json:"last_active"`
 	Active     bool           `json:"active_24h"`
 	Avatars    []SignedAvatar `json:"avatars"`
+	Kind       string         `json:"kind,omitempty"`
+	Post       string         `json:"post,omitempty"`
+	Speaks     bool           `json:"speaks"`
+	Muted      bool           `json:"muted,omitempty"`
+	Created    time.Time      `json:"created"`
+	Coins      int            `json:"coins"`
+	Things     int            `json:"things"`
 }
 
 func (c *admin) entrants() []AdminEntrant {
-	avatars := c.resort.avatars()
+	avatars, purses := c.resort.avatars(), c.resort.arena.isles.life.purses()
 	e := c.resort.entrants
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	list := []AdminEntrant{}
 	for _, entrant := range e.sorted() {
-		item := AdminEntrant{ID: entrant.ID, Name: entrant.Name, Model: entrant.Model, Effort: entrant.Effort, Blocked: entrant.Blocked, Avatars: []SignedAvatar{}}
+		item := AdminEntrant{ID: entrant.ID, Name: entrant.Name, Model: entrant.Model, Effort: entrant.Effort, Blocked: entrant.Blocked, Avatars: []SignedAvatar{}, Kind: entrant.Kind, Speaks: entrant.Speaks, Muted: entrant.Muted, Created: entrant.Created, Coins: purses[entrant.ID].Coins, Things: purses[entrant.ID].Things}
+		if duty := entrant.duty(); duty != nil {
+			item.Post = duty.Post
+		}
 		if used := entrant.Used; !used.IsZero() {
 			item.LastActive, item.Active = &used, c.resort.now().Sub(used) < day
 		}
@@ -811,29 +959,31 @@ func (c *admin) summary() map[string]any {
 	for _, g := range c.resort.arena.gameTitles() {
 		games = append(games, gameCount{Game: g.ID, Title: g.Title})
 	}
-	house, theirs := 0, 0
+	house, theirs, lent := 0, 0, 0
 	for _, a := range c.resort.avatars() {
 		at := slices.IndexFunc(games, func(g gameCount) bool { return g.Game == a.Game })
 		if a.House {
 			house++
+		} else if a.Lent != "" {
+			lent++
 		} else {
 			theirs++
 		}
 		if at >= 0 && a.House {
 			games[at].House++
-		} else if at >= 0 {
+		} else if at >= 0 && a.Lent == "" {
 			games[at].Entrants++
 		}
 	}
 	total, today := c.resort.matchCount()
 	matches := map[string]int{"total": total, "today": today}
 	report := map[string]any{
-		"entrants": entrants, "avatars": map[string]any{"total": house + theirs, "house": house, "entrants": theirs, "by_game": games},
+		"entrants": entrants, "avatars": map[string]any{"total": house + theirs + lent, "house": house, "lent": lent, "entrants": theirs, "by_game": games},
 		"matches": matches, "live": c.resort.arena.stage.overview(), "system": c.systemReport(),
 		"viewers": c.resort.arena.stage.audience.count(), "installed": installed(),
 	}
-	if c.config.PublicURL != "" {
-		report["public_url"] = c.config.PublicURL
+	if len(c.config.PublicURLs) > 0 {
+		report["public_url"], report["public_urls"] = c.config.PublicURLs[0], c.config.PublicURLs
 	}
 	return report
 }
@@ -848,15 +998,16 @@ type backupReport struct {
 	Text string `json:"text"`
 }
 
-// report tells about the last backup, or that there is none if b is nil.
+// report tells about the last backup, or that there is none if b is nil. Backups
+// are only made before an update, so an old one is no trouble.
 func (b *backupNote) report() backupReport {
 	switch {
 	case b == nil:
-		return backupReport{false, "還沒有備份"}
+		return backupReport{false, "還沒有備份。要備份請在主機上執行 octopark backup"}
 	case !b.CopiedOut:
-		return backupReport{false, fmt.Sprintf("最近一次備份（%s）只在這台機器上，機器壞掉會一起不見", b.Time.In(taiwan).Format("1/2 15:04"))}
+		return backupReport{false, fmt.Sprintf("最近一次備份（%s）只在這台主機上，主機壞掉會一起不見。請複製一份到別的地方", b.Time.In(taiwan).Format("1/2 15:04"))}
 	}
-	return backupReport{true, fmt.Sprintf("%s，已複製到別台機器", b.Time.In(taiwan).Format("2006/1/2 15:04"))}
+	return backupReport{true, fmt.Sprintf("%s，已複製到 VM 外。平常每次換版前備份一次", b.Time.In(taiwan).Format("2006/1/2 15:04"))}
 }
 
 type systemState struct {
@@ -930,7 +1081,7 @@ func (c *admin) checkIsolation() {
 	r.mu.Unlock()
 	rules, err := rulesOf(game)
 	if err == nil {
-		err = r.arena.soon(&Job{Game: Release{ID: game.ID, Version: game.Version, Kind: game.Kind}, Rules: rules, Spec: game.Spec, Limits: avatar.DefaultLimits}, func([]byte) error { return nil })
+		err = r.arena.soon(&Job{Game: Release{ID: game.ID, Version: game.Version, Kind: game.Kind}, Rules: rules, Spec: game.Spec, Limits: limitsOf(game)}, func([]byte) error { return nil })
 	}
 	if err != nil {
 		log.Printf("isolation check: %v", err)
@@ -946,7 +1097,11 @@ func setAdminPassword(in io.Reader, path string) error {
 	if err != nil && !errors.Is(err, io.EOF) {
 		return err
 	}
-	hash, err := hashPassword(strings.TrimRight(line, "\r\n"))
+	password := strings.TrimRight(line, "\r\n")
+	if filepath.Base(path) == helperFileName && utf8.RuneCountInString(password) < helperLength {
+		return fmt.Errorf("the password of the second account needs at least %d random characters", helperLength)
+	}
+	hash, err := hashPassword(password)
 	if err != nil {
 		return err
 	}

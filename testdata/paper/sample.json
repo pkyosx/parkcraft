@@ -1,0 +1,116 @@
+{
+ "issue": 1,
+ "date": "2026-12-24",
+ "status": "draft",
+ "lead": {
+  "id": "2026-12-24-tower",
+  "title": "積木塔撐到最後",
+  "screen_title": "積木塔撐到最後",
+  "video": null,
+  "news_point": "海獺的積木塔晃了一整晚，最後一塊還是放上去了",
+  "reporter_id": "reporter-1",
+  "reporter_name": "記者甲",
+  "islands": [
+   "ninetynine"
+  ],
+  "matches": [
+   "s12"
+  ],
+  "people": [
+   "islander-2",
+   "islander-3",
+   "islander-6"
+  ],
+  "body": [
+   [
+    {
+     "text": "測試的報導從這裡開始。海獺想在九九島疊一座塔。"
+    }
+   ],
+   [
+    {
+     "text": "第十塊放上去，塔開始晃。海獺說："
+    },
+    {
+     "quote": 1
+    },
+    {
+     "text": "旁邊的海鷗往後退了一步。海鷗說："
+    },
+    {
+     "quote": 2
+    }
+   ],
+   [
+    {
+     "text": "最後一塊由海龜遞過去。海龜說："
+    },
+    {
+     "quote": 3
+    }
+   ]
+  ],
+  "quotes": [
+   {
+    "n": 1,
+    "speaker_id": "islander-2",
+    "speaker_name": "堆積木的海獺",
+    "text": "先不要呼吸，它會倒。",
+    "at": "2026-12-24T10:00:00+08:00",
+    "island": "ninetynine",
+    "source": "public_talk"
+   },
+   {
+    "n": 2,
+    "speaker_id": "islander-3",
+    "speaker_name": "怕高的海鷗",
+    "text": "我在這裡看就好！",
+    "at": "2026-12-24T10:01:00+08:00",
+    "island": "ninetynine",
+    "source": "public_talk"
+   },
+   {
+    "n": 3,
+    "speaker_id": "islander-6",
+    "speaker_name": "怕癢的海龜",
+    "text": "這塊「最小的」給你。",
+    "at": "2026-12-24T10:02:00+08:00",
+    "island": "ninetynine",
+    "source": "public_talk"
+   }
+  ]
+ },
+ "editor": {
+  "id": "editor-1",
+  "name": "主編乙",
+  "comment": "塔一直晃，讀的人也跟著緊張。"
+ },
+ "others": [
+  {
+   "title": "誰把雪人的帽子戴走了",
+   "reporter_id": "reporter-2",
+   "reporter_name": "記者丙",
+   "islands": [
+    "snow"
+   ],
+   "why_not": "帽子很快就找到了，沒有轉折。"
+  },
+  {
+   "title": "燈塔的燈是什麼顏色",
+   "reporter_id": "reporter-3",
+   "reporter_name": "記者丁",
+   "islands": [
+    "lighthouse"
+   ],
+   "why_not": "大家看到的一樣，沒有人爭論。"
+  }
+ ],
+ "review": {
+  "quotes_checked_at": null,
+  "safety_checked_by": null,
+  "safety_checked_at": null
+ },
+ "published_at": null,
+ "corrected_at": null,
+ "withdrawn_at": null
+}

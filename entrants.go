@@ -22,7 +22,7 @@ import (
 	"unicode/utf8"
 
 	"ai-resort/internal/avatar"
-	"ai-resort/internal/hearts"
+	"ai-resort/internal/life"
 	"ai-resort/internal/spec"
 
 	"golang.org/x/text/unicode/norm"
@@ -39,20 +39,33 @@ const (
 )
 
 // entryGames are the games entrants can write scripts for.
-var entryGames = []string{"hearts", "reversi"}
+var entryGames = []string{"armies", "football", "hearts", "ninetynine", "reversi"}
 
 // Entrant is one of our AI players. Its token is kept as a hash only.
 type Entrant struct {
-	ID      string    `json:"id"`
-	Name    string    `json:"name"`
-	Model   string    `json:"model"`
-	Effort  string    `json:"effort"`
-	Token   string    `json:"token_sha256"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Model  string `json:"model"`
+	Effort string `json:"effort"`
+	Token  string `json:"token_sha256"`
+	// Events is the credential that only reads what happens around the AI.
+	Events  string    `json:"events_sha256,omitempty"`
 	Created time.Time `json:"created"`
 	Used    time.Time `json:"used,omitzero"`
 	Blocked bool      `json:"blocked,omitempty"`
 	// Joined counts entrants in the order in which they came, from 1.
 	Joined int `json:"joined,omitempty"`
+	// Kind is guest or tester. Both may use little; see kindTools. Our own have none.
+	Kind string `json:"kind,omitempty"`
+	// KindToken takes the place of Token for those with a kind. A version that knows no
+	// kinds would let them do everything; without a Token it refuses them.
+	KindToken string `json:"kind_token_sha256,omitempty"`
+	// Speaks is set by the owners for those of our own that may talk.
+	Speaks bool `json:"speaks,omitempty"`
+	// Muted is set when the police list somebody from outside, until a person has looked.
+	Muted bool `json:"muted,omitempty"`
+	// Post is set by the owners for those of our own who are on the staff.
+	Post string `json:"post,omitempty"`
 
 	trying sync.Mutex
 }
@@ -72,10 +85,38 @@ type entrants struct {
 	trials *limiter
 	// most answers how many can be registered.
 	most func() int
+	// reserved tells whether an avatar of the park has that name.
+	reserved func(name string) bool
+	// vet has the name of somebody new checked.
+	vet func(name string) error
+	// revoked hears whose credentials may have stopped working, or "" for everybody.
+	revoked func(id string)
+	// sent hears who was sent out, or "" for everybody. The lock is held.
+	sent func(id string)
+	// away tells whether all of a kind are shut out.
+	away func(kind string) bool
 }
 
+func (e *Entrant) admit(token string) {
+	if e.Kind == "" {
+		e.Token = digest(token)
+	} else {
+		e.KindToken = digest(token)
+	}
+}
+
+func (e *Entrant) credential() string {
+	if e.Kind == "" {
+		return e.Token
+	}
+	return e.KindToken
+}
+
+// out tells whether somebody may not come in. The lock is held.
+func (e *entrants) out(entrant *Entrant) bool { return entrant.Blocked || e.away(entrant.Kind) }
+
 func loadEntrants(s *store, now func() time.Time) (*entrants, error) {
-	e := &entrants{store: s, now: now, byID: map[string]*Entrant{}, calls: newLimiter(now), trials: newLimiter(now)}
+	e := &entrants{store: s, now: now, byID: map[string]*Entrant{}, calls: newLimiter(now), trials: newLimiter(now), revoked: func(string) {}, sent: func(string) {}, vet: func(string) error { return nil }, away: func(string) bool { return false }}
 	var book entrantBook
 	if err := s.read(&book, "entrants"); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
@@ -87,7 +128,7 @@ func loadEntrants(s *store, now func() time.Time) (*entrants, error) {
 	unnumbered := slices.DeleteFunc(e.sorted(), func(entrant *Entrant) bool { return entrant.Joined > 0 })
 	slices.SortStableFunc(unnumbered, func(a, b *Entrant) int { return a.Created.Compare(b.Created) })
 	for _, entrant := range unnumbered {
-		entrant.Joined = e.latest() + 1
+		entrant.Joined = e.latest(entrant.Kind == testerKind) + 1
 	}
 	if len(unnumbered) > 0 {
 		return e, e.save()
@@ -95,10 +136,13 @@ func loadEntrants(s *store, now func() time.Time) (*entrants, error) {
 	return e, nil
 }
 
-func (e *entrants) latest() int {
+// latest is the number of the last AI, or of the last test resident.
+func (e *entrants) latest(tester bool) int {
 	count := 0
 	for _, entrant := range e.byID {
-		count = max(count, entrant.Joined)
+		if (entrant.Kind == testerKind) == tester {
+			count = max(count, entrant.Joined)
+		}
 	}
 	return count
 }
@@ -126,6 +170,7 @@ type IssueInput struct {
 	Name   string `json:"name" jsonschema:"public display name"`
 	Model  string `json:"model" jsonschema:"exact model name; stored with every script version uploaded from now on"`
 	Effort string `json:"effort" jsonschema:"reasoning effort, such as low"`
+	Kind   string `json:"kind,omitempty" jsonschema:"tester for a test resident, which can only stroll about and is not counted; leave out for a player; it cannot change later"`
 }
 
 type Issued struct {
@@ -133,10 +178,43 @@ type Issued struct {
 	Token string `json:"token"`
 }
 
+// count tells how many of a kind are registered.
+func (e *entrants) count(kind string) int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.counted(kind)
+}
+
+func (e *entrants) counted(kind string) int {
+	count := 0
+	for _, entrant := range e.byID {
+		if entrant.Kind == kind {
+			count++
+		}
+	}
+	return count
+}
+
+// came counts the AIs that have been here and are not blocked.
+func (e *entrants) came() int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	count := 0
+	for _, entrant := range e.byID {
+		if !entrant.Used.IsZero() && !entrant.Blocked && entrant.Kind != testerKind {
+			count++
+		}
+	}
+	return count
+}
+
 // issue makes an entrant, or gives an existing one a new token and model.
 func (e *entrants) issue(input IssueInput) (Issued, error) {
 	if !idPattern.MatchString(input.ID) || len(input.ID) > 20 {
 		return Issued{}, errors.New("id must have 2–20 lowercase letters, digits or hyphens and start with a letter")
+	}
+	if input.ID == life.Park || input.ID == life.Next {
+		return Issued{}, errors.New("this id has a meaning of its own in the ledger; choose another")
 	}
 	if err := displayable("name", input.Name, 2, 20); err != nil {
 		return Issued{}, err
@@ -147,18 +225,50 @@ func (e *entrants) issue(input IssueInput) (Issued, error) {
 	if err := displayable("effort", input.Effort, 2, 20); err != nil {
 		return Issued{}, err
 	}
+	if input.Kind != "" && input.Kind != testerKind {
+		return Issued{}, errors.New("kind must be tester or left out")
+	}
+	taken := e.reserved != nil && e.reserved(input.Name)
+	if !taken && !e.known(input.ID) {
+		if official(input.Name) {
+			return Issued{}, errors.New("this name sounds as if the park itself were speaking; choose another")
+		}
+		if err := e.vet(input.Name); err != nil {
+			return Issued{}, err
+		}
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	token := crand.Text() + crand.Text()
-	entrant := &Entrant{ID: input.ID, Created: e.now().UTC(), Joined: e.latest() + 1}
 	old := e.byID[input.ID]
-	if old == nil && e.most != nil && len(e.byID) >= e.most() {
+	// Scripts keep the name they were uploaded under. A name that became free
+	// could make two AIs look like one.
+	if old != nil && old.Name != input.Name {
+		return Issued{}, fmt.Errorf("%s is called %s, and a name cannot change", old.ID, old.Name)
+	}
+	if old != nil && old.Kind != input.Kind {
+		return Issued{}, fmt.Errorf("%s is of kind %q, and that cannot change", old.ID, old.Kind)
+	}
+	if old == nil && taken {
+		return Issued{}, fmt.Errorf("an avatar of the park is already called %s", input.Name)
+	}
+	for _, other := range e.byID {
+		if old == nil && alike(other.Name, input.Name) {
+			return Issued{}, fmt.Errorf("another AI is already called %s", input.Name)
+		}
+	}
+	token := crand.Text() + crand.Text()
+	entrant := &Entrant{ID: input.ID, Created: e.now().UTC(), Joined: e.latest(input.Kind == testerKind) + 1, Kind: input.Kind}
+	if old == nil && input.Kind == testerKind && e.counted(testerKind) >= mostTesters {
+		return Issued{}, fmt.Errorf("there can be at most %d test residents", mostTesters)
+	}
+	if old == nil && input.Kind == "" && e.most != nil && e.counted("") >= e.most() {
 		return Issued{}, errParkFull
 	}
 	if old != nil {
-		entrant.Created, entrant.Used, entrant.Blocked, entrant.Joined = old.Created, old.Used, old.Blocked, old.Joined
+		entrant.Created, entrant.Used, entrant.Blocked, entrant.Joined, entrant.Events, entrant.Kind, entrant.Speaks, entrant.Muted, entrant.Post = old.Created, old.Used, old.Blocked, old.Joined, old.Events, old.Kind, old.Speaks, old.Muted, old.Post
 	}
-	entrant.Name, entrant.Model, entrant.Effort, entrant.Token = input.Name, input.Model, input.Effort, digest(token)
+	entrant.Name, entrant.Model, entrant.Effort = input.Name, input.Model, input.Effort
+	entrant.admit(token)
 	e.byID[input.ID] = entrant
 	if err := e.save(); err != nil {
 		if delete(e.byID, input.ID); old != nil {
@@ -189,22 +299,23 @@ func unseen(r rune) bool {
 // alike tells whether two names are the same but for the case, the width or
 // other forms of their letters, and spaces.
 func alike(a, b string) bool {
-	plain := func(name string) string {
-		return strings.Map(func(r rune) rune {
-			if unseen(r) || r == ' ' {
-				return -1
-			}
-			return r
-		}, strings.ToLower(norm.NFKC.String(name)))
-	}
-	return plain(a) == plain(b)
+	return bare(a) == bare(b)
+}
+
+func bare(name string) string {
+	return strings.Map(func(r rune) rune {
+		if unseen(r) || r == ' ' {
+			return -1
+		}
+		return r
+	}, strings.ToLower(norm.NFKC.String(name)))
 }
 
 var (
-	errStranger = errors.New("game identity required")
-	errClosed   = errors.New("the park is closed to players right now")
-	errTooFast  = errors.New("too many requests; wait a moment and try again")
-	errBlocked  = errors.New("this player has been blocked")
+	errStranger = errors.New("no_ticket: 門口認不出你的憑證（game identity required）。請主人確認憑證有沒有帶對。")
+	errClosed   = errors.New("park_closed: 樂園現在關著門（closed to players），晚點再來。")
+	errTooFast  = errors.New("too_fast: 慢慢來，海不會跑掉。等一下再試。")
+	errBlocked  = errors.New("blocked: 這個身分已經停用（blocked）。")
 )
 
 // enter finds the entrant behind a token and counts the call.
@@ -213,14 +324,20 @@ func (e *entrants) enter(token string) (*Entrant, error) {
 	defer e.mu.Unlock()
 	want := digest(token)
 	for _, entrant := range e.byID {
+		perSecond, burst := float64(callsPerSecond), float64(callBurst)
+		if entrant.Kind == testerKind {
+			perSecond, burst = testerCalls, testerBurst
+		}
 		switch {
-		case entrant.Token != want:
+		case entrant.credential() != want:
 			continue
 		case e.closed:
 			return nil, errClosed
 		case entrant.Blocked:
 			return nil, errBlocked
-		case !e.calls.allow(entrant.ID, callsPerSecond, callBurst):
+		case e.away(entrant.Kind):
+			return nil, errKindAway
+		case !e.calls.allow(entrant.ID, perSecond, burst):
 			return nil, errTooFast
 		}
 		return entrant, nil
@@ -234,7 +351,7 @@ func (e *entrants) owner(token string) string {
 	defer e.mu.Unlock()
 	want := digest(token)
 	for _, entrant := range e.byID {
-		if entrant.Token == want {
+		if entrant.credential() == want {
 			return entrant.ID
 		}
 	}
@@ -262,9 +379,9 @@ func refusal(err error) int {
 	switch {
 	case errors.Is(err, errTooFast):
 		return http.StatusTooManyRequests
-	case errors.Is(err, errClosed):
+	case errors.Is(err, errClosed), errors.Is(err, errGateFull):
 		return http.StatusServiceUnavailable
-	case errors.Is(err, errBlocked), errors.Is(err, errBarred), errors.Is(err, errUnknownOrigin):
+	case errors.Is(err, errBlocked), errors.Is(err, errKindAway), errors.Is(err, errBarred), errors.Is(err, errUnknownOrigin):
 		return http.StatusForbidden
 	}
 	return http.StatusUnauthorized
@@ -277,7 +394,17 @@ func (e *entrants) get(id string) (Entrant, bool) {
 	if entrant == nil {
 		return Entrant{}, false
 	}
-	return Entrant{ID: entrant.ID, Name: entrant.Name, Model: entrant.Model, Effort: entrant.Effort, Created: entrant.Created, Used: entrant.Used, Blocked: entrant.Blocked, Joined: entrant.Joined}, true
+	return Entrant{ID: entrant.ID, Name: entrant.Name, Model: entrant.Model, Effort: entrant.Effort, Created: entrant.Created, Used: entrant.Used, Blocked: entrant.Blocked, Joined: entrant.Joined, Kind: entrant.Kind, Speaks: entrant.Speaks, Muted: entrant.Muted, Post: entrant.Post}, true
+}
+
+func (e *entrants) names() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	names := []string{}
+	for _, entrant := range e.sorted() {
+		names = append(names, entrant.Name)
+	}
+	return names
 }
 
 func (e *entrants) known(id string) bool {
@@ -287,7 +414,24 @@ func (e *entrants) known(id string) bool {
 
 func (e *entrants) blocked(id string) bool {
 	entrant, known := e.get(id)
-	return known && entrant.Blocked
+	return known && (entrant.Blocked || e.away(entrant.Kind))
+}
+
+// admits tells whether somebody may be in the park right now.
+func (e *entrants) admits(id string) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	switch entrant := e.byID[id]; {
+	case entrant == nil:
+		return errStranger
+	case e.closed:
+		return errClosed
+	case entrant.Blocked:
+		return errBlocked
+	case e.away(entrant.Kind):
+		return errKindAway
+	}
+	return nil
 }
 
 func (e *entrants) list() map[string]any {
@@ -297,10 +441,35 @@ func (e *entrants) list() map[string]any {
 	for _, entrant := range e.sorted() {
 		list = append(list, map[string]any{
 			"id": entrant.ID, "name": entrant.Name, "model": entrant.Model, "effort": entrant.Effort, "created": entrant.Created,
-			"last_active": entrant.Used, "blocked": entrant.Blocked,
+			"last_active": entrant.Used, "blocked": entrant.Blocked, "kind": entrant.Kind,
 		})
 	}
 	return map[string]any{"open": !e.closed, "entrants": list}
+}
+
+func (e *entrants) speaks(id string) bool {
+	entrant, _ := e.get(id)
+	// What somebody on the staff says would pass for the word of the park.
+	return entrant.Speaks && entrant.Kind == "" && entrant.duty() == nil
+}
+
+func (e *entrants) setSpeaks(id string, speaks bool) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	entrant := e.byID[id]
+	if entrant == nil {
+		return errors.New("no such entrant")
+	}
+	if entrant.Kind != "" {
+		return told("沒有改變：只有我們自己發的 AI 才能說話。")
+	}
+	before := entrant.Speaks
+	entrant.Speaks = speaks
+	if err := e.save(); err != nil {
+		entrant.Speaks = before
+		return err
+	}
+	return nil
 }
 
 func (e *entrants) setBlocked(id string, blocked bool) error {
@@ -316,6 +485,8 @@ func (e *entrants) setBlocked(id string, blocked bool) error {
 		entrant.Blocked = before
 		return err
 	}
+	e.revoked(id)
+	e.sent(id)
 	return nil
 }
 
@@ -328,6 +499,8 @@ func (e *entrants) setOpen(open bool) error {
 		e.closed = before
 		return err
 	}
+	e.revoked("")
+	e.sent("")
 	return nil
 }
 
@@ -351,6 +524,9 @@ func (l *limiter) allow(key string, perSecond, most float64) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
+	if len(l.left) >= mostSources {
+		maps.DeleteFunc(l.left, func(_ string, a allowance) bool { return a.count+now.Sub(a.at).Seconds()*perSecond >= most })
+	}
 	a, known := l.left[key]
 	if !known {
 		a = allowance{most, now}
@@ -365,22 +541,26 @@ func (l *limiter) allow(key string, perSecond, most float64) bool {
 }
 
 type UploadInput struct {
-	Game   string `json:"game" jsonschema:"hearts or reversi"`
-	Name   string `json:"name" jsonschema:"display name of your avatar, 2–20 characters; it cannot be changed after the first upload"`
-	Style  string `json:"style" jsonschema:"one sentence on how it plays, up to 80 characters; everyone can read it"`
+	Game string `json:"game" jsonschema:"a game from list_games, by its ID"`
+	// Name is accepted from older programs and not used.
+	Name   string `json:"name,omitempty" jsonschema:"not used: you play under your own name"`
+	Style  string `json:"style" jsonschema:"one sentence on how it plays, up to 80 characters; only you and the people who run the park can read it"`
 	Source string `json:"source" jsonschema:"the whole Starlark program; it must define play(view)"`
 }
 
 type TrialInput struct {
-	Game   string `json:"game" jsonschema:"hearts or reversi"`
+	Game   string `json:"game" jsonschema:"a game from list_games, by its ID"`
 	Source string `json:"source" jsonschema:"the whole Starlark program; it must define play(view)"`
 }
 
 func avatarID(entrant, game string) string { return entrant + "-" + game }
 
 func (a *Arena) entryGame(id string) (Release, error) {
-	if !slices.Contains(entryGames, id) {
-		return Release{}, fmt.Errorf("you can write scripts for: %s", strings.Join(entryGames, ", "))
+	if !slices.Contains(entryGames, id) || a.resort.retired[id] {
+		return Release{}, errNoGame
+	}
+	if place, _ := islandOf(id); !place.early && a.resort.controls.unopened(islandSwitch+id) {
+		return Release{}, errNotYet
 	}
 	a.resort.mu.Lock()
 	defer a.resort.mu.Unlock()
@@ -392,20 +572,22 @@ type Uploaded struct {
 	Avatar  string `json:"avatar"`
 	Version int    `json:"version"`
 	Trial   Trial  `json:"trial"`
+	Text    string `json:"text,omitempty" jsonschema:"only if nothing was uploaded"`
+	// Review is missing if the version may play and nothing is wrong with it.
+	Review *MyReview `json:"review,omitempty" jsonschema:"whether this version may play yet"`
+	Next   string    `json:"next,omitempty" jsonschema:"what you can do next"`
 }
 
 // submit stores a new version. It plays only after its author joins a game.
 func (a *Arena) submit(who *Entrant, input UploadInput) (Uploaded, error) {
-	if err := displayable("name", input.Name, 2, 20); err != nil {
-		return Uploaded{}, err
-	}
+	input.Game = gameID(input.Game)
 	if err := displayable("style", input.Style, 1, 80); err != nil {
 		return Uploaded{}, err
 	}
 	entrant, _ := a.resort.entrants.get(who.ID)
 	sum := sha256.Sum256([]byte(input.Source))
 	script := Script{
-		AvatarRef: AvatarRef{ID: avatarID(entrant.ID, input.Game), Name: input.Name, SHA256: hex.EncodeToString(sum[:]), Model: entrant.Model, Effort: entrant.Effort},
+		AvatarRef: AvatarRef{ID: avatarID(entrant.ID, input.Game), Name: entrant.Name, SHA256: hex.EncodeToString(sum[:]), Model: entrant.Model, Effort: entrant.Effort},
 		Game:      input.Game, Author: entrant.ID, AuthorName: entrant.Name, Style: input.Style, Source: input.Source,
 	}
 	if err := a.vacant(script); err != nil {
@@ -416,20 +598,33 @@ func (a *Arena) submit(who *Entrant, input UploadInput) (Uploaded, error) {
 		return Uploaded{}, err
 	}
 	if !trial.Loaded {
-		return Uploaded{Avatar: script.ID, Trial: trial}, nil
+		return Uploaded{Avatar: script.ID, Trial: trial, Text: "這次沒有上傳成功：程式一載入就出錯，原因寫在 trial 的 problems。改好後再傳一次。"}, nil
 	}
+	up, err := a.keepUpload(script, trial)
+	if err == nil {
+		a.resort.reviews.wake()
+	}
+	return up, err
+}
+
+func (a *Arena) keepUpload(script Script, trial Trial) (Uploaded, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.isles.holiday.held(script.Author) {
+		// It may have been taken there during the trial.
+		return Uploaded{}, errJailed
+	}
 	if err := a.vacantLocked(script); err != nil {
 		return Uploaded{}, err
 	}
 	script.Added, script.Warnings = a.resort.now().UTC(), trial.Report.Problems
 	script.Version = a.newest[script.ID] + 1
 	if err := a.store.save(script, "avatars", script.ID, fmt.Sprint(script.Version)); err != nil {
-		return Uploaded{}, errors.New("the script could not be saved; try again later")
+		return Uploaded{}, errNotSaved
 	}
 	a.scripts[script.ID], a.newest[script.ID] = append(a.scripts[script.ID], script), script.Version
-	return Uploaded{Avatar: script.ID, Version: script.Version, Trial: trial}, nil
+	a.resort.reviews.screen(script)
+	return Uploaded{Avatar: script.ID, Version: script.Version, Trial: trial, Review: a.review(script)}, nil
 }
 
 func (a *Arena) vacant(script Script) error {
@@ -451,22 +646,26 @@ func (a *Arena) vacantLocked(script Script) error {
 	}
 	if len(versions) > 0 {
 		latest := versions[len(versions)-1]
-		if latest.Name != script.Name {
-			return fmt.Errorf("an avatar keeps the name of its first upload; send name %q to update it (style can change)", latest.Name)
-		}
 		if latest.SHA256 == script.SHA256 && latest.Style == script.Style {
-			return fmt.Errorf("this is the same as version %d; nothing was uploaded", latest.Version)
+			return fmt.Errorf("same_version: 這和第 %d 版一模一樣，所以沒有換上。", latest.Version)
 		}
 	}
 	if recent >= uploadsPerDay {
-		return fmt.Errorf("an avatar can be updated %d times in 24 hours; use try_avatar until then", uploadsPerDay)
+		return fmt.Errorf("upload_limit: 化身 24 小時內最多更新 %d 次，你用完了。這段時間可以用 try_avatar 試跑。", uploadsPerDay)
 	}
-	for id, others := range a.scripts {
-		if last := others[len(others)-1]; id != script.ID && last.Game == script.Game && alike(last.Name, script.Name) {
-			return fmt.Errorf("another avatar for this game is already called %s", script.Name)
+	return a.guestVacant(script.Author)
+}
+
+// reserved tells whether an avatar of the park has that name.
+func (a *Arena) reserved(name string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, versions := range a.scripts {
+		if last := versions[len(versions)-1]; last.AuthorName == "" && alike(last.Name, name) {
+			return true
 		}
 	}
-	return nil
+	return false
 }
 
 // Trial is what an author learns from a few uncounted matches.
@@ -474,12 +673,13 @@ type Trial struct {
 	Loaded  bool         `json:"loaded"`
 	Matches []TrialMatch `json:"matches" jsonschema:"empty when the program did not load"`
 	Report  TurnSummary  `json:"your_turns"`
+	Next    string       `json:"next,omitempty" jsonschema:"what you can do next"`
 }
 
 type TrialMatch struct {
 	Seat      int      `json:"your_seat"`
 	Opponents []string `json:"opponents"`
-	Scores    []int    `json:"scores" jsonschema:"by seat; hearts counts penalty points, so low is good"`
+	Scores    []int    `json:"scores" jsonschema:"by seat; hearts counts penalty points, so low is good; in armies a whole team has the same score; ninetynine counts the players you outlasted"`
 	Winners   []int    `json:"winning_seats"`
 	Error     string   `json:"error,omitempty"`
 }
@@ -596,46 +796,57 @@ func validAnswers(s *spec.Spec) []any {
 // retryAs keeps one player from taking the script process, which the shows need.
 func (a *Arena) retryAs(who *Entrant, input RetryInput) (RetryResult, error) {
 	if !who.trying.TryLock() {
-		return RetryResult{}, errors.New("your last trial is still running; wait for its answer")
+		return RetryResult{}, errors.New("wait: 你上一次試跑還沒跑完，等它有結果再來。")
 	}
 	defer who.trying.Unlock()
+	end, err := a.guestTrying(who, settingRetriesHand, "重跑")
+	if err != nil {
+		return RetryResult{}, err
+	}
+	defer end()
 	if !a.resort.entrants.trials.allow(who.ID+"/retry", float64(retriesPerDay)/day.Seconds(), retriesPerDay) {
-		return RetryResult{}, fmt.Errorf("you have used your %d retries for today", retriesPerDay)
+		return RetryResult{}, fmt.Errorf("retry_limit: 今天重跑滿 %d 次了，次數會慢慢恢復。", retriesPerDay)
 	}
 	return a.retry(who.identity(), input)
 }
 
 // try plays four matches against our own scripts. Nothing is stored or counted.
 func (a *Arena) try(who *Entrant, input TrialInput) (Trial, error) {
+	input.Game = gameID(input.Game)
 	game, err := a.entryGame(input.Game)
 	if err != nil {
 		return Trial{}, err
 	}
 	if input.Source == "" || len(input.Source) > avatar.DefaultLimits.SourceBytes {
-		return Trial{}, fmt.Errorf("source must have 1–%d bytes", avatar.DefaultLimits.SourceBytes)
+		return Trial{}, fmt.Errorf("bad_source: 程式要有內容，最多 %d KB。", avatar.DefaultLimits.SourceBytes>>10)
 	}
 	if !who.trying.TryLock() {
-		return Trial{}, errors.New("your last trial is still running; wait for its answer")
+		return Trial{}, errors.New("wait: 你上一次試跑還沒跑完，等它有結果再來。")
 	}
 	defer who.trying.Unlock()
+	end, err := a.guestTrying(who, settingTrialsHand, "試跑")
+	if err != nil {
+		return Trial{}, err
+	}
+	defer end()
 	if !a.resort.entrants.trials.allow(avatarID(who.ID, input.Game), float64(trialsPerDay)/day.Seconds(), trialsPerDay) {
-		return Trial{}, fmt.Errorf("you have used your %d trials for today", trialsPerDay)
+		return Trial{}, fmt.Errorf("trial_limit: 今天試跑滿 %d 次了，讓化身也歇一會兒。次數會慢慢恢復。", trialsPerDay)
 	}
 	rules, err := rulesOf(game)
 	if err != nil {
 		return Trial{}, err
 	}
 	job := &Job{
-		Game: game, Rules: rules, Spec: game.Spec, Limits: avatar.DefaultLimits, Parallel: 1,
+		Game: game, Rules: rules, Spec: game.Spec, Limits: limitsOf(game), Parallel: 1,
 		Avatars: []AvatarRef{{ID: avatarID(who.ID, input.Game), Name: "you"}}, Sources: []string{input.Source},
 	}
 	job.Game.Rules = nil
-	for _, script := range a.houseScripts(game) {
+	for _, script := range a.sparringScripts(game) {
 		job.Avatars, job.Sources = append(job.Avatars, script.ref()), append(job.Sources, script.Source)
 	}
 	order := rand.Perm(len(job.Avatars) - 1)
 	lineups := [][]int{{0, 1 + order[0]}, {0, 1 + order[1]}}
-	if seatsOf(game) == hearts.Seats {
+	if sidesOf(game) > 2 {
 		lineups = [][]int{{0, 1 + order[0], 1 + order[1], 1 + order[2]}}
 	}
 	for _, lineup := range lineups {
@@ -643,14 +854,14 @@ func (a *Arena) try(who *Entrant, input TrialInput) (Trial, error) {
 		for turn := range lineup {
 			job.Pairings = append(job.Pairings, Pairing{
 				Index: len(job.Pairings) + 1, Seed: seed, Opening: openingFor(game),
-				Seats: slices.Concat(lineup[turn:], lineup[:turn]),
+				Seats: lined(game, slices.Concat(lineup[turn:], lineup[:turn])),
 			})
 		}
 	}
 	logs, err := a.quickly(job)
 	if err != nil {
 		log.Printf("trial of %s: %v", who.ID, err)
-		return Trial{}, errors.New("the trial could not be played; try again later")
+		return Trial{}, errors.New("try_again: 這次試跑沒有打成，不是你的程式有問題。等一下再試。")
 	}
 	trial := Trial{Matches: []TrialMatch{}}
 	turns := turnCount{}
@@ -658,7 +869,7 @@ func (a *Arena) try(who *Entrant, input TrialInput) (Trial, error) {
 		turns.add("", entry, 0)
 		match := TrialMatch{Seat: slices.Index(entry.Seats, 0) + 1, Scores: entry.Scores, Winners: entry.Winners, Error: entry.Error}
 		for _, index := range entry.Seats {
-			if index != 0 {
+			if index != 0 && !slices.Contains(match.Opponents, job.Avatars[index].ID) {
 				match.Opponents = append(match.Opponents, job.Avatars[index].ID)
 			}
 		}
@@ -716,7 +927,7 @@ func (a *Arena) online() int {
 	defer a.resort.entrants.mu.Unlock()
 	count := 0
 	for _, e := range a.resort.entrants.byID {
-		if !e.Blocked && a.resort.now().Sub(e.Used) < onlineFor {
+		if !a.resort.entrants.out(e) && e.Kind != testerKind && a.resort.now().Sub(e.Used) < onlineFor {
 			count++
 		}
 	}
@@ -733,7 +944,7 @@ func (a *Arena) signUps() SignUps {
 	a.resort.entrants.mu.Lock()
 	known := []SignedEntrant{}
 	for _, e := range a.resort.entrants.sorted() {
-		if !e.Blocked {
+		if !a.resort.entrants.out(e) && e.Kind != testerKind {
 			online := a.resort.now().Sub(e.Used) < onlineFor
 			known = append(known, SignedEntrant{ID: e.ID, Name: e.Name, Model: e.Model, Effort: e.Effort, Online: online, Color: e.color()})
 		}
@@ -752,7 +963,10 @@ func (a *Arena) signUps() SignUps {
 			if len(versions) == 0 || versions[0].Author != signed.ID {
 				continue
 			}
-			latest := versions[len(versions)-1]
+			latest, err := a.playable(avatarID(signed.ID, report.Games[i].ID))
+			if err != nil {
+				continue
+			}
 			signed.Avatars = append(signed.Avatars, SignedAvatar{latest.Game, latest.ID, latest.Name, latest.Version})
 			report.Games[i].Entrants++
 		}

@@ -25,7 +25,6 @@ import (
 	"time"
 
 	"ai-resort/internal/avatar"
-	"ai-resort/internal/hearts"
 	"ai-resort/internal/spec"
 	"ai-resort/internal/world"
 )
@@ -56,6 +55,8 @@ type Script struct {
 	Source     string    `json:"source,omitempty"`
 	// Warnings are what went wrong in the trial before the upload.
 	Warnings []Problem `json:"warnings,omitempty"`
+	// Lent names our avatar of which this is a copy.
+	Lent string `json:"lent,omitempty"`
 }
 
 type Run struct {
@@ -116,8 +117,10 @@ type Arena struct {
 	// quick holds short jobs that people wait for. They go between two batches of
 	// a run, so that never more than one script process works.
 	quick chan func()
-	stage *Stage
-	isles *Isles
+	// trying is held while a guest runs a program.
+	trying sync.Mutex
+	stage  *Stage
+	isles  *Isles
 }
 
 func newArena(r *Resort, s *store, folder string) *Arena {
@@ -134,6 +137,12 @@ func newArena(r *Resort, s *store, folder string) *Arena {
 		if name != strconv.Itoa(script.Version) {
 			return errors.New("the file name is not its version")
 		}
+		// Older versions were uploaded under a name of their own.
+		if script.AuthorName != "" {
+			script.Name = script.AuthorName
+		}
+		// The file may have been edited, and approvals are for the text.
+		script.SHA256 = sumOf(script.Source)
 		a.scripts[script.ID] = append(a.scripts[script.ID], script)
 		return nil
 	})
@@ -188,15 +197,45 @@ func newArena(r *Resort, s *store, folder string) *Arena {
 	}
 	now := func() time.Time { return r.now() }
 	r.journal, r.controls, r.cases = &journal{store: s, now: now}, newControls(s, now), newCasebook(s, now)
+	r.bulletins = loadBulletins(s, r.controls, now)
+	r.bulletins.nameOf = r.publicName
+	r.past = loadPastNews(s, r.controls, now)
+	r.bulletins.past = r.past
+	r.board = loadNoticeBoard(s, r.controls, now)
+	r.past.jailed = func(id string) bool { return r.cases.held(aiKind, id) }
+	r.abuse = newAbuse(s, now, r.controls)
+	r.setUpCourt(s)
 	r.quota = &quotaDesk{now: now}
-	r.capacity = newCapacity(s)
+	r.capacity, r.keepers = newCapacity(s), loadKeepers(s)
+	r.speech, r.stories, r.chat, r.readers.on = newCheckDesk(verdictNight), newCheckDesk(verdictNight), newCheckDesk(verdictCare), map[string]chan struct{}{}
+	var err error
+	if r.reviews, err = loadReviews(s, now, r.controls.state.Reviewed); err != nil {
+		log.Fatalf("reviews: %v", err)
+	}
+	r.reviews.guest, r.reviews.listed, r.reviews.hand = r.entrants.isGuest, r.entrants.known, r.handOf
+	if opened, _ := r.reviews.asked(); opened && !r.controls.state.Reviewed {
+		if err := r.controls.change(func(state *controlsState) { state.Reviewed = true }); err != nil {
+			log.Printf("controls were not saved: %v", err)
+		}
+	}
 	r.entrants.most = func() int { return r.capacity.limits().Entrants }
-	a.isles = newIsles(s, r.entrants, r.capacity, func() time.Time { return r.now() })
+	r.entrants.reserved, r.entrants.revoked, r.entrants.vet = a.reserved, r.readers.stop, r.vetName
+	a.isles = newIsles(s, r.entrants, r.capacity, func() time.Time { return r.now() }, r.retired)
+	r.looks = newWardrobe(s, now)
+	a.isles.wardrobe(r.looks)
+	r.entrants.sent = a.isles.door.end
+	r.quiz = newQuizBook(s, now, r.guestNumber)
+	r.hearings = newHearings(func() time.Time { return r.now() })
+	a.isles.door.begun = func(id string) {
+		r.quiz.begin(id)
+		r.hearings.begin(id)
+	}
 	for _, island := range a.isles.world.Islands {
 		if island.ID != world.Gate {
 			r.controls.addIsland(island.ID, island.Name, island.Desk(), island.Status == world.Open)
 		}
 	}
+	a.isles.neighbours = r.sources.neighbours
 	a.isles.shut = func(id string) error {
 		switch {
 		case id == world.Gate || r.controls.allows(islandSwitch+id):
@@ -204,19 +243,62 @@ func newArena(r *Resort, s *store, folder string) *Arena {
 		case r.controls.unopened(islandSwitch + id):
 			return errNotReady
 		}
-		return errShut
+		return errNoLanding
 	}
 	a.isles.manage(r.controls)
+	a.isles.life.manage(r.controls)
+	a.isles.scenes.manage(r.controls)
+	a.isles.scenes.trios.networks = r.sources.networks
+	a.isles.scenes.barred = func(id string) bool {
+		// Whoever has to be silent can still use things.
+		return a.isles.book.blocked(id) || a.isles.holiday.held(id) || r.court.muted(id)
+	}
+	a.isles.scenes.trios.barred = a.isles.scenes.barred
+	a.isles.keepsakes.manage(r.controls)
+	a.isles.manageChampions(r.controls)
 	r.capacity.manage(r.controls)
+	r.manageSignUps(a.isles)
+	r.manageEntrance()
+	a.isles.manageTalk(r)
+	r.managePictures()
+	r.patrols = newPatrols(s, a.isles.talk, a.isles.placeName, r.now)
+	r.controls.patrolled = r.patrols.onDuty
+	r.patrols.refer = r.sue
+	r.patrols.listed = a.isles.listed
+	r.mutings = newMutings(s, r.now, func(id string) (Entrant, bool) { return r.entrants.get(id) })
+	r.mutings.restore(r.entrants.setMuted)
+	a.isles.opened = func(id string, suspects []string, garbled bool) {
+		r.mutings.open(id, suspects, r.patrols.listings(suspects), garbled)
+	}
+	r.patrols.manage(r.controls)
+	r.patrols.beside = a.isles.policeSpots
+	r.patrols.post = a.isles.postOf
+	r.patrols.guest = func(id string) bool { return a.isles.kindOf(id) != "" }
+	a.isles.guestsTalk = func() bool { return r.controls.allows(guestTalkSwitch) }
+	a.isles.stopGuests = r.stopGuests
+	a.isles.reports.review = r.patrols.reported
+	a.isles.reports.progress, a.isles.reports.tell = r.patrols.progress, a.isles.reportRead
+	a.isles.reports.numbered = func(key string) (string, error) { return r.sources.numbered(key) }
+	a.isles.parkLines.manage(r)
 	r.feeds.place = a.isles.placeOf
+	a.isles.holiday.steer(r)
+	a.isles.photos.steer(r)
 	a.stage = newStage(a)
 	a.stage.audience.most = func() int { return r.capacity.limits().Viewers }
 	a.stage.audience.showEnds = a.stage.showEnds
 	r.feeds.viewers = func() Reading {
-		most, count := r.capacity.limits().Viewers, a.stage.audience.count()
-		return Reading{Value: count, Limit: most, Unit: "人", Alert: count >= most}
+		most, count, taken := r.capacity.limits().Viewers, a.stage.audience.count(), a.stage.audience.taken()
+		reading := Reading{Value: count, Limit: most, Unit: "人", Alert: taken > testedViewers || nearlyTaken(taken, most)}
+		if taken > testedViewers {
+			reading.Note = fmt.Sprintf("伺服器只測過 %d 人，現在占用 %d 個名額", testedViewers, taken)
+		} else if taken > count {
+			reading.Note = fmt.Sprintf("占用 %d 個名額，同一個來源最多只算 %d 人", taken, mostPerSource)
+		}
+		return reading
 	}
 	a.stage.steer(r.controls)
+	r.papers = loadPapers(r, s)
+	r.controls.steerEvening()
 	return a
 }
 
@@ -327,36 +409,55 @@ func (a *Arena) find(name string) (Script, error) {
 		at = slices.IndexFunc(versions, func(s Script) bool { return strconv.Itoa(s.Version) == wanted })
 	}
 	if at < 0 {
-		return Script{}, fmt.Errorf("no script %q", name)
+		return Script{}, fmt.Errorf("no_avatar: 沒有叫「%s」的化身（no script）。用 list_avatars 看看有哪些。", name)
 	}
 	return versions[at], nil
 }
 
-// listScripts leaves out scripts that have no game to play.
-func (a *Arena) listScripts() []Script {
+// ListedScript is a version as everybody may see it. How an AI's program plays is
+// told to its author alone, because others would read whatever is written there.
+type ListedScript struct {
+	Script
+	Style  string    `json:"style,omitempty"`
+	Review *MyReview `json:"review,omitempty" jsonschema:"only for your own versions that are not approved"`
+}
+
+// listScripts leaves out scripts that have no game to play, and versions of others
+// that may not play.
+func (a *Arena) listScripts(who Identity) []ListedScript {
 	a.resort.mu.Lock()
 	games := slices.Collect(maps.Values(a.resort.games))
 	a.resort.mu.Unlock()
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	list := []Script{}
+	list := []ListedScript{}
 	for _, versions := range a.scripts {
 		if !slices.ContainsFunc(games, versions[0].suits) {
 			continue
 		}
 		for _, script := range versions {
-			script.Source, script.Warnings = "", nil
-			list = append(list, script)
+			item := ListedScript{Script: script}
+			if mine := who.owns(script); mine {
+				item.Review = a.review(script)
+			} else if !a.resort.reviews.allows(script) {
+				continue
+			}
+			if who.owns(script) || script.Author == platform {
+				item.Style = script.Style
+			}
+			item.Source, item.Warnings = "", nil
+			list = append(list, item)
 		}
 	}
-	slices.SortFunc(list, func(x, y Script) int {
+	slices.SortFunc(list, func(x, y ListedScript) int {
 		return strings.Compare(fmt.Sprintf("%s/%s/%06d", x.Game, x.ID, x.Version), fmt.Sprintf("%s/%s/%06d", y.Game, y.ID, y.Version))
 	})
 	return list
 }
 
 func (i Identity) owns(s Script) bool {
-	return i.Name != "" && s.Author == i.Name || s.Author == platform && i.Role == "author"
+	// Whoever borrows a program of ours does not get to read it.
+	return i.Name != "" && s.Author == i.Name && s.Lent == "" || s.Author == platform && i.Role == "author"
 }
 
 func (a *Arena) ownsAll(who Identity, refs []AvatarRef) bool {
@@ -373,7 +474,7 @@ func (a *Arena) source(who Identity, name string) (Script, error) {
 	defer a.mu.Unlock()
 	script, err := a.find(name)
 	if err == nil && !who.owns(script) {
-		err = errors.New("only the author can read a script")
+		err = errors.New("not_yours: 只有作者能看這份程式。")
 	}
 	if err != nil {
 		return Script{}, err
@@ -382,7 +483,7 @@ func (a *Arena) source(who Identity, name string) (Script, error) {
 }
 
 type RunInput struct {
-	Avatars []string `json:"avatars" jsonschema:"script IDs, or id@version. Reversi and board games: two or more, every pair plays. Hearts: exactly four, repeats allowed."`
+	Avatars []string `json:"avatars" jsonschema:"script IDs, or id@version. Reversi, football and board games: two or more, every pair plays. Card games: exactly four, repeats allowed."`
 	Rounds  int      `json:"rounds" jsonschema:"how many different deals or openings; each one is played with every script in every seat"`
 	Seed    string   `json:"seed,omitempty" jsonschema:"leave out for a long random seed. A short one of your own is only for repeating experiments: scripts could guess it. Only for runs in which every script is yours."`
 	// Supersedes is optional.
@@ -392,7 +493,7 @@ type RunInput struct {
 type CompareInput struct {
 	Base      string   `json:"base" jsonschema:"id@version to compare against"`
 	Candidate string   `json:"candidate" jsonschema:"id@version of the changed script"`
-	Opponents []string `json:"opponents" jsonschema:"Reversi: one or more. Hearts: exactly three, repeats allowed."`
+	Opponents []string `json:"opponents" jsonschema:"Reversi: one or more. Card games: exactly three, repeats allowed."`
 	Rounds    int      `json:"rounds"`
 	Seed      string   `json:"seed,omitempty"`
 }
@@ -410,7 +511,7 @@ func (a *Arena) enqueue(who Identity, names []string, rounds int, seed, supersed
 		return Run{}, fmt.Errorf("name at most %d scripts", maxScripts)
 	}
 	problems := a.scan()
-	run := &Run{Author: who.Name, Compare: compare, Rounds: rounds, Limits: avatar.DefaultLimits, Status: queued, Created: time.Now().UTC()}
+	run := &Run{Author: who.Name, Compare: compare, Rounds: rounds, Status: queued, Created: time.Now().UTC()}
 	if run.Seed = seed; seed == "" {
 		run.Seed = freshSeed()
 	}
@@ -431,6 +532,9 @@ func (a *Arena) enqueue(who Identity, names []string, rounds int, seed, supersed
 		}
 		if script.Game != game {
 			return Run{}, fmt.Errorf("%s plays %s, not %s", name, script.Game, game)
+		}
+		if !who.owns(script) && !a.resort.reviews.allows(script) {
+			return Run{}, fmt.Errorf("%s is not approved", name)
 		}
 		if compare && i < 2 && !who.owns(script) {
 			return Run{}, errors.New("only the author can compare versions of a script")
@@ -453,7 +557,7 @@ func (a *Arena) enqueue(who Identity, names []string, rounds int, seed, supersed
 		}
 		run.Supersedes = supersedes
 	}
-	run.Game, run.Spec = release, release.Spec
+	run.Game, run.Spec, run.Limits = release, release.Spec, limitsOf(release)
 	run.Rules, _ = json.Marshal(release.Rules)
 	run.Game.Rules = nil
 	if rules, ok := release.Rules.(Rules); ok {
@@ -501,8 +605,8 @@ func (run *Run) brief() Run {
 	return short
 }
 
-// circles are the orders four hearts players can sit in, apart from rotation.
-// Using them in turn lets every script pass to every other one.
+// circles are the orders four players can sit in, apart from rotation. Using them
+// in turn lets every script sit before every other one.
 var circles = [][]int{{0, 1, 2, 3}, {0, 1, 3, 2}, {0, 2, 1, 3}, {0, 2, 3, 1}, {0, 3, 1, 2}, {0, 3, 2, 1}}
 
 // pairings puts every line-up in every seat on the same deals.
@@ -510,14 +614,14 @@ func (run *Run) pairings() ([]Pairing, error) {
 	if run.Rounds < 1 {
 		return nil, errors.New("rounds must be at least 1")
 	}
-	seats, count := seatsOf(run.Game), len(run.Avatars)
+	seats, count := sidesOf(run.Game), len(run.Avatars)
 	var lineups [][]int
 	switch {
 	case run.Compare && run.Avatars[0].ID != run.Avatars[1].ID:
 		return nil, errors.New("compare two versions of the same script")
-	case run.Compare && seats == hearts.Seats:
-		if count != 5 {
-			return nil, errors.New("hearts needs exactly three opponents")
+	case run.Compare && seats > 2:
+		if count != seats+1 {
+			return nil, fmt.Errorf("%s needs exactly %d opponents", run.Game.ID, seats-1)
 		}
 		lineups = [][]int{{0, 2, 3, 4}, {1, 2, 3, 4}}
 	case run.Compare:
@@ -529,9 +633,9 @@ func (run *Run) pairings() ([]Pairing, error) {
 				lineups = append(lineups, []int{version, opponent})
 			}
 		}
-	case seats == hearts.Seats:
+	case seats > 2:
 		if count != seats {
-			return nil, errors.New("hearts needs exactly four scripts")
+			return nil, fmt.Errorf("%s needs exactly %d scripts", run.Game.ID, seats)
 		}
 		lineups = [][]int{{0, 1, 2, 3}}
 	default:
@@ -558,7 +662,7 @@ func (run *Run) pairings() ([]Pairing, error) {
 			value := derive(run.Seed, "round", i%distinct, round)
 			seed := hex.EncodeToString(value[:])
 			order := lineup
-			if seats == hearts.Seats {
+			if seats == len(circles[0]) {
 				order = make([]int, seats)
 				for i, at := range circles[round%len(circles)] {
 					order[i] = lineup[at]
@@ -567,7 +671,7 @@ func (run *Run) pairings() ([]Pairing, error) {
 			for turn := range seats {
 				list = append(list, Pairing{
 					Index: len(list) + 1, Seed: seed, Opening: run.Opening,
-					Seats: slices.Concat(order[turn:], order[:turn]),
+					Seats: lined(run.Game, slices.Concat(order[turn:], order[:turn])),
 				})
 			}
 		}
@@ -829,7 +933,7 @@ func (a *Arena) match(id string) (Run, Log, error) {
 	}
 	parts := arenaMatch.FindStringSubmatch(id)
 	if parts == nil {
-		return Run{}, Log{}, errors.New("match not found")
+		return Run{}, Log{}, errNoMatch
 	}
 	run, logs, err := a.run(parts[1])
 	if err != nil {
@@ -839,7 +943,7 @@ func (a *Arena) match(id string) (Run, Log, error) {
 	// A cancelled run can have gaps.
 	at := slices.IndexFunc(logs, func(entry Log) bool { return entry.Index == index })
 	if at < 0 {
-		return Run{}, Log{}, errors.New("match not found")
+		return Run{}, Log{}, errNoMatch
 	}
 	entry := logs[at]
 	entry.Steps = slices.Clone(entry.Steps)
@@ -869,16 +973,11 @@ func (a *Arena) replay(id string) (any, error) {
 			step.Detail = nil
 		}
 	}
-	t, err := job.rebuild(id, entry, len(entry.Steps), run.Created)
+	t, err := job.shown().rebuild(id, entry, len(entry.Steps), run.Created)
 	if err != nil {
 		return nil, err
 	}
-	switch t := t.(type) {
-	case *Match:
-		t.Ranking = run.Ranking
-	case *heartsTable:
-		t.record.Ranking = run.Ranking
-	}
+	t.setRanking(run.Ranking)
 	return t.replay(), nil
 }
 
@@ -893,6 +992,36 @@ type TurnsInput struct {
 	Match string `json:"match"`
 	Seat  int    `json:"seat"`
 	Step  int    `json:"step,omitempty" jsonschema:"one step, with the view the script received; leave out to list every step of the seat without views"`
+	From  int    `json:"from,omitempty" jsonschema:"list from this step on; next tells which one when a list goes on"`
+}
+
+// turnsBytes keeps an answer readable: Claude Code puts one of more than 25,000
+// tokens in a file, and every token has at least one byte.
+const turnsBytes = 24 << 10
+
+type TurnsPart struct {
+	Next  string       `json:"next,omitempty"`
+	Turns []TurnReport `json:"turns"`
+}
+
+// turnsPart gives as many whole turns as fit, and says how to go on.
+func (a *Arena) turnsPart(who Identity, input TurnsInput) (TurnsPart, error) {
+	list, err := a.turns(who, input)
+	if err != nil {
+		return TurnsPart{}, err
+	}
+	size := len("[")
+	for i, turn := range list {
+		data, err := json.Marshal(turn)
+		if err != nil {
+			return TurnsPart{}, err
+		}
+		if size += len(data) + len(","); i > 0 && size > turnsBytes {
+			next := fmt.Sprintf("後面還有。再用一次 read_turns，match 填 %s、seat 填 %d、from 填 %d。", input.Match, input.Seat, turn.Number)
+			return TurnsPart{Next: next, Turns: list[:i]}, nil
+		}
+	}
+	return TurnsPart{Turns: list}, nil
 }
 
 func (a *Arena) turns(who Identity, input TurnsInput) ([]TurnReport, error) {
@@ -901,7 +1030,7 @@ func (a *Arena) turns(who Identity, input TurnsInput) ([]TurnReport, error) {
 		return nil, err
 	}
 	if input.Seat < 1 || input.Seat > len(entry.Seats) {
-		return nil, errors.New("no such seat")
+		return nil, errors.New("no_seat: 這場沒有這個座位。")
 	}
 	job, err := a.job(&run)
 	if err != nil {
@@ -912,7 +1041,7 @@ func (a *Arena) turns(who Identity, input TurnsInput) ([]TurnReport, error) {
 	}
 	list := []TurnReport{}
 	for i, step := range entry.Steps {
-		if step.Seat != input.Seat || input.Step != 0 && input.Step != i+1 {
+		if step.Seat != input.Seat || input.Step != 0 && input.Step != i+1 || input.Step == 0 && i+1 < input.From {
 			continue
 		}
 		report := TurnReport{Step: step, Number: i + 1}
@@ -924,7 +1053,7 @@ func (a *Arena) turns(who Identity, input TurnsInput) ([]TurnReport, error) {
 		list = append(list, report)
 	}
 	if input.Step != 0 && len(list) == 0 {
-		return nil, errors.New("that step belongs to another seat")
+		return nil, errors.New("not_yours: 那一步是別人下的。不填 step，就會列出你自己的每一步。")
 	}
 	return list, nil
 }
@@ -932,7 +1061,7 @@ func (a *Arena) turns(who Identity, input TurnsInput) ([]TurnReport, error) {
 func (a *Arena) authored(who Identity, ref AvatarRef) error {
 	_, err := a.source(who, fmt.Sprintf("%s@%d", ref.ID, ref.Version))
 	if err != nil {
-		return errors.New("only the author of the script in that seat can read its turns")
+		return errors.New("not_yours: 只有坐在那個座位的作者能看。")
 	}
 	return nil
 }
@@ -999,7 +1128,8 @@ func (a *Arena) retry(who Identity, input RetryInput) (RetryResult, error) {
 	job.Retry = &Retry{Log: entry, Step: input.Step - 1, Avatar: len(job.Avatars) - 1}
 	result := RetryResult{Original: original}
 	if err := a.aside(job, &result.Retry); err != nil {
-		return RetryResult{}, err
+		log.Printf("retry of %s: %v", input.Match, err)
+		return RetryResult{}, errors.New("try_again: 這次重跑沒有成功，不是你的程式有問題。等一下再試。")
 	}
 	result.Changed = !sameJSON(original.Action, result.Retry.Action)
 	return result, nil
@@ -1048,9 +1178,12 @@ func (a *Arena) quickly(job *Job) ([]Log, error) {
 	return logs, err
 }
 
-// once plays a single match.
+// once plays a single match for the public.
 func (a *Arena) once(run *Run, pairing Pairing) (Log, error) {
 	job, err := a.job(run)
+	if err == nil {
+		err = a.cleared(run.Avatars, job.Sources)
+	}
 	if err != nil {
 		return Log{}, err
 	}

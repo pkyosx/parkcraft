@@ -34,20 +34,20 @@ const oval = (x: number, y: number, rx: number, ry: number) => `M${r1(x - rx)} $
 
 export type TableBaseProps = {
   /** 桌腳底部中央 */ x?: number; y?: number; scale?: number; state?: TableState; mode?: TimeOfDay; /** 秒數，燈泡輪流閃爍；不給就靜止 */ time?: number;
-  /** 亮燈 0~1；不給時比賽中是 1、剛比完 0.4、空桌 0 */ lit?: number; /** 桌號牌；false 不畫，不給就用設定集的桌號 */ number?: number | false; /** 剛比完的彩紙 */ confetti?: boolean; colors?: Partial<TableTheme>; idPrefix?: string;
+  /** 亮燈 0~1；不給時比賽中是 1、剛比完 0.4、空桌 0 */ lit?: number; /** 桌號牌；false 不畫，不給就用設定集的桌號 */ number?: number | false; /** 剛比完的彩紙 */ confetti?: boolean; /** 單獨匯出成 260×172 的圖時設 true：光暈收在圖框內，才不會被切成方形 */ boxed?: boolean; colors?: Partial<TableTheme>; idPrefix?: string;
 };
 const NUMBER = {lawn: 1, shade: 2, sea: 3, heart: 1, spade: 2, moon: 3};
 const litOf = (state: TableState, lit?: number) => clamp01(lit ?? (state === 'playing' ? 1 : state === 'finished' ? 0.4 : 0));
 
 /** 兩種桌子共用：影子、桌腳、桌面、燈泡、桌號、彩紙 */
-const Base: React.FC<TableBaseProps & {variant: keyof typeof TABLE_THEME; rx: number; ry: number; cy: number; art: (k: TableTheme, tone: (c: string) => string) => React.ReactNode; over?: React.ReactNode}> = ({x = 0, y = 0, scale = 1, state = 'empty', mode = 'day', time = 0, lit, number, confetti = true, colors, idPrefix, variant, rx, ry, cy, art, over}) => {
+const Base: React.FC<TableBaseProps & {variant: keyof typeof TABLE_THEME; rx: number; ry: number; cy: number; art: (k: TableTheme, tone: (c: string) => string) => React.ReactNode; over?: React.ReactNode}> = ({x = 0, y = 0, scale = 1, state = 'empty', mode = 'day', time = 0, lit, number, confetti = true, colors, idPrefix, variant, rx, ry, cy, art, over, boxed}) => {
   const id = useSvgId(idPrefix), L = litOf(state, lit), f = toFrame(time), [sc, sp] = TABLE_SHADE[mode], tone = (c: string) => mix(c, sc, sp * (1 - L * 0.75));
   const raw = {...TABLE_THEME[variant], ...colors}, k = Object.fromEntries(Object.entries(raw).map(([n, c]) => [n, tone(c)])) as TableTheme, big = rx > 100, num = number === undefined ? NUMBER[variant] : number;
   const n = big ? 28 : 22, twinkle = (i: number) => (time ? 0.72 + 0.28 * Math.sin(f / 7 + i * Math.PI) : 1), ring = {cy: cy + 2, rx: rx - 4, ry: ry - 3, pathLength: n, fill: 'none', strokeLinecap: 'round' as const};
   const px = big ? -66 : 0, py = big ? cy + ry * Math.sqrt(1 - (px / rx) ** 2) + 10 : -19;
   return (
     <g transform={`translate(${x} ${y}) scale(${scale})`}>
-      {L > 0 && <><defs><Glow id={`${id}-glow`} /></defs><ellipse cy={cy + 34} rx={rx * 1.75} ry={ry * 2} fill={`url(#${id}-glow)`} opacity={L * (mode === 'day' ? 0.75 : 0.95)} /></>}
+      {L > 0 && <><defs><Glow id={`${id}-glow`} /></defs><ellipse cy={cy + 34} rx={boxed ? 128 : rx * 1.75} ry={boxed ? Math.min(cy + 34 + 152, 20 - (cy + 34)) : ry * 2} fill={`url(#${id}-glow)`} opacity={L * (mode === 'day' ? 0.75 : 0.95)} /></>}
       <ellipse cy={-11} rx={rx * 0.86} ry={13} fill="#000" opacity={0.24} />
       {big ? <><path d={`M-78 ${cy + 40}L-84 -7M78 ${cy + 40}L84 -7`} stroke={k.leg} strokeWidth={13} strokeLinecap="round" /><path d={`M-22 ${cy + 40}H22L30 -7Q0 3 -30 -7Z`} fill={k.leg} /></> : <><path d="M-34 -9Q-30 -19 -14 -21V-44H14V-21Q30 -19 34 -9Q0 5 -34 -9Z" fill={k.leg} /><path d="M4 -44H14V-21Q30 -19 34 -9Q20 -2 4 -2Z" fill="#000" opacity={0.12} /></>}
       <path d={`M${-rx} ${cy}V${cy + 9}A${rx} ${ry} 0 0 0 ${rx} ${cy + 9}V${cy}Z`} fill={k.edge} />

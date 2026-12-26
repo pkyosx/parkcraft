@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -26,6 +27,15 @@ const (
 	keptCase     = "kept"
 
 	reviewNote = 200
+
+	// caseLife is how long a case is kept once everybody in it was let go.
+	caseLife = 90 * day
+
+	reasonGone = "案件已結束，理由已清除"
+
+	// Words that hurt others cost this long the first and the second time.
+	harmFirst  = day
+	harmSecond = 7 * day
 )
 
 type Party struct {
@@ -47,10 +57,14 @@ type Utterance struct {
 	To    string    `json:"to,omitempty"`
 	Text  string    `json:"text"`
 	Count int       `json:"count,omitempty"`
+	// ToPolice is set for a line that asked the police for help. Viewers never see it.
+	ToPolice bool `json:"to_police,omitempty"`
+	// Asking is whom somebody of the paper says it is talking to.
+	Asking string `json:"asking,omitempty"`
 }
 
-// Case is why somebody is in jail. It ends only when a person at the console lets
-// them go; no time and no restart does.
+// Case is why somebody is in jail. Without Until it ends only when a person at the
+// console lets them go; no time and no restart does.
 type Case struct {
 	ID      string `json:"id"`
 	Subject Party  `json:"subject"`
@@ -62,23 +76,32 @@ type Case struct {
 	// Origin tells how it came up: scan, report or rule. Who reported it is kept
 	// apart from the case.
 	Origin string `json:"origin"`
+	// Trial is the trial that ended in this case, if the court was open.
+	Trial  string `json:"trial,omitempty"`
 	Rule   string `json:"rule"`
 	Charge string `json:"charge"`
 	// Scan, Review and Reason are why each keeper passed it on, the judge last.
-	Scan     string      `json:"scan,omitempty"`
-	Review   string      `json:"review,omitempty"`
-	Reason   string      `json:"reason"`
-	Judge    string      `json:"judge"`
+	Scan   string `json:"scan,omitempty"`
+	Review string `json:"review,omitempty"`
+	Reason string `json:"reason"`
+	Judge  string `json:"judge"`
+	// Reported are all remarks that go with the case, chosen as evidence or not. Only
+	// cases from an owner have them.
+	Reported []string `json:"reported,omitempty"`
+	// Owner is true when Judge is a person at the console, not a keeper.
+	Owner    bool        `json:"owner,omitempty"`
 	Opened   time.Time   `json:"opened"`
 	Evidence []Utterance `json:"evidence"`
 	Status   string      `json:"status"`
-	Decided  time.Time   `json:"decided,omitzero"`
-	By       string      `json:"decided_by,omitempty"`
-	Note     string      `json:"note,omitempty"`
+	// Until is when it ends by itself. Nobody has to decide about such a case.
+	Until   time.Time `json:"until,omitzero"`
+	Decided time.Time `json:"decided,omitzero"`
+	By      string    `json:"decided_by,omitempty"`
+	Note    string    `json:"note,omitempty"`
 }
 
 var (
-	caseRules   = []string{"credentials", "override", "impersonation", "collusion", "intrusion"}
+	caseRules   = []string{credentialsRule, "override", "impersonation", "collusion", "intrusion", harmRule}
 	caseOrigins = []string{"scan", "report", "rule"}
 )
 
@@ -97,6 +120,8 @@ type casebook struct {
 	now   func() time.Time
 	// released is told after somebody was let go, while no lock is held.
 	released func(Case)
+	cleaned  time.Time
+	lapsing  time.Time
 
 	mu    sync.Mutex
 	state casesState
@@ -118,6 +143,8 @@ func (c Case) check() error {
 		return errors.New("a case needs a charge, a reason and a judge")
 	case !slices.Contains(caseRules, c.Rule):
 		return fmt.Errorf("the rule must be one of %s", strings.Join(caseRules, ", "))
+	case c.Rule == harmRule && c.Subject.Kind != humanKind:
+		return errors.New("only people can break the rule about words that hurt")
 	case !slices.Contains(caseOrigins, c.Origin):
 		return fmt.Errorf("the origin must be one of %s", strings.Join(caseOrigins, ", "))
 	case c.Kind == ownCase && len(c.Evidence) == 0:
@@ -159,7 +186,12 @@ func (b *casebook) open(own Case, reporters []Party, linked ...Case) ([]Case, er
 		if c.Opened.IsZero() {
 			c.Opened = b.now()
 		}
-		c.Opened = c.Opened.UTC()
+		if c.Opened = c.Opened.UTC(); !c.Until.IsZero() {
+			c.Until, c.Status = c.Until.UTC(), keptCase
+		}
+		if c.Owner {
+			c.Status, c.Decided, c.By = keptCase, c.Opened, c.Judge
+		}
 		filed = append(filed, c)
 	}
 	if len(reporters) > 0 {
@@ -175,6 +207,118 @@ func (b *casebook) open(own Case, reporters []Party, linked ...Case) ([]Case, er
 	return filed, nil
 }
 
+// tidy deletes old cases. Those with one cause stay together until the last one is
+// over, because the evidence is with the first.
+func (b *casebook) tidy(now time.Time) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.lapse(now)
+	if now.Sub(b.cleaned) < time.Hour {
+		return
+	}
+	b.cleaned = now
+	recent := map[string]bool{}
+	for _, c := range b.state.Cases {
+		if c.Status != releasedCase || now.Sub(c.Decided) < caseLife {
+			recent[cmp.Or(c.Cause, c.ID)] = true
+		}
+	}
+	state := b.state
+	state.Cases = slices.DeleteFunc(slices.Clone(state.Cases), func(c Case) bool { return !recent[cmp.Or(c.Cause, c.ID)] })
+	if len(state.Cases) == len(b.state.Cases) {
+		return
+	}
+	state.Reporters = maps.Clone(state.Reporters)
+	maps.DeleteFunc(state.Reporters, func(cause string, _ []Party) bool { return !recent[cause] })
+	// Unsaved, they stay and are tried again.
+	_ = b.save(state)
+}
+
+// hush drops the words that hurt and the nickname once the case is over: either may
+// give away something about whoever it was aimed at. So may what somebody said to get
+// credentials or private data, and any line that looks as if it has some in it.
+// Whoever judged may have quoted any of that, so the charge falls back to fixed words.
+func (c *Case) hush() {
+	c.Charge = fixedCharges[c.Rule]
+	for _, why := range []*string{&c.Scan, &c.Review, &c.Reason} {
+		if *why != "" {
+			*why = reasonGone
+		}
+	}
+	c.Evidence = slices.Clone(c.Evidence)
+	for i := range c.Evidence {
+		if u := &c.Evidence[i]; c.Rule == harmRule {
+			u.Text, u.From = "", ""
+		} else if c.Rule == credentialsRule || forbidden.MatchString(u.Text) {
+			u.Text = ""
+		}
+	}
+	if c.Rule == harmRule {
+		c.Subject.Name = nameless(c.Subject.ID)
+	}
+}
+
+// lapse closes the cases whose time is over. The lock is held.
+func (b *casebook) lapse(now time.Time) {
+	over := func(c Case) bool { return c.Status != releasedCase && !c.Until.IsZero() && !now.Before(c.Until) }
+	if now.Before(b.lapsing) || !slices.ContainsFunc(b.state.Cases, over) {
+		return
+	}
+	state := b.state
+	state.Cases = slices.Clone(state.Cases)
+	for i := range state.Cases {
+		if c := &state.Cases[i]; over(*c) {
+			c.Status, c.Decided, c.By, c.Note = releasedCase, c.Until, "", ""
+			c.hush()
+		}
+	}
+	if b.save(state) != nil {
+		b.lapsing = now.Add(time.Minute)
+	}
+}
+
+// sentence tells how long a viewer has to stay quiet for words that hurt; no time
+// at all means until a person lets them go. Words from before the last time do not
+// count, or old ones reported one by one would add up at once. Neither does a time
+// that a person ended early.
+func (b *casebook) sentence(own Case) (until time.Time, counts bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	times := 0
+	var last time.Time
+	for _, c := range b.state.Cases {
+		early := c.Status == releasedCase && c.By != "" && !c.Until.IsZero()
+		if c.Rule == harmRule && c.Subject.Kind == own.Subject.Kind && c.Subject.ID == own.Subject.ID && !early {
+			times++
+			if c.Opened.After(last) {
+				last = c.Opened
+			}
+		}
+	}
+	if !slices.ContainsFunc(own.Evidence, func(u Utterance) bool { return u.At.After(last) }) {
+		return time.Time{}, false
+	}
+	switch times {
+	case 0:
+		return b.now().Add(harmFirst), true
+	case 1:
+		return b.now().Add(harmSecond), true
+	}
+	return time.Time{}, true
+}
+
+// about finds the case that a remark or the name above it is evidence in.
+func (b *casebook) about(remark string) (Case, bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, c := range b.state.Cases {
+		if c.Subject.Kind == humanKind && (slices.Contains(c.Reported, remark) || slices.ContainsFunc(c.Evidence, func(u Utterance) bool { return u.ID == remark || u.ID == nameOf(remark) })) {
+			return c, true
+		}
+	}
+	return Case{}, false
+}
+
 func (b *casebook) reporters(id string) []Party {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -185,13 +329,29 @@ func (b *casebook) reporters(id string) []Party {
 func (b *casebook) held(kind, id string) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.state.held(kind, id)
+	_, held := b.state.holds(b.now(), kind, id)
+	return held
 }
 
-func (s casesState) held(kind, id string) bool {
-	return slices.ContainsFunc(s.Cases, func(c Case) bool {
-		return c.Subject.Kind == kind && c.Subject.ID == id && c.Status != releasedCase
-	})
+// holds answers the case that keeps somebody in jail the longest. It goes by the
+// time itself, so nobody stays longer because a file could not be saved.
+func (s casesState) holds(now time.Time, kind, id string) (longest Case, held bool) {
+	for _, c := range s.Cases {
+		if c.Subject.Kind != kind || c.Subject.ID != id || c.Status == releasedCase || !c.Until.IsZero() && !now.Before(c.Until) {
+			continue
+		}
+		if !held || c.Until.IsZero() || !longest.Until.IsZero() && c.Until.After(longest.Until) {
+			longest = c
+		}
+		held = true
+	}
+	return longest, held
+}
+
+func (b *casebook) holding(kind, id string) (Case, bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.state.holds(b.now(), kind, id)
 }
 
 // decide closes cases with a release or keeps the subjects in, all or none.
@@ -227,6 +387,9 @@ func (b *casebook) settle(ids []string, status, who, note string) (before, after
 		}
 		before = append(before, *c)
 		c.Status, c.Decided, c.By, c.Note = status, b.now().UTC(), who, note
+		if status == releasedCase {
+			c.hush()
+		}
 		after = append(after, *c)
 	}
 	if len(ids) == 0 {

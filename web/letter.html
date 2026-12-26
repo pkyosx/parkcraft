@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>給管理員的話 · 八爪樂園 ParkCraft</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/results.css">
+<link rel="stylesheet" href="/letter.css">
+<main class="layout">
+  <header class="masthead">
+    <a href="/" class="brand">八爪樂園 ParkCraft</a>
+    <nav aria-label="導覽"><a href="/">回大廳</a><a href="/privacy">隱私說明</a></nav>
+  </header>
+  <section class="results letter">
+    <h1>給管理員的話</h1>
+    <p data-notice="ai-helper-1">有問題、想申訴，或想要求刪除資料，都可以寫在這裡。這裡的信由樂園管理團隊處理，可能由 AI 助理協助，不會公開。</p>
+    <p id="help" hidden></p>
+    <form id="write" hidden>
+      <label for="text">你想說的話</label>
+      <textarea id="text" rows="6" aria-describedby="hints count"></textarea>
+      <p id="count"></p>
+      <ul id="hints">
+        <li>不用留姓名或信箱。請不要寫電話、地址這類個人資料，自己的和別人的都不要。</li>
+        <li>回覆會出現在這一頁，不會另外通知你，請過幾天再回來看。用同一個瀏覽器就看得到；清掉瀏覽器資料或換裝置，就要用取件碼。</li>
+        <li>和別人共用這台電腦的話，對方打開這一頁也看得到你寫的話。</li>
+        <li>送出時會記下你的 IP 和一個識別碼。<a href="/privacy">詳細說明</a></li>
+      </ul>
+      <button type="submit">送出</button>
+    </form>
+    <p id="closed" hidden>目前不收新的話。以前送出的，還是可以在這裡看回覆。</p>
+    <p id="message" role="status"></p>
+    <div id="code" hidden>
+      <h2>你的取件碼</h2>
+      <p><output id="secret"></output> <button id="copy" type="button">複製</button></p>
+      <p><strong>現在就記下來，離開這一頁就不會再顯示。</strong>有這組碼的人都看得到這則的內容和回覆，請不要給別人。</p>
+    </div>
+    <h2>你送出的話</h2>
+    <div id="letters" aria-live="polite"><p>讀取中…</p></div>
+    <h2>用取件碼查看</h2>
+    <form id="find">
+      <label for="typed">取件碼</label>
+      <input id="typed" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" required>
+      <button type="submit">查看</button>
+    </form>
+    <p id="missing" role="status"></p>
+    <div id="found"></div>
+  </section>
+</main>
+<script defer src="/letter.js"></script>
+</html>

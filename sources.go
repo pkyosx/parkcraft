@@ -37,7 +37,7 @@ type visit struct {
 }
 
 // source is where calls of the AI entrance come from: one IPv4 address, one
-// IPv6 /64 network, or the internal connection. Address is the latest full address.
+// IPv6 /64 network, or the internal tunnel. Address is the latest full address.
 type source struct {
 	ID       int               `json:"id"`
 	Address  string            `json:"address,omitempty"`
@@ -62,6 +62,8 @@ type sources struct {
 	now   func() time.Time
 	book  sourceBook
 	saved time.Time
+	// fresh is true while a new source is not on file, wherever it came in.
+	fresh bool
 }
 
 func loadSources(s *store, now func() time.Time) (*sources, error) {
@@ -77,8 +79,9 @@ func loadSources(s *store, now func() time.Time) (*sources, error) {
 
 type publicPort struct{}
 
-// fromPublicPort marks requests that the reverse proxy passed on. Nothing else may be
-// pointed at that port, because the address in its header is believed.
+// fromPublicPort marks requests that Tailscale or the tunnel to Cloudflare passed on.
+// Both put the address of the caller last in the header. Nothing else may be pointed
+// at that port, because this address is believed.
 func fromPublicPort(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		next.ServeHTTP(w, req.WithContext(context.WithValue(req.Context(), publicPort{}, true)))
@@ -127,7 +130,7 @@ func (l *sources) record(key, address, entrant string, refused bool) {
 		l.trim(now)
 		l.book.Next++
 		s = &source{ID: l.book.Next}
-		l.book.Sources[key] = s
+		l.book.Sources[key], l.fresh = s, true
 	}
 	s.Address, s.Last = address, now
 	hour := now.Unix() / 3600
@@ -172,10 +175,160 @@ func (l *sources) meet(key, address string) string {
 		l.trim(now)
 		l.book.Next++
 		s = &source{ID: l.book.Next}
-		l.book.Sources[key] = s
+		l.book.Sources[key], l.fresh = s, true
 	}
 	s.Address, s.Last = address, now
 	return s.mark()
+}
+
+// numbered answers the mark of a source that has called, once its number is on file.
+func (l *sources) numbered(key string) (string, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	s := l.book.Sources[key]
+	if s == nil {
+		return "", errNoSource
+	}
+	if l.fresh {
+		if err := l.save(); err != nil {
+			return "", err
+		}
+	}
+	return s.mark(), nil
+}
+
+// seenAt answers the players that have called from a source.
+func (l *sources) seenAt(key string) map[string]bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	seen := map[string]bool{}
+	if s := l.book.Sources[key]; s != nil {
+		for id := range s.Entrants {
+			seen[id] = true
+		}
+	}
+	return seen
+}
+
+// networks lists for each of some players the households they have signed up or called from.
+func (l *sources) networks(ids []string) map[string][]string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	from := map[string][]string{}
+	for key, s := range l.book.Sources {
+		for _, id := range ids {
+			if home := householdOf(key); s.Entrants[id] != nil && !slices.Contains(from[id], home) {
+				from[id] = append(from[id], home)
+			}
+		}
+	}
+	return from
+}
+
+// neighbours answers the entrants that have called from a source where this one has, too,
+// or from one in the same /48 of IPv6: one person often gets that many addresses.
+func (l *sources) neighbours(entrant string) []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	near := map[string]bool{}
+	for key, s := range l.book.Sources {
+		if key != internalSource && s.Entrants[entrant] != nil {
+			near[householdOf(key)] = true
+		}
+	}
+	seen := map[string]bool{}
+	for key, s := range l.book.Sources {
+		if key != internalSource && near[householdOf(key)] {
+			for id := range s.Entrants {
+				seen[id] = true
+			}
+		}
+	}
+	return slices.Collect(maps.Keys(seen))
+}
+
+// near answers who counts as the same source as an entrant: whoever shares any of the
+// places it has called from. Those without a known place count as one source.
+func (l *sources) near(id string) func(other string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	homes := map[string]bool{}
+	for key, s := range l.book.Sources {
+		if s.Entrants[id] != nil {
+			homes[householdOf(key)] = true
+		}
+	}
+	known, shares := map[string]bool{}, map[string]bool{id: true}
+	for key, s := range l.book.Sources {
+		for other := range s.Entrants {
+			known[other] = true
+			if homes[householdOf(key)] {
+				shares[other] = true
+			}
+		}
+	}
+	return func(other string) bool { return shares[other] || !known[id] && !known[other] }
+}
+
+// households are all that somebody has come from, each once.
+func (l *sources) households(entrant string) []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	seen := map[string]bool{}
+	for key, s := range l.book.Sources {
+		if key != internalSource && s.Entrants[entrant] != nil {
+			seen[householdOf(key)] = true
+		}
+	}
+	return slices.Collect(maps.Keys(seen))
+}
+
+func householdOf(key string) string {
+	network, err := netip.ParsePrefix(key)
+	if err != nil {
+		return key
+	}
+	return netip.PrefixFrom(network.Addr(), 48).Masked().String()
+}
+
+// home names the household behind a mark, or the mark itself once the source is forgotten.
+func (l *sources) home(mark string) string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for key, s := range l.book.Sources {
+		if s.mark() == mark {
+			return householdOf(key)
+		}
+	}
+	return mark
+}
+
+// homesByMark has the household for every mark.
+func (l *sources) homesByMark() map[string]string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	found := map[string]string{}
+	for key, s := range l.book.Sources {
+		found[s.mark()] = householdOf(key)
+	}
+	return found
+}
+
+func (l *sources) keep() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.save()
+}
+
+// secure puts the numbers of new sources on file. Whoever saves a mark calls this
+// first: a server that stops before would give the same number to somebody else.
+func (l *sources) secure() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !l.fresh {
+		return nil
+	}
+	return l.save()
 }
 
 // places puts the addresses to visits, as long as both are kept.
@@ -246,7 +399,7 @@ func (l *sources) save() error {
 	l.trim(l.now())
 	err := l.store.save(l.book, "sources")
 	if err == nil {
-		l.saved = l.now()
+		l.saved, l.fresh = l.now(), false
 	}
 	return err
 }
@@ -268,7 +421,7 @@ func (l *sources) flush() error {
 	return l.save()
 }
 
-// find takes any address of a source. The internal connection has none, so it can be
+// find takes any address of a source. The internal tunnel has none, so it can be
 // neither found nor blocked.
 func (l *sources) find(address string) (*source, error) {
 	ip, err := netip.ParseAddr(address)

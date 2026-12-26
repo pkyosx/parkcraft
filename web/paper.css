@@ -1,0 +1,36 @@
+.layout{max-width:50rem}
+.inside .masthead{display:none}
+h1{font-size:clamp(1.8rem,5vw,2.8rem);letter-spacing:-.03em;padding-top:1.4rem}
+h1:focus{outline:none}
+h3{margin:0}
+#paper{display:grid;gap:1.6rem;padding-block:1.2rem 1.6rem;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+#paper a:focus-visible,#paper summary:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.issue{background:#fffaf0;color:#231b1e;border-radius:.7rem;padding:clamp(1rem,4vw,2rem);box-shadow:0 10px 26px #0006;line-height:1.85}
+.issue .number,.issue .by,.issue .corrected{color:#5e4b55;font-size:.92rem}
+.issue h2{font-size:clamp(1.45rem,4.5vw,2rem);line-height:1.35;margin:.3rem 0 .5rem}
+.issue .point{color:#4b2f6e;font-weight:700;font-size:1.1rem;line-height:1.65;margin-bottom:.7rem}
+.issue .by{display:flex;flex-wrap:wrap;gap:0 1.2rem;padding-bottom:.8rem;border-bottom:1px dashed #cbb9a8}
+.issue .by span{min-width:0}
+.issue .video{position:relative;display:block;width:100%;aspect-ratio:16/9;margin-top:1.1rem;padding:0;border:0;border-radius:.35rem;overflow:hidden;background:#4b2f6e}
+.issue .video :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.issue .video video{object-fit:contain}
+.issue .video:focus-visible{outline:3px solid #6d4590}
+.issue .video span{position:absolute;inset:0;margin:auto;display:grid;place-items:center;width:4rem;height:4rem;padding-left:.3rem;border-radius:50%;background:#17143acc;color:#fff;font-size:1.6rem}
+.body p{margin-top:1.1rem;font-size:1.06rem}
+.issue .replays{display:flex;flex-wrap:wrap;gap:.2rem 1.2rem;margin-top:1.1rem}
+.issue .replays a{color:#6d4590;padding:.5rem 0}
+.comment{margin-top:1.4rem;padding-top:1rem;border-top:1px dashed #cbb9a8}
+.comment h3,.others h3{font-size:1rem}
+.others{margin-top:1.4rem;padding-top:1rem;border-top:1px dashed #cbb9a8}
+.others details{border-bottom:1px solid #e4d8c8}
+.others summary{cursor:pointer;padding:.65rem 0;line-height:1.6}
+.others summary small{color:#5e4b55;margin-left:.7rem;font-size:.88rem}
+.others details p{padding:0 0 .9rem 1.1rem}
+.older{display:block;padding:1.1rem 1.4rem;border-radius:1rem;background:#1f1b47}
+.older h2{font-size:1.15rem}
+.older ul{list-style:none;margin:.3rem 0 0;padding:0}
+.older a{white-space:normal;display:flex;flex-wrap:wrap;justify-content:space-between;gap:.1rem 1.2rem;padding:.7rem 0;border-radius:0;color:var(--mint);line-height:1.5}
+.older a>span{min-width:0}
+.older time{color:var(--dim)}
+.message{padding:1rem 0;font-size:1.1rem}
+.ending{color:var(--dim);line-height:1.6}

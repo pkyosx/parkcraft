@@ -1,0 +1,371 @@
+#!/bin/bash
+# Look after the park on this machine. Run as root.
+#
+#   octopark status [--json]
+#   octopark password                         set the owner's password for the console, in a terminal
+#   octopark backup
+#   octopark restore <file>
+#   octopark update [--check [--json]] [--from <folder or https address>]
+#   octopark rollback                         change to the version before; the data stays
+#   octopark uninstall                        the data goes to /var/backups/octopark
+#   octopark auto-update on|off|status [--json]
+#   octopark staff ...                        AIs that work for the park
+#
+#   octopark site [--name <name>] [--operator <who>] [--contact <how>] [--care-line <number>] [--care-emergency <number>]
+#   octopark quiz <file>                      the questions for AIs from outside
+#   octopark publish <https address>          check the proxy, then let AIs in at this address; --off ends it
+#
+#   octopark switches [--json]                what is open and what is closed
+#   octopark open <id>, octopark close <id>
+#   octopark settings [--json]                numbers that can be changed
+#   octopark set <id> <number>
+#   octopark notice '<text>' [--hours <n>], octopark notice --withdraw
+#   octopark fireworks
+#   octopark emergency                        close all that has to do with people and AIs from outside
+#   octopark console <path> ['<JSON>']        anything else the console can do: read, or with JSON change
+#   octopark tool <name> '<JSON>'             call a tool of the park's authors
+#
+# It ends with 0 if all went well, and otherwise with: 1 something else, 2 not a command,
+# 10 there is a new version, 20 not reached, 21 not the right package, 22 no way back from it,
+# 23 it did not pass and the version before is in place, 24 the park is off, 25 another change
+# is going on, 26 older than what is here.
+set -euo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C.UTF-8
+umask 022
+park=/opt/octopark
+etc=/etc/octopark
+backups=/var/backups/octopark
+state=/var/lib/octopark-update
+releases=https://github.com/pkyosx/parkcraft/releases
+MOST_LIST=65536
+MOST_PACKAGE=209715200
+
+fail() { # <code> <what to say>
+	echo "$2" >&2
+	exit "$1"
+}
+
+field() { # <file> <name>: a value of a JSON file, or nothing
+	python3 -I -c '
+import json, sys
+try:
+    value = json.load(open(sys.argv[1])).get(sys.argv[2])
+except (OSError, ValueError, AttributeError):
+    value = None
+if value is not None:
+    print(value)' "$1" "$2"
+}
+
+version_at() { # current or previous
+	[ ! -L "$park/$1" ] || field "$park/$1/park.json" version
+}
+
+alone() {
+	exec 8>/run/octopark-manage.lock
+	flock -n 8 || fail 25 '另一個更新、退回或還原正在進行，請稍後再試。'
+}
+
+page() {
+	curl -fs -o /dev/null --max-time 10 "http://$(sed -n 's/^LISTEN=//p' "$etc/server.env")/"
+}
+
+remember() { # <code> <version>: the result of the last update, for status
+	install -d -m 700 "$state"
+	printf '{"at":"%s","code":%d,"version":"%s"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" >"$state/last.json.new"
+	mv "$state/last.json.new" "$state/last.json"
+}
+
+# What switch.sh and install.sh answer, in the codes of this command.
+translated() {
+	case $1 in
+	0) echo 0 ;;
+	3) echo 23 ;;
+	4) echo 24 ;;
+	5) echo 25 ;;
+	*) echo 1 ;;
+	esac
+}
+
+show_status() {
+	local shown=no
+	[ "$*" = '' ] || [ "$*" = --json ] || fail 2 '用法：octopark status [--json]'
+	! page || shown=yes
+	python3 -I - "${1:-}" "$(version_at current)" "$(version_at previous)" "$(systemctl is-active octopark.service || true)" "$shown" "$etc/last-backup.json" "$state/last.json" <<-'PY'
+		import json, sys
+
+		how, current, previous, active, shown, backup, last = sys.argv[1:]
+
+		def read(path):
+		    try:
+		        return json.load(open(path))
+		    except (OSError, ValueError):
+		        return None
+
+		update = read(last)
+		answer = {
+		    "version": current or None, "previous": previous or None, "running": active == "active", "page": shown == "yes",
+		    "last_backup": (read(backup) or {}).get("time"), "last_update": update,
+		}
+		if how == "--json":
+		    print(json.dumps(answer, ensure_ascii=False))
+		    sys.exit()
+		results = {0: "成功", 20: "下載失敗", 21: "安裝包不對，沒有換", 23: "新版沒有通過檢查，已退回上一版", 24: "失敗，樂園停著"}
+		print("版本      ", current or "沒有安裝")
+		print("上一版    ", previous or "沒有")
+		print("狀態      ", "執行中" if answer["running"] else "停著。執行 systemctl start octopark，再看 journalctl -u octopark")
+		print("首頁      ", "正常" if answer["page"] else "打不開")
+		print("上次備份  ", answer["last_backup"] or "還沒有")
+		if update:
+		    print("上次更新  ", update["at"], update["version"], results.get(update["code"], "失敗"))
+	PY
+}
+
+set_password() {
+	local first second
+	{ : </dev/tty; } 2>/dev/null || fail 1 '密碼要由主人自己在終端機輸入：sudo octopark password'
+	while :; do
+		IFS= read -rsp '後台的新密碼（至少 8 個字）：' first </dev/tty && echo >/dev/tty
+		[ "${#first}" -ge 8 ] || { echo '太短了，請重新輸入。' >/dev/tty; continue; }
+		IFS= read -rsp '再輸入一次：' second </dev/tty && echo >/dev/tty
+		[ "$first" != "$second" ] || break
+		echo '兩次輸入不同，請重新輸入。' >/dev/tty
+	done
+	# Through the input, so it never shows in a list of processes.
+	printf '%s\n' "$first" | "$park/resort" -set-admin-password -admin-password "$etc/admin.json"
+	chown octopark:octopark "$etc/admin.json"
+	echo '密碼已設定，之前的登入都失效。'
+}
+
+# fetch copies one file of a release into a folder that only root can enter. The program that
+# talks to the network has no rights and only hands over the content, so what is compared
+# afterwards is what gets used.
+fetch() { # <from> <name> <most bytes> <folder>
+	local size
+	case $1 in
+	https://*)
+		setpriv --reuid nobody --regid nogroup --clear-groups --no-new-privs --inh-caps=-all \
+			curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 900 --retry 2 "$1/$2" 2>/dev/null |
+			head -c "$(($3 + 1))" >"$4/$2" || return 1
+		;;
+	*)
+		[ -f "$1/$2" ] && head -c "$(($3 + 1))" -- "$1/$2" >"$4/$2" || return 1
+		;;
+	esac
+	size=$(stat -c %s "$4/$2")
+	[ "$size" -gt 0 ] && [ "$size" -le "$3" ]
+}
+
+processor() {
+	case $(uname -m) in
+	x86_64) echo amd64 ;;
+	aarch64) echo arm64 ;;
+	esac
+}
+
+older() { # <one> <other>: is the first version older than the second?
+	[ "$1" != "$2" ] && [ "$(printf '%s\n' "$1" "$2" | sort -V | head -1)" = "$1" ]
+}
+
+update() {
+	local check=no json=no from= list_from package_from current sum package version folder new code=0
+	while [ $# -gt 0 ]; do
+		case $1 in
+		--check) check=yes ;;
+		--json) json=yes ;;
+		--from)
+			from=${2:-}
+			[ -n "$from" ] || fail 2 '--from 後面要有資料夾或 https 網址。'
+			shift
+			;;
+		*) fail 2 "update 沒有 $1 這個參數。" ;;
+		esac
+		shift
+	done
+	if [ -n "$from" ]; then
+		[[ $from == https://* ]] || from=$(realpath -e -- "$from" 2>/dev/null) || fail 20 '找不到這個資料夾；網址只接受 https。'
+	fi
+	alone
+	current=$(version_at current)
+	[ -n "$current" ] || fail 1 '樂園沒有裝好，請重新安裝。'
+	install -d -m 700 "$state"
+	folder=$(mktemp -d "$state/get-XXXXXX")
+	# shellcheck disable=SC2064
+	trap "rm -rf -- '$folder'" EXIT
+	list_from=${from:-$releases/latest/download}
+	fetch "$list_from" checksums.txt $MOST_LIST "$folder" || fail 20 '拿不到新版的清單，可能是連不上。這不代表已經是最新版，請稍後再試。'
+	read -r sum package < <(grep -xE "[0-9a-f]{64}  parkcraft-v[0-9]+(\.[0-9]+){1,3}-linux-$(processor)\.tar\.gz" "$folder/checksums.txt") || fail 21 '新版的清單裡沒有這台電腦能用的安裝包，沒有改變任何東西。'
+	version=${package#parkcraft-}
+	version=${version%-linux-*}
+	new=yes
+	[ "$version" != "$current" ] || new=no
+	if older "$version" "$current"; then
+		fail 26 "這裡的版本是 $version，比現在的 $current 舊，沒有換。要退回上一版，執行 octopark rollback。"
+	fi
+	if [ $check = yes ]; then
+		if [ $json = yes ]; then
+			printf '{"current":"%s","latest":"%s","available":%s}\n' "$current" "$version" "$([ $new = yes ] && echo true || echo false)"
+		elif [ $new = yes ]; then
+			echo "有新版 $version，現在是 $current。執行 octopark update 就會更新。"
+		else
+			echo "已經是最新版 $current。"
+		fi
+		[ $new = no ] || exit 10
+		return
+	fi
+	[ $new = yes ] || { echo "已經是最新版 $current。"; return; }
+
+	echo "下載 $version……"
+	# Not from "latest" again: that may be another version by now.
+	package_from=${from:-$releases/download/$version}
+	fetch "$package_from" "$package" $MOST_PACKAGE "$folder" || { remember 20 "$version"; fail 20 '下載失敗，沒有改變任何東西，請稍後再試。'; }
+	[ "$(sha256sum <"$folder/$package" | cut -d' ' -f1)" = "$sum" ] || { remember 21 "$version"; fail 21 '下載的檔案和清單上的核對碼不同，沒有改變任何東西。'; }
+	python3 -I "$park/tools/unpack.py" "$folder/$package" "$folder/new" && [ "$(field "$folder/new/park.json" version)" = "$version" ] ||
+		{ remember 21 "$version"; fail 21 '安裝包的內容不對，沒有改變任何東西。'; }
+	[ "$(field "$folder/new/park.json" data_format)" -le "$(field "$park/current/park.json" reads_format)" ] ||
+		{ remember 22 "$version"; fail 22 "$version 會用現在這版讀不懂的格式存資料，換上去就退不回來，所以沒有換。請先看新版的說明。"; }
+	echo '備份……'
+	"$park/tools/backup.sh" "$backups" >/dev/null || fail 1 '備份失敗，沒有更新。請看 /var/backups 還有沒有空間。'
+	echo '換版，樂園會停一下……'
+	"$folder/new/deploy/linux/install.sh" "$folder/new" || code=$(translated $?)
+	remember "$code" "$version"
+	case $code in
+	0) staff_again && tidy && echo "已更新到 $version。要退回 $current，執行 octopark rollback。" ;;
+	23) fail 23 "$version 沒有通過檢查，已經退回 $current，資料也回到更新前。" ;;
+	24) fail 24 "$version 沒有通過檢查，$current 也起不來，樂園停著。請看 journalctl -u octopark。" ;;
+	25) fail 25 '另一個換版正在進行，請稍後再試。' ;;
+	*) fail 1 "沒有更新成功，現在是 $(version_at current)。" ;;
+	esac
+}
+
+# Staff at work still run the program of the version before.
+staff_again() {
+	systemctl try-restart 'octopark-staff@*.service' || echo '員工沒有重新啟動，請看 octopark staff list。' >&2
+}
+
+# Only the version in place and the one before are kept.
+tidy() {
+	local one kept
+	kept=" $(basename "$(readlink "$park/current")") $(basename "$(readlink "$park/previous" || true)") "
+	for one in "$park/versions"/*; do
+		[[ $kept == *" $(basename "$one") "* ]] || rm -rf -- "$one"
+	done
+}
+
+rollback() {
+	local before now code=0
+	alone
+	before=$(version_at previous) now=$(version_at current)
+	[ -n "$before" ] || fail 1 '沒有上一版可以退回。'
+	"$park/tools/backup.sh" "$backups" >/dev/null || fail 1 '備份失敗，沒有退回。請看 /var/backups 還有沒有空間。'
+	"$park/tools/switch.sh" back || code=$(translated $?)
+	case $code in
+	0) staff_again && echo "已退回 $before，資料保留。" ;;
+	23) fail 23 "$before 沒有通過檢查，還是用 $now。可能是資料已經換成它讀不懂的格式。" ;;
+	24) fail 24 '兩個版本都起不來，樂園停著。請看 journalctl -u octopark。' ;;
+	*) fail "$code" '沒有退回。' ;;
+	esac
+}
+
+# The files of the park are touched by the account they belong to: a link among them must
+# not lead root to anything else.
+restore() {
+	local file=${1:-} as part
+	[ -n "$file" ] || fail 2 '用法：octopark restore <備份檔>'
+	file=$(realpath -e -- "$file") || fail 1 "找不到這個備份檔。備份在 $backups。"
+	alone
+	as=(setpriv --reuid octopark --regid octopark --clear-groups --no-new-privs --inh-caps=-all)
+	part=$(mktemp -d "$park/.restore-XXXXXX")
+	chown octopark:octopark "$part"
+	# shellcheck disable=SC2064
+	trap "rm -rf -- '$part'" EXIT
+	"${as[@]}" tar xz -C "$part" --no-same-owner --no-same-permissions <"$file" 2>/dev/null && [ -d "$part/data" ] && [ ! -L "$part/data" ] ||
+		fail 1 '這個檔案不是樂園的備份，沒有改變任何東西。'
+	echo "先備份現況：$("$park/tools/backup.sh" "$backups")"
+	systemctl stop octopark.service
+	rm -rf /opt/octopark/data.before
+	mv -T "$park/data" "$park/data.before"
+	mv -T "$part/data" "$park/data"
+	chmod 700 "$park/data"
+	if systemctl start octopark.service && healthy; then
+		echo "已還原。原本的資料在 $park/data.before，確定不用了請刪掉：裡面可能有觀眾的個人資料。"
+		return
+	fi
+	systemctl stop octopark.service || true
+	systemctl reset-failed octopark.service || true
+	rm -rf /opt/octopark/data
+	mv -T "$park/data.before" "$park/data"
+	systemctl start octopark.service && healthy || fail 24 '還原失敗，原本的資料已經放回去，但樂園起不來。請看 journalctl -u octopark。'
+	fail 1 '用這份備份起不來，已經換回原本的資料。'
+}
+
+healthy() {
+	local _
+	for _ in $(seq 20); do
+		"$park/current/deploy/linux/check-server.sh" >/dev/null 2>&1 && page && return
+		sleep 1
+	done
+	return 1
+}
+
+uninstall() {
+	local kept unit account
+	alone
+	for unit in octopark-auto-update.timer octopark-auto-update.service octopark-staff@police.service octopark-staff@reviewer.service \
+		octopark.service octopark-script.socket octopark-firewall.service octopark-recover.service; do
+		systemctl disable --now --quiet "$unit" 2>/dev/null || true
+	done
+	systemctl stop 'octopark-staff@*.service' 'octopark-script@*.service' octopark.slice 2>/dev/null || true
+	nft delete table inet octopark 2>/dev/null || true
+	kept=$backups/removed-$(date +%Y%m%d-%H%M%S)
+	install -d -m 700 "$backups" "$kept"
+	[ ! -d "$park/data" ] || mv -T "$park/data" "$kept/data"
+	# The credentials are of no use any more, except for the settings a new park may want.
+	for unit in server.env site.env quiz.json; do
+		[ ! -e "$etc/$unit" ] || mv "$etc/$unit" "$kept/$unit"
+	done
+	cd /etc/systemd/system
+	rm -f -- octopark.slice octopark.service octopark-firewall.service octopark-recover.service octopark-script.socket octopark-script@.service \
+		octopark-auto-update.service octopark-auto-update.timer octopark-staff@.service \
+		octopark.service.d/zzzz-server-isolation.conf octopark-script@.service.d/zzzz-isolation.conf
+	rmdir --ignore-fail-on-non-empty octopark.service.d octopark-script@.service.d 2>/dev/null || true
+	systemctl daemon-reload
+	rm -f -- /usr/local/bin/octopark
+	rm -rf /opt/octopark /etc/octopark /var/lib/octopark-update /var/lib/octopark-auto-update /var/lib/octopark-staff /run/octopark
+	for account in octopark octopark-script octopark-police octopark-reviewer; do
+		userdel "$account" 2>/dev/null || true
+	done
+	echo "樂園已移除。資料在 $kept，裡面有觀眾的資料，不需要時請刪掉。"
+}
+
+part() { # <program in the version> <what it is> <arguments...>
+	local program=$park/current/$1
+	[ -x "$program" ] || fail 1 "這一版還不支援$2。"
+	shift 2
+	exec "$program" "$@"
+}
+
+[ $# -gt 0 ] || { sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//;p}' "$0"; exit 2; }
+command=$1
+shift
+case $command in
+status | password | backup | restore | update | rollback | uninstall | auto-update | staff | site | quiz | publish | switches | open | close | settings | set | notice | fireworks | emergency | console | tool) ;;
+*) fail 2 "沒有 $command 這個指令。執行 octopark 看有哪些。" ;;
+esac
+[ "$(id -u)" = 0 ] || fail 1 "請用 sudo octopark $command 執行。"
+[ -L "$park/current" ] || [ "$command" = uninstall ] || fail 24 '樂園沒有裝好。執行安裝指令，或看 journalctl -u octopark。'
+case $command in
+status) show_status "$@" ;;
+password) set_password ;;
+backup) "$park/tools/backup.sh" "$backups" ;;
+restore) restore "$@" ;;
+update) update "$@" ;;
+rollback) rollback ;;
+uninstall) uninstall ;;
+auto-update) part updater/octopark-auto-update 自動更新 "$@" ;;
+staff) part staff/octopark-staff 員工 "$@" ;;
+site | quiz | publish)
+	alone
+	exec python3 -I "$park/current/deploy/linux/configure.py" "$command" "$@"
+	;;
+*) exec python3 -I "$park/current/deploy/linux/operate.py" "$command" "$@" ;;
+esac

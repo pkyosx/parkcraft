@@ -26,4 +26,8 @@ expect 'the second list of programs is hidden' refused cat /dev/.lxc/proc/1/cmdl
 expect 'the system is read-only' grep -qE '^[0-9]+ [0-9]+ [^ ]+ [^ ]+ / ro[, ]' "/proc/$pid/mountinfo"
 expect 'no more rights can be gained' grep -q '^NoNewPrivs:[[:space:]]*1$' "/proc/$pid/status"
 expect 'it has no rights of root' grep -q '^CapBnd:[[:space:]]*0*$' "/proc/$pid/status"
+kept_in() { nft list chain inet octopark output | grep 'skuid.*reject' | grep -qw "$(id -u "$1")"; }
+for account in octopark octopark-script; do
+	expect "the firewall keeps $account from connecting out" kept_in "$account"
+done
 exit $problems

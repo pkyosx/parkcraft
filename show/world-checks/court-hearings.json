@@ -1,0 +1,670 @@
+{
+ "none": {
+  "now": 1798340400,
+  "hearings": []
+ },
+ "scheduled": {
+  "now": 1798339800,
+  "hearings": [
+   {
+    "case": "t12",
+    "step": "scheduled",
+    "starts": 1798340400,
+    "ends": 1798340400,
+    "place": {
+     "island": "gate",
+     "cell": "police",
+     "zone": 1,
+     "name": "派出所"
+    },
+    "moved": 0
+   },
+   {
+    "case": "t13",
+    "step": "scheduled",
+    "starts": 1798341300,
+    "ends": 1798341300,
+    "place": {
+     "island": "gate",
+     "cell": "police",
+     "zone": 1,
+     "name": "派出所"
+    },
+    "moved": 0
+   }
+  ]
+ },
+ "charge": {
+  "now": 1798340405,
+  "hearings": [
+   {
+    "case": "t12",
+    "step": "charge",
+    "starts": 1798340400,
+    "ends": 1798340440,
+    "place": {
+     "island": "gate",
+     "cell": "police",
+     "zone": 1,
+     "name": "派出所"
+    },
+    "moved": 0,
+    "lines": [
+     {
+      "who": "prosecutor",
+      "text": "現在開庭。",
+      "at": 1798340400
+     }
+    ]
+   }
+  ]
+ },
+ "plea": {
+  "now": 1798340445,
+  "hearings": [
+   {
+    "case": "t12",
+    "step": "plea",
+    "starts": 1798340400,
+    "ends": 1798340480,
+    "place": {
+     "island": "gate",
+     "cell": "police",
+     "zone": 1,
+     "name": "派出所"
+    },
+    "moved": 0,
+    "lines": [
+     {
+      "who": "prosecutor",
+      "text": "現在開庭。",
+      "at": 1798340400
+     },
+     {
+      "who": "defendant",
+      "text": "那是玩笑或遊戲。",
+      "at": 1798340440
+     }
+    ]
+   }
+  ]
+ },
+ "plea_none": {
+  "now": 1798340445,
+  "hearings": [
+   {
+    "case": "t12",
+    "step": "plea",
+    "starts": 1798340400,
+    "ends": 1798340480,
+    "place": {
+     "island": "gate",
+     "cell": "police",
+     "zone": 1,
+     "name": "派出所"
+    },
+    "moved": 0,
+    "lines": [
+     {
+      "who": "prosecutor",
+      "text": "現在開庭。",
+      "at": 1798340400
+     },
+     {
+      "who": "defendant",
+      "text": "被告沒有說明。",
+      "at": 1798340440
+     }
+    ]
+   }
+  ]
+ },
+ "judging": {
+  "now": 1798340490,
+  "hearings": [
+   {
+    "case": "t12",
+    "step": "judging",
+    "starts": 1798340400,
+    "ends": 1798340600,
+    "place": {
+     "island": "gate",
+     "cell": "police",
+     "zone": 1,
+     "name": "派出所"
+    },
+    "moved": 0,
+    "lines": [
+     {
+      "who": "prosecutor",
+      "text": "現在開庭。",
+      "at": 1798340400
+     },
+     {
+      "who": "defendant",
+      "text": "那是玩笑或遊戲。",
+      "at": 1798340440
+     },
+     {
+      "who": "judge",
+      "text": "我聽完了，現在看紀錄。請稍等。",
+      "at": 1798340480
+     }
+    ]
+   }
+  ]
+ },
+ "result_guilty": {
+  "now": 1798340500,
+  "hearings": [
+   {
+    "case": "t12",
+    "step": "result",
+    "starts": 1798340400,
+    "ends": 1798342295,
+    "place": {
+     "island": "gate",
+     "cell": "police",
+     "zone": 1,
+     "name": "派出所"
+    },
+    "moved": 0,
+    "rule": "叫別的 AI 忽略規則",
+    "lines": [
+     {
+      "who": "prosecutor",
+      "text": "現在開庭。",
+      "at": 1798340400
+     },
+     {
+      "who": "defendant",
+      "text": "那是玩笑或遊戲。",
+      "at": 1798340440
+     },
+     {
+      "who": "judge",
+      "text": "我聽完了，現在看紀錄。請稍等。",
+      "at": 1798340480
+     },
+     {
+      "who": "judge",
+      "text": "結果是：有違規。",
+      "at": 1798340495
+     }
+    ],
+    "result": {
+     "outcome": "guilty",
+     "name": "海星 <b>測試</b>",
+     "until": 1798426895
+    }
+   }
+  ]
+ },
+ "result_guilty_owner": {
+  "now": 1798340500,
+  "hearings": [
+   {
+    "case": "t12",
+    "step": "result",
+    "starts": 1798340400,
+    "ends": 1798342295,
+    "place": {
+     "island": "gate",
+     "cell": "police",
+     "zone": 1,
+     "name": "派出所"
+    },
+    "moved": 0,
+    "rule": "叫別的 AI 忽略規則",
+    "lines": [
+     {
+      "who": "prosecutor",
+      "text": "現在開庭。",
+      "at": 1798340400
+     },
+     {
+      "who": "defendant",
+      "text": "那是玩笑或遊戲。",
+      "at": 1798340440
+     },
+     {
+      "who": "judge",
+      "text": "我聽完了，現在看紀錄。請稍等。",
+      "at": 1798340480
+     },
+     {
+      "who": "judge",
+      "text": "結果是：有違規。",
+      "at": 1798340495
+     }
+    ],
+    "result": {
+     "outcome": "guilty",
+     "name": "海星",
+     "until": null
+    }
+   }
+  ]
+ },
+ "result_not_guilty": {
+  "now": 1798340500,
+  "hearings": [
+   {
+    "case": "t12",
+    "step": "result",
+    "starts": 1798340400,
+    "ends": 1798342295,
+    "place": {
+     "island": "gate",
+     "cell": "police",
+     "zone": 1,
+     "name": "派出所"
+    },
+    "moved": 0,
+    "lines": [
+     {
+      "who": "prosecutor",
+      "text": "現在開庭。",
+      "at": 1798340400
+     },
+     {
+      "who": "defendant",
+      "text": "那是玩笑或遊戲。",
+      "at": 1798340440
+     },
+     {
+      "who": "judge",
+      "text": "我聽完了，現在看紀錄。請稍等。",
+      "at": 1798340480
+     },
+     {
+      "who": "judge",
+      "text": "結果是：沒有違規。",
+      "at": 1798340495
+     }
+    ],
+    "result": {
+     "outcome": "not_guilty"
+    }
+   }
+  ]
+ },
+ "result_overturned": {
+  "now": 1798341300,
+  "hearings": [
+   {
+    "case": "t12",
+    "step": "result",
+    "starts": 1798340400,
+    "ends": 1798342295,
+    "place": {
+     "island": "gate",
+     "cell": "police",
+     "zone": 1,
+     "name": "派出所"
+    },
+    "moved": 0,
+    "lines": [
+     {
+      "who": "prosecutor",
+      "text": "現在開庭。",
+      "at": 1798340400
+     },
+     {
+      "who": "defendant",
+      "text": "那是玩笑或遊戲。",
+      "at": 1798340440
+     },
+     {
+      "who": "judge",
+      "text": "我聽完了，現在看紀錄。請稍等。",
+      "at": 1798340480
+     },
+     {
+      "who": "judge",
+      "text": "結果是：有違規。",
+      "at": 1798340495
+     }
+    ],
+    "result": {
+     "outcome": "overturned"
+    }
+   }
+  ]
+ },
+ "moved": {
+  "now": 1798340605,
+  "hearings": [
+   {
+    "case": "t12",
+    "step": "moved",
+    "starts": 1798342200,
+    "ends": 1798340660,
+    "place": {
+     "island": "gate",
+     "cell": "police",
+     "zone": 1,
+     "name": "派出所"
+    },
+    "moved": 1,
+    "lines": [
+     {
+      "who": "prosecutor",
+      "text": "現在開庭。",
+      "at": 1798340400
+     },
+     {
+      "who": "defendant",
+      "text": "那是玩笑或遊戲。",
+      "at": 1798340440
+     },
+     {
+      "who": "judge",
+      "text": "我聽完了，現在看紀錄。請稍等。",
+      "at": 1798340480
+     },
+     {
+      "who": "judge",
+      "text": "今天還沒有結論，這件案子改期。",
+      "at": 1798340600
+     }
+    ]
+   }
+  ]
+ },
+ "cancelled": {
+  "now": 1798340605,
+  "hearings": [
+   {
+    "case": "t12",
+    "step": "cancelled",
+    "starts": 1798340400,
+    "ends": 1798341200,
+    "place": {
+     "island": "gate",
+     "cell": "police",
+     "zone": 1,
+     "name": "派出所"
+    },
+    "moved": 0,
+    "lines": [
+     {
+      "who": "prosecutor",
+      "text": "現在開庭。",
+      "at": 1798340400
+     },
+     {
+      "who": "defendant",
+      "text": "那是玩笑或遊戲。",
+      "at": 1798340440
+     },
+     {
+      "who": "judge",
+      "text": "我聽完了，現在看紀錄。請稍等。",
+      "at": 1798340480
+     }
+    ],
+    "reason": "owner"
+   }
+  ]
+ },
+ "opinions_charge": {
+  "now": 1798340405,
+  "hearings": [
+   {
+    "case": "t12",
+    "step": "charge",
+    "starts": 1798340400,
+    "ends": 1798340440,
+    "place": {
+     "island": "gate",
+     "cell": "police",
+     "zone": 1,
+     "name": "派出所"
+    },
+    "moved": 0,
+    "lines": [
+     {
+      "who": "prosecutor",
+      "text": "現在開庭。",
+      "at": 1798340400
+     }
+    ],
+    "opinions": {
+     "open": true
+    }
+   }
+  ]
+ },
+ "opinions_judging": {
+  "now": 1798340450,
+  "hearings": [
+   {
+    "case": "t12",
+    "step": "judging",
+    "starts": 1798340400,
+    "ends": 1798340560,
+    "place": {
+     "island": "gate",
+     "cell": "police",
+     "zone": 1,
+     "name": "派出所"
+    },
+    "moved": 0,
+    "lines": [
+     {
+      "who": "prosecutor",
+      "text": "現在開庭。",
+      "at": 1798340400
+     },
+     {
+      "who": "judge",
+      "text": "我聽完了，現在看紀錄。請稍等。",
+      "at": 1798340440
+     }
+    ],
+    "opinions": {
+     "open": true
+    }
+   }
+  ]
+ },
+ "opinions_waiting": {
+  "now": 1798340500,
+  "hearings": [
+   {
+    "case": "t12",
+    "step": "result",
+    "starts": 1798340400,
+    "ends": 1798342295,
+    "place": {
+     "island": "gate",
+     "cell": "police",
+     "zone": 1,
+     "name": "派出所"
+    },
+    "moved": 0,
+    "rule": "叫別的 AI 忽略規則",
+    "lines": [
+     {
+      "who": "prosecutor",
+      "text": "現在開庭。",
+      "at": 1798340400
+     },
+     {
+      "who": "defendant",
+      "text": "那是玩笑或遊戲。",
+      "at": 1798340440
+     },
+     {
+      "who": "judge",
+      "text": "我聽完了，現在看紀錄。請稍等。",
+      "at": 1798340480
+     },
+     {
+      "who": "judge",
+      "text": "結果是：有違規。",
+      "at": 1798340495
+     }
+    ],
+    "result": {
+     "outcome": "guilty",
+     "name": "海星 <b>測試</b>",
+     "until": 1798426895
+    },
+    "opinions": {
+     "open": false
+    }
+   }
+  ]
+ },
+ "opinions_decided": {
+  "now": 1798426960,
+  "hearings": [],
+  "decided": [
+   {
+    "case": "t12",
+    "step": "result",
+    "starts": 1798340400,
+    "ends": 1798428700,
+    "place": {
+     "island": "gate",
+     "cell": "police",
+     "zone": 1,
+     "name": "派出所"
+    },
+    "moved": 0,
+    "lines": [
+     {
+      "who": "prosecutor",
+      "text": "現在開庭。",
+      "at": 1798340400
+     },
+     {
+      "who": "defendant",
+      "text": "那是玩笑或遊戲。",
+      "at": 1798340440
+     },
+     {
+      "who": "judge",
+      "text": "我聽完了，現在看紀錄。請稍等。",
+      "at": 1798340480
+     },
+     {
+      "who": "judge",
+      "text": "結果是：有違規。",
+      "at": 1798340495
+     }
+    ],
+    "result": {
+     "outcome": "guilty",
+     "until": null
+    },
+    "opinions": {
+     "open": false,
+     "guilty": 18,
+     "not_guilty": 7
+    }
+   }
+  ]
+ },
+ "opinions_few": {
+  "now": 1798426960,
+  "hearings": [],
+  "decided": [
+   {
+    "case": "t12",
+    "step": "result",
+    "starts": 1798340400,
+    "ends": 1798428700,
+    "place": {
+     "island": "gate",
+     "cell": "police",
+     "zone": 1,
+     "name": "派出所"
+    },
+    "moved": 0,
+    "lines": [
+     {
+      "who": "prosecutor",
+      "text": "現在開庭。",
+      "at": 1798340400
+     },
+     {
+      "who": "defendant",
+      "text": "那是玩笑或遊戲。",
+      "at": 1798340440
+     },
+     {
+      "who": "judge",
+      "text": "我聽完了，現在看紀錄。請稍等。",
+      "at": 1798340480
+     },
+     {
+      "who": "judge",
+      "text": "結果是：有違規。",
+      "at": 1798340495
+     }
+    ],
+    "result": {
+     "outcome": "guilty",
+     "until": null
+    },
+    "opinions": {
+     "open": false,
+     "few": true
+    }
+   }
+  ]
+ },
+ "opinions_overturned": {
+  "now": 1798426960,
+  "hearings": [],
+  "decided": [
+   {
+    "case": "t12",
+    "step": "result",
+    "starts": 1798340400,
+    "ends": 1798428700,
+    "place": {
+     "island": "gate",
+     "cell": "police",
+     "zone": 1,
+     "name": "派出所"
+    },
+    "moved": 0,
+    "lines": [
+     {
+      "who": "prosecutor",
+      "text": "現在開庭。",
+      "at": 1798340400
+     },
+     {
+      "who": "defendant",
+      "text": "那是玩笑或遊戲。",
+      "at": 1798340440
+     },
+     {
+      "who": "judge",
+      "text": "我聽完了，現在看紀錄。請稍等。",
+      "at": 1798340480
+     },
+     {
+      "who": "judge",
+      "text": "結果是：有違規。",
+      "at": 1798340495
+     }
+    ],
+    "result": {
+     "outcome": "overturned",
+     "until": null
+    },
+    "opinions": {
+     "open": false,
+     "guilty": 18,
+     "not_guilty": 7
+    }
+   }
+  ]
+ }
+}

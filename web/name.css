@@ -1,0 +1,42 @@
+.name-card { position: fixed; z-index: 4; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); translate: -50% 0; box-sizing: border-box; color: #fff4dc; font-family: "Octo Sans", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; line-height: 1.5; }
+.name-card * { box-sizing: border-box; margin: 0; }
+.name-card form { display: grid; gap: 8px; width: min(340px, calc(100vw - 24px)); padding: 14px; border: 2px solid #8f86c9; border-radius: 14px; background: #1b1838; box-shadow: 0 6px 24px rgb(0 0 0 / .45); }
+.name-card label { font-weight: 700; }
+.name-card input { display: block; width: 100%; min-height: 44px; margin-top: 6px; padding: 0 12px; border: 2px solid #8f86c9; border-radius: 10px; background: #fff4dc; color: #1b1838; font: inherit; font-size: 1rem; }
+.name-card small { font-size: .85rem; color: #dcd2f5; }
+.name-card a { color: #ffd27a; }
+.name-card [role=status]:empty { display: none; }
+.name-card [role=status] { color: #ffb38a; font-weight: 700; }
+.name-card form > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.name-card button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #37315f; color: #fff4dc; font: inherit; font-weight: 700; cursor: pointer; }
+.name-card button[type=submit] { background: #ffd27a; color: #1b1838; }
+.name-card :focus-visible { outline: 3px solid #fff4dc; outline-offset: 2px; }
+.name-card .hello { display: flex; align-items: center; max-width: min(340px, calc(100vw - 24px)); min-height: 44px; padding-left: 16px; border: 2px solid #8f86c9; border-radius: 24px; background: #1b1838; }
+.name-card .hello:has(> button:only-child) { padding-left: 0; }
+.name-card .hello span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name-card .hello button { flex: none; background: none; color: #ffd27a; }
+/* Below a match it has a place of its own at the end of the page, and stays in sight until then. */
+.name-card[data-on=match] { position: sticky; left: auto; translate: none; width: fit-content; margin: 12px auto 0; }
+/* On a phone held sideways it would cover the cheers and the guess, so there it only waits at the end. */
+@media (max-height: 480px) { .name-card[data-on=match] { position: static; } }
+body:has(.invite[open]) .name-card { display: none; }
+/* On a low phone the open lists reach down to it. */
+body:has(:is(#menu, #island-list, #find-list, #heard-list)) .name-card { display: none; }
+/* An open match on the map has the room to itself. So does somebody picked, where there is not enough of it for both. */
+body:has(.match.large) .name-card { display: none; }
+@media (max-width: 1240px) { body:has(.match, .person, #chat-window:not([hidden])) .name-card { display: none; } }
+/* On the map the buttons for the zoom are on the left and the small map is on the right. */
+@media (max-width: 660px) {
+  .name-card[data-on=map] { left: 64px; right: 152px; translate: none; }
+  .name-card[data-on=map] .hello { width: fit-content; max-width: 100%; margin-inline: auto; }
+  .name-card[data-on=map]:has(form) { left: 12px; right: 12px; bottom: 116px; }
+  .name-card[data-on=map] form { width: min(340px, 100%); margin-inline: auto; }
+}
+/* On the islands the buttons are on the right, and the text of a place takes the lower part. */
+body:has(.world.cell) .name-card { display: none; }
+@media (max-width: 660px) {
+  .name-card[data-on=world] { left: 12px; right: 164px; translate: none; }
+  .name-card[data-on=world] .hello { width: fit-content; max-width: 100%; }
+  .name-card[data-on=world]:has(form) { right: 12px; bottom: 124px; }
+  body:has(.zones) .name-card[data-on=world]:not(:has(form)) { bottom: 68px; }
+}

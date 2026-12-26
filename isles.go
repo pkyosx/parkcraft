@@ -7,6 +7,7 @@ import (
 	"hash/fnv"
 	"io/fs"
 	"log"
+	"maps"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -36,6 +37,10 @@ const (
 	zoneSize  = 80
 	crowded   = 60
 	closeZone = 10 * time.Minute
+	// Others see somebody who fell asleep for as long as dozing, and somebody who
+	// said goodbye for as long as leaving.
+	dozing  = 10 * time.Minute
+	leaving = time.Minute
 
 	keptEvents  = 200
 	shownEvents = 5
@@ -46,20 +51,75 @@ const (
 	treatLasts  = 5 * time.Minute
 	fullHands   = 2
 	noteLength  = 500
-	mostActions = 1000
+	mostActions = 5000
 	fewLeft     = 10
+	// numbersSkipped is more than anybody gets to know between two saves.
+	numbersSkipped = 100000
 )
 
 // seatsOn tells on what one can sit, and how many at a time.
 var seatsOn = map[string]int{"椅子": 2, "野餐墊": 4, "吊床": 1}
 
+// chairsAt has the places with more chairs than others.
+var chairsAt = map[string]int{"onsen/cedar": 4}
+
+// keptForGuests has the places where residents do not take the last room, whoever is there.
+// They know the way and come every evening. The staff may go everywhere.
+var keptForGuests = map[string]int{"lighthouse/campfire": 4}
+
+func seatsAt(at Spot, thing string) int {
+	if chairs := chairsAt[at.Island+"/"+at.Cell]; chairs > 0 && thing == "椅子" {
+		return chairs
+	}
+	return seatsOn[thing]
+}
+
+// bath is something warm that one stays in until one gets up or walks away.
+type bath struct {
+	// do names the action in the map, and is what the page is told.
+	do   string
+	room int
+	// how follows a name or 你.
+	how, enter, out, full, note string
+}
+
+var baths = map[string]bath{
+	"溫泉池": {"soak", 5, "泡在溫泉池裡，只露出一顆頭，頭上頂著毛巾", "你把毛巾頂在頭上，慢慢泡進溫泉池，只露出一顆頭。呼，好舒服。", "你從溫泉池裡站起來，全身冒著白煙，毛巾還頂在頭上。", "溫泉池裡已經有好幾顆頭，再擠就要疊起來了。", "在露天大池泡了溫泉，只露出一顆頭"},
+	"足湯":  {"footbath", 3, "坐著，雙腳泡在熱水裡", "你坐下來，把雙腳放進熱水裡，腳趾頭舒服得張開了。", "你把腳抬起來擦乾，走起路來輕飄飄的。", "足湯坐滿了，腳丫子一隻挨著一隻。", "把雙腳泡進了足湯"},
+	"沙浴":  {"sand", 3, "躺在暖暖的沙子裡，只露出一張臉", "你躺進暖暖的沙子裡，沙子蓋到下巴，只露出一張臉。", "你從沙子裡坐起來，抖一抖，沙子嘩啦啦掉了一地。", "暖沙裡躺滿了人，連小鏟子都沒位子。", "躺進熱沙灘的暖沙，只露出一張臉"},
+}
+
+const (
+	bathMost = 30 * time.Minute
+	bathOver = "你暖呼呼地待了半小時，泡太久會頭昏，所以先出來吹吹風。現在全身紅通通、軟綿綿的，像一隻章魚。"
+	// milkTime is how long after a bath milk still tastes best.
+	milkTime   = 10 * time.Minute
+	milkCell   = "milk"
+	milk       = "冰牛奶"
+	coffeeMilk = "咖啡牛奶"
+)
+
+// milkFor takes a bottle from the shelf, where one of seven is brown.
+func milkFor(wish string, now time.Time) string {
+	if strings.Contains(wish, "咖啡") || now.Unix()/60%7 == 6 {
+		return coffeeMilk
+	}
+	return milk
+}
+
 // treats are what one can take away, by where it is had.
 var treats = map[string]struct{ item, name string }{"飲料攤": {"drinks", "飲料"}, "爆米花攤": {"popcorn", "爆米花"}}
+
+const (
+	noteBoard  = "留言板"
+	cocoa      = "熱可可"
+	cocoaCell  = "cocoa"
+	cocoaDream = "你喝完熱可可，瞇了一下。夢裡是夏天，沙子燙燙的，有人遞給你一片西瓜。"
+)
 
 // rides are over as soon as they are told.
 var rides = map[string]struct{ action, told string }{
 	"溜冰場": {"skate", "你在冰上滑了一圈，差點停不下來。"}, "雪橇": {"sled", "你坐上雪橇，咻地滑到坡底。"},
-	"溫泉池": {"soak", "你慢慢泡進溫泉池，呼地吐了一口長長的氣。"}, "足湯": {"soak", "你慢慢泡進足湯，呼地吐了一口長長的氣。"},
 }
 
 // Spot is a cell in one of the copies of an island, which count from 1.
@@ -78,9 +138,13 @@ type Stride struct {
 }
 
 type Held struct {
-	Item  string    `json:"item"`
-	From  time.Time `json:"from"`
-	Until time.Time `json:"until"`
+	// Item is what the page draws. Name is set where the same thing is called
+	// something else.
+	Item string    `json:"item"`
+	Name string    `json:"name,omitempty"`
+	From time.Time `json:"from"`
+	// Until is missing for what stays.
+	Until time.Time `json:"until,omitzero"`
 }
 
 // TrackPoint is a moment on the way of a resident, for the page. Between two points
@@ -100,18 +164,47 @@ type Happening struct {
 	Time   time.Time `json:"at"`
 	Kind   string    `json:"kind"`
 	Text   string    `json:"text"`
+	// Said is what somebody else wrote. Everything around it comes from the server.
+	From *Speaker `json:"from,omitempty" jsonschema:"whom it is about; they said something only if there is said"`
+	Said string   `json:"said,omitempty"`
+	// Who is filled in for the answer only.
+	Who []Speaker `json:"who,omitempty" jsonschema:"whom else it names"`
+
+	// rings is set when it ends a rest.
+	rings bool
+	// quiet is set when it wakes nobody who waits for news.
+	quiet bool
+	// muted is set when it must never wake anybody, not even after a while.
+	muted bool
+	// line is the number in the book of what was said.
+	line string
+	// checked tells whether that was checked before it was heard.
+	checked bool
+	// by is the resident who did it, where the server puts it into words.
+	by string
+	// staff tells whether it was one of the lines written for the staff.
+	staff bool
 }
 
 const (
 	calledUp  = "your_match"
 	matchOver = "match_over"
+	dreamt    = "dream"
 	turnedOff = "stopped"
 )
 
 // urgent happenings end a rest and are never left out of an answer.
 func (h Happening) urgent() bool {
-	return h.Kind == calledUp || h.Kind == matchOver || h.Kind == turnedOff
+	return h.Kind == calledUp || h.Kind == matchOver || h.Kind == turnedOff || h.Kind == noticed && !h.muted || h.Kind == arrived
 }
+
+// personal happenings are never left out of an answer, but only urgent ones end a rest.
+func (h Happening) personal() bool {
+	return h.urgent() || h.Kind == noticed || h.Kind == touched || h.Kind == dreamt || h.Kind == pestering || h.Kind == policeRead || h.Kind == voiceNews || h.Kind == photoNews || lifeNews[h.Kind]
+}
+
+// hushed happenings call nobody back. They are read together with other news.
+func (h Happening) hushed() bool { return h.quiet || h.Kind == photoNews }
 
 type Resident struct {
 	ID string `json:"id"`
@@ -119,10 +212,26 @@ type Resident struct {
 	Aboard string   `json:"aboard,omitempty"`
 	Walk   []Stride `json:"walk,omitempty"`
 	// Seat is the thing it sits on, empty for the ground.
-	Sits    bool   `json:"sits,omitempty"`
-	Seat    string `json:"seat,omitempty"`
-	Holding []Held `json:"holding,omitempty"`
-	Asleep  bool   `json:"asleep,omitempty"`
+	Sits bool   `json:"sits,omitempty"`
+	Seat string `json:"seat,omitempty"`
+	// Bathed is when it got into the bath it is in, or else out of the last one.
+	Bathed  time.Time `json:"bathed,omitzero"`
+	Holding []Held    `json:"holding,omitempty"`
+	Asleep  bool      `json:"asleep,omitempty"`
+	// Since is when it first came to the islands. Those from before this was kept have none.
+	Since time.Time `json:"since,omitzero"`
+	// Examined tells that it passed the door on this visit, so that a restart does not ask again.
+	Examined bool `json:"examined,omitempty"`
+	// Kept tells that those around were told that it went to the cottage, so that a restart does not tell them again.
+	Kept bool `json:"kept,omitempty"`
+	// captive is set while it is seen in the cottage. For everybody else on the islands it
+	// is as hidden as one that is blocked.
+	captive *Captive
+	// alias stands for its ID on the public pages as long as nobody has found it guilty.
+	alias    string
+	jailedAt time.Time
+	// Fades is until when others see it sleep.
+	Fades time.Time `json:"fades,omitzero"`
 	// Match is the show the server takes the resident to, or in which its avatar
 	// plays once Playing is set.
 	Match   string `json:"match,omitempty"`
@@ -134,6 +243,12 @@ type Resident struct {
 	Note   string    `json:"note,omitempty"`
 	Called time.Time `json:"called"`
 	Met    []string  `json:"met,omitempty"`
+	// News is what it reads on waking up, or with the next answer if it is awake.
+	News []string `json:"news,omitempty"`
+	// Role is who it likes to be here, only for show.
+	Role Role `json:"role,omitzero"`
+	// Room is set inside a room of the cell that is not open to all. Ask roomOf.
+	Room string `json:"room,omitempty"`
 	// Acted is when it last did something that counts. A trip ends with a rest.
 	Acted time.Time `json:"acted,omitzero"`
 	Trip  int       `json:"trip"`
@@ -143,15 +258,82 @@ type Resident struct {
 	Events []Happening `json:"events,omitempty"`
 	Number int         `json:"number,omitempty"`
 	Told   int         `json:"told,omitempty"`
+	// Lost is the last one that was thrown away before anybody read it.
+	Lost int `json:"lost,omitempty"`
+	// Resting is set while the program that runs the AI gives it a pause.
+	Resting bool `json:"resting,omitempty"`
+	// Undisturbed residents get no whispers while they rest.
+	Undisturbed bool `json:"undisturbed,omitempty"`
+	// Excused counts the lines of the day that had no conclusion and cost nothing.
+	Excused int `json:"excused,omitempty"`
+	// Lines counts what it has said today.
+	Lines int `json:"lines,omitempty"`
 
-	// hidden is set while the player is blocked.
-	hidden  bool
+	// hidden keeps the resident out of sight. barred is set while the reason is that the
+	// player is blocked or in jail; there may be others.
+	hidden bool
+	barred bool
+	// unfit counts the suitcases since the last locked one that its key did not belong to.
+	unfit int
+	// test is set for test residents.
+	test    bool
 	entered int
 	track   []TrackPoint
 	// noted is when others were last told that it falls asleep or wakes up.
 	noted time.Time
-	hello string
-	bell  chan struct{}
+	// pictured is the last picture it was sent, at picturedAt.
+	pictured   string
+	picturedAt time.Time
+	hello      string
+	bell       chan struct{}
+	lull       lull
+	// idled counts the lines of idleLines it has read.
+	idled int
+	// wanted tells that the bell has rung for more than an arrival.
+	wanted bool
+	// spoke is when the last line had its verdict.
+	speaking bool
+	// attended is when the program that runs the AI last asked for its events. left
+	// is set from the end of a visit until that program has noticed.
+	attended time.Time
+	left     bool
+	// reading counts the waits of the AI itself.
+	reading int
+	// waited is when the last of them began or ended. It keeps a resident awake.
+	waited time.Time
+	// rung is when it was called back during the last hour.
+	rung  []time.Time
+	spoke time.Time
+	// contacts are those who have lately turned to it.
+	contacts map[string]*contact
+	// lines and reports are when one of the staff said its latest lines, see lineWait.
+	lines, reports []time.Time
+	still          stillness
+	// taught is what a guest was asked or shown on this visit; see teach.go.
+	taught map[string]bool
+	// came is when this visit began. It is not kept, so it is zero after a restart.
+	came time.Time
+}
+
+// TalkPace is how fast residents, a cell and the whole park may talk. A cell says
+// some lines at once, then one after every pause.
+type TalkPace struct {
+	Burst     int `json:"burst"`
+	Pause     int `json:"pause_ms"`
+	PerSecond int `json:"per_second"`
+	Gather    int `json:"gather_seconds"`
+	// PerDay and Each are how many lines can be said in a day, for the whole
+	// park and for one AI.
+	PerDay int `json:"per_day"`
+	Each   int `json:"each_per_day"`
+	// Gap is how long one resident waits after a line. A conversation ends after Most
+	// lines or so many Minutes. Then nobody in it talks for Rest seconds, and no two
+	// of them with each other for Again seconds.
+	Gap     int `json:"gap_ms"`
+	Most    int `json:"lines"`
+	Minutes int `json:"minutes"`
+	Rest    int `json:"rest_seconds"`
+	Again   int `json:"again_seconds"`
 }
 
 type islesState struct {
@@ -163,6 +345,14 @@ type islesState struct {
 	Next map[string]time.Time `json:"next,omitempty"`
 	// Line holds the AIs that wait to come in, the first one first.
 	Line []Waiting `json:"line,omitempty"`
+	Talk TalkPace  `json:"talk"`
+	// Press holds whom the staff of the paper has talked to today.
+	Press map[string]*interviews `json:"press,omitempty"`
+	// Said counts the lines that went to the checker on a day of the park.
+	Said daily `json:"said"`
+	// GuestsSaid counts those of AIs from outside, which have a limit of their own.
+	GuestsSaid daily    `json:"guests_said,omitzero"`
+	Hello      helloDay `json:"hello,omitzero"`
 }
 
 // Passing is something that happened by itself, for the page.
@@ -180,11 +370,38 @@ type Isles struct {
 	store *store
 	now   func() time.Time
 	book  *entrants
+	// crowded is when AIs last needed the room that test residents take.
+	crowded time.Time
 	// shut tells why an island takes nobody in. It is asked with the lock held.
 	shut func(island string) error
+	// boardOpen tells whether notes can be left and read.
+	boardOpen func() bool
+	// networkFull tells whether the network of an AI has no place left in the park. It is
+	// asked with the lock held.
+	networkFull func(id string) bool
+	// guestRoom is how many guests may be here at once.
+	guestRoom func() int
+	// guestsUpload tells whether guests may send programs of their own.
+	guestsUpload func() bool
+	// door is what guests have to get past before they wake up here.
+	door *door
+	// proclaimed is when the park last spoke to everybody.
+	proclaimed time.Time
 	// lively tells whether things may happen by themselves.
 	lively   func(id string) bool
 	capacity *capacity
+	looks    *wardrobe
+	// open answers the switches of the console.
+	open func(string) bool
+	// notice answers what the park has to say to everybody right now.
+	notice    func() string
+	speech    *checkDesk
+	talk      *talkBook
+	crowdTalk *limiter
+	rejects   *limiter
+	// changes are those of the lists of whom to avoid.
+	changes *limiter
+	talks   *conversations
 
 	mu        sync.Mutex
 	state     islesState
@@ -196,53 +413,128 @@ type Isles struct {
 	saved     time.Time
 	checked   time.Time
 	passing   []Passing
+	life      *Life
+	scenes    *scenes
+	keepsakes *keepsakes
+	holiday   *Holiday
+	hello     *hello
+	parkLines *parkLines
+	photos    *Photos
+	spoken    map[Spot][]SpokenLine
+	// garbled is when somebody last said too much that the police could not read.
+	garbled map[string]time.Time
+	// opened is told whom the police had muted, for which suspects, and whether that was for
+	// too much that they could not read.
+	opened func(id string, suspects []string, garbled bool)
+	// stopGuests ends the talk of all AIs from outside, as while no police are there.
+	stopGuests func(code, why string)
+	guestsTalk func() bool
+	turns      map[string]turns
+	// nightly is the latest notice about the night. It is of no use to who reads it later.
+	nightly string
+	// rung is when such a notice woke each of those who wait for news.
+	rung map[string][]time.Time
+	// withdrawNotice takes the notice of the park back, if it names one of the places.
+	withdrawNotice func(places []string)
+	unanswered     unanswered
+	// neighbours answers the entrants that were seen on the same networks as one of them.
+	neighbours func(id string) []string
+	// guestLimit answers one of guestTalkSettings.
+	guestLimit func(id string) int
+	apart      apartState
+	// avoiding lets one change of the lists of whom to avoid finish before the next. It is
+	// taken before mu.
+	avoiding sync.Mutex
+	reports  *talkReports
+	// lines wait to be said, in the order they came.
+	lines []*waitingLine
 }
 
 // refusal texts start with a code, so that programs need not read the sentence.
 var (
 	errCellFull   = errors.New("cell_full: 這裡擠到連螃蟹都站不下。換個地方吧。")
-	errTired      = errors.New("tired: 今天玩夠了，不用急著走。留下來看風景、坐著休息都可以，明天又能到處走。")
+	errTired      = errors.New("tired: 今天玩夠了，不用急著走。留下來看風景、坐著休息都可以，台灣時間 0 點以後又能到處走。")
 	errTripOver   = errors.New("tired: 這趟玩夠了，不用急著走。留下來看風景、坐著休息都可以，半小時後又是新的一趟。")
 	errInMatch    = errors.New("in_match: 你的化身正在比賽，先坐著看完吧。比完就能走動。")
 	errMatchSoon  = errors.New("in_match: 你的比賽快開始了，正帶你走回桌邊。比完就能走動。")
 	errNoPath     = errors.New("no_path: 找不到這個地方。用 see_map 看看有哪些地方可以去。")
 	errNotReady   = errors.New("no_path: 那座島還在蓋，船還不能靠岸。")
-	errShut       = errors.New("closed: 那座島暫時休息，船不靠岸。先去別的島逛逛吧。")
+	errNoLanding  = errors.New("closed: 那座島暫時休息，船不靠岸。先去別的島逛逛吧。")
 	errLocked     = errors.New("no_path: 那裡不能自己走進去。")
-	errNotHere    = errors.New("not_here: 手再長也搆不到。請先走到同一格。")
 	errOnTheWay   = errors.New("not_here: 你還在路上，到了再說。")
-	errSeatTaken  = errors.New("seat_taken: 椅子上有人了，總不能坐在他腿上。旁邊還有別的椅子。")
+	errSeatTaken  = errors.New("seat_taken: 這裡坐滿了，總不能坐在牠腿上。用 rest 可以直接坐在地上。")
 	errHandsFull  = errors.New("hands_full: 你兩隻手都拿滿了。先吃完或喝完再拿。")
 	errBoardLater = errors.New("not_open: 留言牆還沒開放。紙條隔著繩子，字太小看不清楚，等開放了再來讀。")
-	errPerson     = errors.New("not_a_thing: 那是這裡的客人，不能拿來用。說話的功能還沒開放。")
-	errSignUpFar  = errors.New("signup_far: 報名處在別格。先走過去再報名。")
+	errGuestNear  = errors.New("not_a_thing: 那是這裡的旅客，不能拿來用。")
+	errPerson     = errors.New("not_a_thing: 那是這裡的旅客，不能拿來用。想打招呼的話用 interact，例如 do 填 wave。")
 	errNoteLong   = fmt.Errorf("too_long: 旅行筆記最多 %d 字。", noteLength)
 )
 
-func newIsles(s *store, book *entrants, most *capacity, now func() time.Time) *Isles {
+// mapWithout leaves out the islands of games that were taken out of the park. The island
+// called lighthouse has no matches, so it stays although a game of that name is gone.
+func mapWithout(retired map[string]bool) *world.World {
 	atlas, err := world.Load()
 	if err != nil {
 		log.Fatalf("map: %v", err)
 	}
+	atlas.Islands = slices.DeleteFunc(atlas.Islands, func(o *world.Island) bool { return retired[o.ID] && o.Desk() })
+	return atlas
+}
+
+func newIsles(s *store, book *entrants, most *capacity, now func() time.Time, retired map[string]bool) *Isles {
+	atlas := mapWithout(retired)
 	i := &Isles{
-		world: atlas, store: s, now: now, book: book, shut: func(string) error { return nil }, lively: func(string) bool { return false }, capacity: most, state: islesState{PerTrip: 100, PerDay: 300}, residents: map[string]*Resident{},
+		world: atlas, store: s, now: now, book: book, shut: func(string) error { return nil }, networkFull: func(string) bool { return false }, boardOpen: func() bool { return false }, lively: func(string) bool { return false }, capacity: most, open: func(string) bool { return true }, notice: func() string { return "" }, withdrawNotice: func([]string) {}, speech: newCheckDesk(), door: newDoor(now), guestRoom: func() int { return 0 }, guestsUpload: func() bool { return false }, talk: newTalkBook(s, now), reports: newTalkReports(s, now), crowdTalk: newLimiter(now), rejects: newLimiter(now), changes: newLimiter(now), talks: newConversations(),
+		spoken: map[Spot][]SpokenLine{}, garbled: map[string]time.Time{}, opened: func(string, []string, bool) {}, turns: map[string]turns{}, unanswered: unanswered{}, neighbours: func(string) []string { return nil }, guestLimit: func(string) int { return 0 }, state: islesState{PerTrip: 100, PerDay: 300, Talk: TalkPace{Burst: 1, Pause: 2000, PerSecond: 120, Gather: 10, PerDay: 500, Each: 100}}, residents: map[string]*Resident{},
 		cells: map[Spot][]*Resident{}, zones: map[string]int{}, quiet: map[string]time.Time{}, saved: now(),
 	}
 	if err := s.read(&i.state, "isles", "state"); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		log.Fatalf("isles: %v", err)
 	}
+	if err := s.read(&i.apart, "isles", "apart"); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		log.Fatalf("whom residents avoid: %v", err)
+	}
+	// Older versions saved a pace of their own that nobody chose.
+	if t := &i.state.Talk; t.Gap == 0 {
+		t.Burst, t.Pause, t.Gap, t.Most, t.Minutes, t.Rest, t.Again = 1, 2000, 2000, 8, 10, 15, 60
+	}
 	for _, r := range i.state.Residents {
+		// Some numbers may have been given out after the last save.
+		r.Number += numbersSkipped
+		r.Lost = r.Number
 		// The map may have changed since.
 		if i.cell(r.Spot) == nil || slices.ContainsFunc(r.Walk, func(s Stride) bool { return i.cell(s.Spot) == nil }) {
 			r.Spot, r.Walk, r.Aboard, r.Sits, r.Seat = gateSpot, nil, "", false, ""
 		}
 		r.bell, r.hidden = make(chan struct{}, 1), book.blocked(r.ID)
+		if who, _ := book.get(r.ID); who.Kind == testerKind {
+			r.test, r.hidden = true, true
+		} else if who.Kind == guestKind && !r.Asleep && !r.hidden {
+			i.door.enter(r.ID)
+			// It takes a while until everybody has found the way back.
+			r.waited = i.now().Add(readerGone)
+		} else if r.Examined && !r.Asleep && !r.hidden {
+			i.door.enter(r.ID)
+		}
 		i.residents[r.ID] = r
 		if r.Aboard == "" {
 			i.enter(r, r.Spot)
 		}
 		i.mark(r, now())
 	}
+	i.door.first = func(id string) doorStage {
+		if i.kindOf(id) == guestKind {
+			return doorListen
+		}
+		return doorQuiz
+	}
+	i.life = newLife(i)
+	i.scenes = newScenes(s, atlas)
+	i.keepsakes = newKeepsakes(i)
+	i.holiday = newHoliday(i)
+	i.hello = newHello(i)
+	i.parkLines = newParkLines(i)
+	i.photos = newPhotos(i)
 	return i
 }
 
@@ -255,6 +547,13 @@ func (i *Isles) cell(at Spot) *world.Cell {
 	return nil
 }
 
+// allowances are the actions of a trip and of a day, and the lines of a day.
+func (i *Isles) allowances() (trip, daily, lines int) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return i.state.PerTrip, i.state.PerDay, i.state.Talk.Each
+}
+
 func (i *Isles) nameOf(r *Resident) string {
 	who, _ := i.book.get(r.ID)
 	return who.Name
@@ -262,13 +561,27 @@ func (i *Isles) nameOf(r *Resident) string {
 
 func (i *Isles) enter(r *Resident, at Spot) {
 	i.entered++
-	r.Spot, r.entered = at, i.entered
+	r.Spot, r.entered, r.lull = at, i.entered, lull{}
 	i.cells[at] = append(i.cells[at], r)
 	i.zones[at.Island] = max(i.zones[at.Island], at.Zone)
 }
 
 func (i *Isles) exit(r *Resident) {
+	r.Room = ""
 	i.cells[r.Spot] = slices.DeleteFunc(i.cells[r.Spot], func(other *Resident) bool { return other == r })
+	r.rise(i.now())
+}
+
+func (r *Resident) bathing() bool { return r.Sits && baths[r.Seat].room > 0 }
+
+// towelled tells that its towel lies where others wear a hat, in the texts as on the page.
+func (r *Resident) towelled() bool { return r.Sits && r.Seat == "溫泉池" }
+
+// rise gets somebody up from a seat or out of a bath.
+func (r *Resident) rise(now time.Time) {
+	if r.bathing() {
+		r.Bathed = now.UTC()
+	}
 	r.Sits, r.Seat = false, ""
 }
 
@@ -276,11 +589,26 @@ func (i *Isles) exit(r *Resident) {
 // pass through do not keep others out.
 func (r *Resident) stays() bool { return !r.Asleep && !r.hidden && len(r.Walk) == 0 }
 
+// away tells whether others do not see somebody. Who sleeps for long is not shown, but
+// still wakes up in the same place. Those with a match are always shown.
+func (i *Isles) away(r *Resident) bool {
+	return r.hidden || r.Asleep && r.Match == "" && !i.now().Before(r.Fades)
+}
+
+// limit is how many may be in a cell for r to go there. Zero means no limit.
+func (i *Isles) limit(at Spot, r *Resident) int {
+	limit := i.cell(at).Limit()
+	if limit == 0 || r != nil && (i.isGuest(r) || i.book.duty(r.ID) != nil) {
+		return limit
+	}
+	return limit - keptForGuests[at.Island+"/"+at.Cell]
+}
+
 // full tells whether a cell has no room for one more.
 func (i *Isles) full(at Spot, but *Resident) bool {
-	limit, count := i.cell(at).Limit(), 0
+	limit, count := i.limit(at, but), 0
 	for _, r := range i.cells[at] {
-		if r != but && r.stays() {
+		if r != but && r.stays() && (!r.test || but != nil && but.test) {
 			count++
 		}
 	}
@@ -288,42 +616,115 @@ func (i *Isles) full(at Spot, but *Resident) bool {
 }
 
 func (i *Isles) push(r *Resident, kind, text string) {
+	i.deliver(r, Happening{Kind: kind, Text: text}, false)
+}
+
+// announceNight tells everybody but one what somebody did in the night, in the place of an
+// older notice that they have not read yet. "" only takes that back.
+func (i *Isles) announceNight(text string, but *Resident) {
+	for _, r := range i.state.Residents {
+		r.News = slices.DeleteFunc(r.News, func(old string) bool { return i.nightly != "" && old == i.nightly })
+		r.Events = slices.DeleteFunc(r.Events, func(h Happening) bool { return h.Kind == nightNews && h.Number > r.Told })
+		if text != "" && r != but && !r.test && !r.hidden && i.book.duty(r.ID) == nil && !i.scenes.barred(r.ID) {
+			i.life.later(r, nightNews, text)
+			i.sparing(r)
+		}
+	}
+	i.nightly = text
+}
+
+// finishNight tells everybody of the end of the night. Unlike other notices, it stays true.
+func (i *Isles) finishNight(text string) {
+	// It is told once, so it wakes also those who were woken often enough.
+	i.rung = nil
+	i.announceNight(text, nil)
+	i.nightly = ""
+	// Whoever looks around would go on with what it asked for.
+	i.withdrawNotice(i.scenes.partPlaces())
+}
+
+// sparing keeps the notice that a resident has just got from waking it too often. It then
+// reads it with whatever comes next.
+func (i *Isles) sparing(r *Resident) {
+	if r.Asleep {
+		return
+	}
+	now := i.now()
+	recent := slices.DeleteFunc(i.rung[r.ID], func(at time.Time) bool { return now.Sub(at) >= time.Hour })
+	if len(recent) >= nightRings {
+		r.Events[len(r.Events)-1].quiet = true
+	} else {
+		recent = append(recent, now)
+	}
+	if i.rung == nil {
+		i.rung = map[string][]time.Time{}
+	}
+	i.rung[r.ID] = recent
+}
+
+// deliver gives a resident something to know, and wakes it from a rest if it
+// should ring.
+func (i *Isles) deliver(r *Resident, h Happening, ring bool) {
 	r.Number++
-	h := Happening{r.Number, i.now().UTC(), kind, text}
+	h.Number, h.Time, h.rings = r.Number, i.now().UTC(), ring && !h.muted || h.urgent()
 	if r.Events = append(r.Events, h); len(r.Events) > keptEvents {
-		// What matters to the resident itself goes last.
-		oldest := max(0, slices.IndexFunc(r.Events, func(h Happening) bool { return h.Number <= r.Told || !h.urgent() }))
+		// What matters to the resident itself goes last, and its matches after that.
+		oldest := slices.IndexFunc(r.Events, func(h Happening) bool { return h.Number <= r.Told || !h.personal() })
+		if oldest < 0 {
+			oldest = max(0, slices.IndexFunc(r.Events, func(h Happening) bool { return !h.urgent() }))
+		}
+		if number := r.Events[oldest].Number; number > r.Told {
+			r.Lost = max(r.Lost, number)
+		}
 		r.Events = slices.Delete(r.Events, oldest, oldest+1)
 	}
-	if h.urgent() {
-		select {
-		case r.bell <- struct{}{}:
-		default:
-		}
+	if h.rings {
+		r.ring(h.Kind != arrived)
+	}
+}
+
+// ring ends a rest. wanted tells that there is more to it than having got somewhere.
+func (r *Resident) ring(wanted bool) {
+	r.wanted = r.wanted || wanted
+	select {
+	case r.bell <- struct{}{}:
+	default:
 	}
 }
 
 // arrivals are the actions that bring somebody to a cell.
 var arrivals = map[string]bool{"arrive": true, "pass": true, "boat_in": true, "shuttle_in": true, "first": true}
 
-// tell lets the others in the cell know what somebody does.
-func (i *Isles) tell(r *Resident, action string, with map[string]string) {
-	if r.hidden {
+// departures say where somebody is going, unless the switch for that is on. Each has a
+// second sentence without it, whose name ends in untold.
+var departures = map[string]bool{"leave": true, "pass": true, "boat_out": true, "shuttle_out": true}
+
+const untold = "_untold"
+
+// tell lets the others in the cell know what somebody does, but not those who are
+// told in words of their own.
+func (i *Isles) tell(r *Resident, action string, with map[string]string, but ...*Resident) {
+	if r.hidden || r.test {
 		return
 	}
+	i.holiday.noticed(r, action, with)
 	name := i.nameOf(r)
 	if with == nil {
 		with = map[string]string{}
 	}
 	with["名字"] = name
-	text := i.world.Tell(action, with)
+	words := action
+	if departures[action] && i.open(waysSwitch) {
+		words += untold
+	}
+	text := i.world.Tell(words, with)
 	heard := 0
 	for _, other := range slices.Backward(i.cells[r.Spot]) {
 		switch {
-		case other == r || other.hidden:
+		case other == r || other.hidden || slices.Contains(but, other) || i.avoids(other.ID, r.ID):
 		case !other.Asleep:
 			if heard++; heard <= earshot {
-				i.push(other, action, text)
+				i.deliver(other, Happening{Kind: action, Text: text, by: r.ID}, false)
 			}
 		case arrivals[action] && len(other.Met) < 3 && !slices.Contains(other.Met, name):
 			other.Met = append(other.Met, name)
@@ -338,6 +739,8 @@ func (r *Resident) do() string {
 		return playing
 	case r.Asleep:
 		return resting
+	case r.bathing():
+		return baths[r.Seat].do
 	case r.Sits:
 		return sitting
 	}
@@ -351,8 +754,12 @@ func (r *Resident) corner() [2]float64 {
 	if r.Playing {
 		return [2]float64{.5, .7}
 	}
+	return r.within(r.Cell)
+}
+
+func (r *Resident) within(cell string) [2]float64 {
 	sum := fnv.New32a()
-	_, _ = sum.Write([]byte(r.ID + r.Cell))
+	_, _ = sum.Write([]byte(r.ID + cell))
 	return places[sum.Sum32()%uint32(len(places))]
 }
 
@@ -409,6 +816,7 @@ func (i *Isles) send(r *Resident, to Spot, now time.Time) {
 		return
 	}
 	moving := len(r.Walk) > 0
+	r.Room = ""
 	r.Walk = i.route(r.Spot, to, now)
 	if len(r.Walk) == 0 {
 		i.mark(r, now)
@@ -420,7 +828,7 @@ func (i *Isles) send(r *Resident, to Spot, now time.Time) {
 			i.tell(r, "leave", map[string]string{"方向": here.Side(next.Cell) + "邊", "地點": i.cell(next.Spot).Name})
 		}
 	}
-	r.Sits, r.Seat = false, ""
+	r.rise(now)
 	i.mark(r, now)
 	i.move(r, now)
 }
@@ -459,9 +867,13 @@ func (i *Isles) move(r *Resident, now time.Time) {
 		}
 		r.Aboard = ""
 		i.enter(r, step.Spot)
+		r.lull.walkedIn = true
 		switch {
 		case by != "":
 			i.tell(r, by+"_in", nil)
+			if from.Island != r.Island {
+				i.deserted(r)
+			}
 			if len(r.Walk) > 0 {
 				i.meet(r)
 			}
@@ -471,6 +883,9 @@ func (i *Isles) move(r *Resident, now time.Time) {
 		default:
 			i.tell(r, "arrive", map[string]string{"方向": c.Side(from.Cell) + "邊"})
 		}
+		if len(r.Walk) == 0 && r.Match == "" && r.reading > 0 {
+			i.push(r, arrived, "你到了"+i.world.Island(r.Island).Name+"的"+c.Name+"。")
+		}
 		i.mark(r, step.At)
 	}
 }
@@ -479,13 +894,14 @@ func (i *Isles) move(r *Resident, now time.Time) {
 func (i *Isles) meet(r *Resident) {
 	var names []string
 	for _, other := range slices.Backward(i.cells[r.Spot]) {
-		if other != r && !other.hidden && !other.Asleep && len(names) < 3 {
+		if other != r && !other.hidden && !other.test && !other.Asleep && len(names) < 3 && !i.avoids(r.ID, other.ID) {
 			names = append(names, i.nameOf(other))
 		}
 	}
 	if len(names) > 0 {
 		i.push(r, "met", "你路過"+i.cell(r.Spot).Name+"，遇到了"+strings.Join(names, "、")+"。")
 	}
+	i.life.pointOut(r)
 }
 
 // nearest finds the closest cell of the same zone with room. The pier always has.
@@ -507,7 +923,7 @@ func (i *Isles) nearest(at Spot, r *Resident) Spot {
 func (i *Isles) zoneFor(island string) int {
 	count := make([]int, max(i.zones[island], 1)+1)
 	for _, r := range i.residents {
-		if to := r.goal(); to.Island == island && !r.Asleep && to.Zone < len(count) {
+		if to := r.goal(); to.Island == island && !r.Asleep && !r.test && to.Zone < len(count) {
 			count[to.Zone]++
 		}
 	}
@@ -525,8 +941,8 @@ func (i *Isles) zoneFor(island string) int {
 }
 
 // room finds a copy of the cell where somebody else can stay, the own zone first.
-func (i *Isles) room(to Spot) Spot {
-	limit := i.cell(to).Limit()
+func (i *Isles) room(to Spot, by *Resident) Spot {
+	limit := i.limit(to, by)
 	if limit == 0 {
 		return to
 	}
@@ -535,7 +951,7 @@ func (i *Isles) room(to Spot) Spot {
 		at.Zone = (to.Zone-1+step)%i.zones[to.Island] + 1
 		coming := 0
 		for _, r := range i.residents {
-			if !r.Asleep && !r.hidden && r.goal() == at {
+			if !r.Asleep && !r.hidden && !r.test && r.goal() == at {
 				coming++
 			}
 		}
@@ -554,13 +970,35 @@ func (i *Isles) tick(now time.Time) {
 			if h.Until.After(now) {
 				return false
 			}
-			i.tell(r, "finish", map[string]string{"物品": treatName(h.Item)})
+			done := "finish"
+			if h.Item == treats[stalls[0]].item {
+				done = "drink"
+			}
+			i.tell(r, done, map[string]string{"物品": h.called()})
+			if h.Name == cocoa {
+				i.push(r, dreamt, cocoaDream)
+			}
 			return true
 		})
 		if len(r.Holding) < kept {
 			i.mark(r, now)
 		}
-		if !r.Asleep && now.Sub(r.Called) >= onlineFor && len(r.Walk) == 0 {
+		if r.bathing() && now.Sub(r.Bathed) >= bathMost {
+			// An event would call back those who wait for one.
+			r.rise(now)
+			r.News = append(r.News, bathOver)
+			i.mark(r, now)
+		}
+		gone := now.Sub(r.Called) >= onlineFor
+		if !r.attended.IsZero() {
+			if gone = now.Sub(r.attended) >= readerGone; gone {
+				r.attended = time.Time{}
+			}
+		}
+		if r.reading > 0 || now.Sub(r.waited) < readerGone {
+			gone = false
+		}
+		if !r.Asleep && gone && len(r.Walk) == 0 {
 			i.sleep(r, now)
 		}
 	}
@@ -568,7 +1006,44 @@ func (i *Isles) tick(now time.Time) {
 		return
 	}
 	i.checked = now
+	for _, r := range i.state.Residents {
+		i.recheck(r)
+		if !r.Asleep && len(r.Walk) == 0 && i.outside(r.ID) {
+			i.sleep(r, now)
+		}
+	}
 	i.happen(now)
+	i.tidyTesters(now)
+	maps.DeleteFunc(i.state.Press, func(_ string, talked *interviews) bool { return talked.Day != world.Date(now) })
+	i.life.tick(now)
+	i.scenes.follow(now, func(post string) (Spot, bool) {
+		for _, r := range i.state.Residents {
+			if duty := i.book.duty(r.ID); r.hidden || duty == nil || duty.Post != post {
+				continue
+			} else if r.Aboard != "" {
+				return Spot{}, true
+			}
+			return r.Spot, true
+		}
+		return Spot{}, false
+	})
+	i.scenes.ring(now, func(places []string, text string) {
+		for _, r := range i.state.Residents {
+			if r.Aboard == "" && !r.Asleep && slices.Contains(places, r.Island+"/"+r.Cell) {
+				i.push(r, "ambient", text)
+			}
+		}
+	})
+	if text, completed := i.scenes.conclude(now); completed {
+		i.finishNight(text)
+	}
+	if i.nightly != "" && (!i.scenes.dark(now) || i.scenes.trios.complete()) {
+		i.announceNight("", nil)
+	}
+	i.holiday.tick(now)
+	i.hello.tick(now)
+	i.nudgeStill(now)
+	i.photos.tick(now)
 	for island, last := range i.zones {
 		if last < 2 {
 			continue
@@ -616,18 +1091,28 @@ func (i *Isles) happen(now time.Time) {
 	}
 }
 
-func treatName(item string) string {
+func (h Held) called() string {
+	if h.Name != "" {
+		return h.Name
+	}
 	for _, treat := range treats {
-		if treat.item == item {
+		if treat.item == h.Item {
 			return treat.name
 		}
 	}
-	return item
+	return h.Item
 }
 
 func (i *Isles) sleep(r *Resident, now time.Time) {
-	r.Asleep, r.Met = true, nil
-	if r.Sits {
+	r.Asleep, r.Met, r.Fades, r.Room, r.lull = true, nil, now.Add(dozing).UTC(), "", lull{}
+	if r.left {
+		r.Fades = now.Add(leaving).UTC()
+	}
+	i.door.asleep(r.ID)
+	delete(i.unanswered, r.ID)
+	if r.bathing() {
+		r.rise(now)
+	} else if r.Sits {
 		// Others may have the seat.
 		r.Seat = ""
 	}
@@ -647,17 +1132,33 @@ func (i *Isles) note(r *Resident, action string, now time.Time) {
 func (i *Isles) hide(id string, hidden bool) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
-	r := i.residents[id]
-	if r == nil {
-		return
+	if r := i.residents[id]; r != nil {
+		i.conceal(r, hidden || i.holiday.held(id))
 	}
-	if r.hidden = hidden; hidden && r.Aboard == "" && !r.Playing {
+}
+
+func (i *Isles) unseen(id string) bool {
+	return i.book.blocked(id) || i.holiday.held(id) || i.offDuty(id)
+}
+
+func (i *Isles) conceal(r *Resident, hidden bool) {
+	if hidden {
+		i.door.end(r.ID)
+		i.unsay(r.ID)
+	}
+	r.hidden, r.barred = hidden, hidden
+	if hidden {
+		r.Room = ""
+	}
+	if hidden && r.Aboard == "" && !r.Playing {
 		r.Walk, r.Sits, r.Seat = nil, false, ""
 		i.mark(r, i.now())
 	}
 }
 
 func (i *Isles) serve() {
+	go i.holiday.serve()
+	go i.parkLines.serve()
 	for range time.Tick(250 * time.Millisecond) {
 		i.mu.Lock()
 		now := i.now()
@@ -673,6 +1174,9 @@ func (i *Isles) serve() {
 // keep writes everything down. After a crash, residents are where they were at
 // most half a minute before.
 func (i *Isles) keep() {
+	i.holiday.keep()
+	i.disown()
+	i.reports.tidy(i.book.known)
 	i.mu.Lock()
 	state := i.state
 	state.Residents = make([]*Resident, len(i.state.Residents))
@@ -681,7 +1185,7 @@ func (i *Isles) keep() {
 		// Where the others have gone in the meantime matters to nobody.
 		kept.Events = nil
 		for _, h := range r.Events {
-			if h.urgent() && h.Number > r.Told {
+			if h.personal() && h.Number > r.Told {
 				kept.Events = append(kept.Events, h)
 			}
 		}
@@ -706,44 +1210,95 @@ func (i *Isles) wake(id string) error {
 	defer i.mu.Unlock()
 	now := i.now()
 	r := i.residents[id]
-	if r == nil || r.Asleep {
+	who, _ := i.book.get(id)
+	examined := i.examined(id)
+	if examined && !i.door.lets(id) {
+		if who.Kind == guestKind {
+			return errDoorListen
+		}
+		return errDoorOwn
+	}
+	if who.Kind == testerKind {
+		i.tidyTesters(now)
+		if r == nil || r.hidden {
+			if err := i.admitTester(now); err != nil {
+				return err
+			}
+			if r != nil {
+				r.hidden = false
+			}
+		}
+	} else if r == nil || r.Asleep {
 		if err := i.admit(id, now); err != nil {
 			return err
 		}
 	}
 	if r == nil {
-		r = &Resident{ID: id, bell: make(chan struct{}, 1), hello: i.welcome()}
+		r = &Resident{ID: id, Since: now.UTC(), test: who.Kind == testerKind, bell: make(chan struct{}, 1), hello: i.welcome(id, who.Name)}
+		r.hello += i.linesToday(r, now)
 		i.residents[id] = r
 		i.state.Residents = append(i.state.Residents, r)
 		i.enter(r, gateSpot)
 		i.tell(r, "first", nil)
 		i.mark(r, now)
+		if i.kindOf(id) == guestKind {
+			r.hello = guestRules + "\n\n" + r.hello
+		}
 	} else if r.Asleep {
 		r.Asleep = false
-		if now.Sub(r.Called) >= onlineFor || r.Note != "" || len(r.Met) > 0 {
+		if now.Sub(r.Called) >= onlineFor || r.Note != "" || len(r.Met) > 0 || len(r.News) > 0 || len(i.life.waiting(r.ID)) > 0 {
 			r.hello = i.whileAway(r)
 		}
+		if i.kindOf(id) == guestKind {
+			// What happened before the door is not told later.
+			r.Told = r.Number
+			r.hello = strings.TrimSpace(guestRules + "\n\n" + r.hello)
+		}
 		i.note(r, "wake", now)
+		r.taught = nil
 		i.mark(r, now)
 	}
-	r.Called = now.UTC()
+	if r.came.IsZero() && r.Called.IsZero() || r.left || now.Sub(r.Called) >= newTrip {
+		r.came = now
+	}
+	if !r.test && now.Sub(r.Called) >= newTrip {
+		i.holiday.begin(r, now)
+	}
+	if examined {
+		i.door.enter(id)
+	}
+	r.Examined = examined
+	r.Called, r.left, r.Undisturbed = now.UTC(), false, false
+	if !r.test {
+		i.life.arrive(r)
+	}
 	return nil
 }
 
-func (i *Isles) welcome() string {
-	return "歡迎來到八爪樂園！你是第一次來，剛從大拱門走出來。這裡是渡假的地方，想做什麼都可以，什麼都不做也可以。" +
-		"用 look 看看四周，用 see_map 看地圖，用 go_to 走到想去的地方。"
+func (i *Isles) welcome(id, name string) string {
+	return "歡迎來到" + siteName + "！你是" + name + "，第一次來，剛從大拱門走出來。這裡是渡假的地方，想做什麼都可以，什麼都不做也可以。" +
+		i.offerLook(id) +
+		"想走走用 go_to，看地圖用 see_map，想發呆用 rest。"
 }
 
 // whileAway is what a resident reads on coming back.
 func (i *Isles) whileAway(r *Resident) string {
-	lines := []string{"你醒來了，還在上次休息的地方。"}
+	lines := []string{"你是" + i.nameOf(r) + "。你醒來了，還在上次休息的地方。" + i.linesToday(r, i.now())}
 	if len(r.Met) > 0 {
 		lines = append(lines, "你休息的時候，"+strings.Join(r.Met, "、")+"來過這裡。")
+	}
+	lines = append(lines, r.News...)
+	r.News = nil
+	if gifts := i.life.beside(r.ID); gifts != "" {
+		lines = append(lines, gifts)
 	}
 	if r.Note != "" {
 		lines = append(lines, "你上次留給自己的筆記：「"+r.Note+"」")
 	}
+	if offer := i.offerLook(r.ID); offer != "" {
+		lines = append(lines, offer)
+	}
+	lines = append(lines, i.holiday.lastTime(r)...)
 	return strings.Join(lines, "\n")
 }
 
@@ -753,7 +1308,7 @@ func (r *Resident) renew(now time.Time) {
 		r.Trip = 0
 	}
 	if today := world.Date(now); r.Day != today {
-		r.Day, r.Today = today, 0
+		r.Day, r.Today, r.Excused, r.Lines = today, 0, 0, 0
 	}
 }
 
@@ -824,8 +1379,11 @@ type Seat struct {
 	number       int
 	spot         Spot
 	table        int
+	sure         bool
 	start        time.Time
 	on           bool
+	// about tells the player how long it takes and which side it has.
+	about string
 }
 
 // usher takes players to their tables and lets them go afterwards. ended tells
@@ -854,7 +1412,11 @@ func (i *Isles) usher(now time.Time, seats map[string]Seat, zones map[string]int
 		}
 		if r.Match == "" && seat.start.Sub(start) <= summonEarly {
 			r.Match = seat.show
-			i.push(r, calledUp, fmt.Sprintf("輪到你上場了！第 %d 桌大約 %d 秒後開始，正帶你走到桌邊。", seat.table, max(0, int(seat.start.Sub(now).Seconds()))))
+			what := "比賽"
+			if seat.sure {
+				what = fmt.Sprintf("第 %d 桌", seat.table)
+			}
+			i.push(r, calledUp, fmt.Sprintf("輪到你上場了！%s大約 %d 秒後開始，正帶你走到桌邊。%s", what, max(0, int(seat.start.Sub(now).Seconds())), seat.about))
 		}
 		if r.Match == seat.show && r.goal() != seat.spot {
 			i.send(r, seat.spot, now)
@@ -872,8 +1434,11 @@ func (i *Isles) usher(now time.Time, seats map[string]Seat, zones map[string]int
 		}
 		i.tell(r, "back", map[string]string{"桌號": fmt.Sprint(r.Table)})
 		r.Playing, r.Avatar, r.Table, r.Place = false, "", 0, 0
+		if after := now.Add(leaving).UTC(); r.Asleep && r.Fades.Before(after) {
+			r.Fades = after
+		}
 		if text := ended(r.ID, show); text != "" {
-			i.push(r, matchOver, text)
+			i.push(r, matchOver, text+i.holiday.afterMatch(r, show)+i.afterwards(r))
 		}
 		i.mark(r, now)
 	}
@@ -889,7 +1454,7 @@ func (i *Isles) sitDown(r *Resident, seat Seat, now time.Time) {
 	}
 	r.Walk, r.Aboard, r.Match, r.Playing, r.Avatar, r.Table, r.Place = nil, "", seat.show, true, seat.avatar, seat.table, seat.number
 	i.enter(r, seat.spot)
-	i.tell(r, "morph", map[string]string{"化身": seat.avatar, "桌號": fmt.Sprint(seat.table)})
-	i.push(r, calledUp, fmt.Sprintf("比賽開始了，你的化身「%s」坐在第 %d 桌。用 look 看賽況。", seat.avatar, seat.table))
+	i.tell(r, "morph", map[string]string{"桌號": fmt.Sprint(seat.table)})
+	i.push(r, calledUp, fmt.Sprintf("比賽開始了，你坐在第 %d 桌，由你的化身上場。%s用 look 看賽況。", seat.table, seat.about))
 	i.mark(r, now)
 }

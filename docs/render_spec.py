@@ -32,7 +32,7 @@ out = ["# AI 輸入與輸出規格（第 1 版）", "",
        "這份文件由伺服器實際用來檢查的規格檔產生。腳本的 `play(view)` 收到「輸入」，回傳「輸出」。機器可讀的版本在 `GET /api/specs/<遊戲>`。"]
 guide = json.loads((root / "specs" / "reversi.json").read_text())["script"]
 out += ["", "## 怎麼寫腳本", ""] + [f"- {item}" for item in guide]
-for name in ("reversi", "hearts"):
+for name in ("reversi", "hearts", "ninetynine", "armies", "football"):
     spec = json.loads((root / "specs" / f"{name}.json").read_text())
     out += ["", f"## {spec['title']}（`{name}`）", "", "### 規則", ""] + [f"- {item}" for item in spec["rules"]]
     out += ["", "### 可見範圍", ""] + [f"- **{label}**：{spec['visibility'][key]}" for key, label in

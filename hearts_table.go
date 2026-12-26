@@ -17,18 +17,29 @@ type HeartsRules struct {
 	Seats        int    `json:"seats"`
 	PassSeconds  int    `json:"pass_seconds"`
 	ClockSeconds int    `json:"clock_seconds"`
+	// Tiebreak is empty in matches from before there was one. They keep their result.
+	Tiebreak string `json:"tiebreak,omitempty"`
 }
+
+// mostTricks lets the one with more tricks win among those with the fewest points.
+const mostTricks = "tricks"
 
 func heartsRules() HeartsRules {
 	return HeartsRules{
 		Title:       "傷心小棧",
-		Goal:        "四人各拿 13 張，先傳三張給左家，再打完十三墩。每張紅心 1 分，黑桃 Q 13 分，低分者勝；一人收下全部 26 分時，自己記 0 分，其他三家各記 26 分。傳牌共用 30 秒，出牌每人整手 140 秒，用完由章魚隨機代打。",
+		Goal:        "四人各拿 13 張，先傳三張給左家，再打完十三墩。每張紅心 1 分，黑桃 Q 13 分，低分者勝；同分時收下較多墩的人勝，再相同才並列。一人收下全部 26 分時，自己記 0 分，其他三家各記 26 分。傳牌共用 30 秒，出牌每人整手 140 秒，用完由章魚隨機代打。",
 		Seats:       hearts.Seats,
-		PassSeconds: 30, ClockSeconds: 140,
+		PassSeconds: 30, ClockSeconds: 140, Tiebreak: mostTricks,
 	}
 }
 
 type perSeat = [hearts.Seats]int
+
+// HeartsTie tells who had the fewest points together, and the tricks of each.
+type HeartsTie struct {
+	Seats  []int `json:"seats"`
+	Tricks []int `json:"tricks"`
+}
 
 // HeartsPosition is readable by everyone, including the public replay.
 type HeartsPosition struct {
@@ -43,6 +54,7 @@ type HeartsPosition struct {
 	Clocks   [hearts.Seats]int64 `json:"clock_ms"`
 	Scores   *perSeat            `json:"scores,omitempty"`
 	Winners  []int               `json:"winners,omitempty"`
+	Tie      *HeartsTie          `json:"tie,omitempty"`
 	Timeouts []Timeout           `json:"timeouts,omitempty"`
 	Reason   string              `json:"result,omitempty"`
 	Deadline time.Time           `json:"turn_deadline,omitzero"`
@@ -55,6 +67,7 @@ type HeartsEvent struct {
 	Card   hearts.Card `json:"card,omitempty"`
 	Turn
 	Position HeartsPosition `json:"position"`
+	Moment   *Moment        `json:"moment,omitempty"`
 }
 
 // HeartsRecord is the public account of a table. Hands never enter it.
@@ -73,6 +86,8 @@ type HeartsRecord struct {
 	Ranking      bool                 `json:"ranking,omitempty"`
 	// Show is live or exhibition for a match that was shown on a table.
 	Show string `json:"show,omitempty"`
+	// Cast is who played, as viewers saw them.
+	Cast []LivePlayer `json:"cast,omitempty"`
 }
 
 type HeartsView struct {
@@ -181,11 +196,7 @@ func (t *heartsTable) publish(event HeartsEvent, now time.Time) {
 	case hearts.Complete:
 		scores := hearts.Score(h.Taken())
 		p.Scores, p.Reason, p.Deadline = &scores, "score", time.Time{}
-		for seat, score := range scores {
-			if score == slices.Min(scores[:]) {
-				p.Winners = append(p.Winners, seat+1)
-			}
-		}
+		p.Winners, p.Tie = t.record.Rules.decide(scores, tricks)
 	}
 	event.At, event.Position = now, p
 	if event.Seat > 0 {
@@ -195,6 +206,35 @@ func (t *heartsTable) publish(event HeartsEvent, now time.Time) {
 	}
 	t.record.Position = p
 	t.record.Events = append(t.record.Events, event)
+}
+
+// decide names the winners. The tie is told only where tricks count.
+func (r HeartsRules) decide(scores perSeat, tricks []hearts.Trick) (winners []int, tie *HeartsTie) {
+	var first []int
+	for seat, score := range scores {
+		if score == slices.Min(scores[:]) {
+			first = append(first, seat+1)
+		}
+	}
+	if len(first) == 1 || r.Tiebreak != mostTricks {
+		return first, nil
+	}
+	tie = &HeartsTie{Seats: first}
+	for _, seat := range first {
+		count := 0
+		for _, trick := range tricks {
+			if trick.Winner == seat {
+				count++
+			}
+		}
+		tie.Tricks = append(tie.Tricks, count)
+	}
+	for i, seat := range first {
+		if tie.Tricks[i] == slices.Max(tie.Tricks) {
+			winners = append(winners, seat)
+		}
+	}
+	return winners, tie
 }
 
 func (t *heartsTable) pass(seat int, cards []hearts.Card, auto bool, now time.Time) error {

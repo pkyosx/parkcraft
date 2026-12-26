@@ -27,7 +27,8 @@ export const FlippingDisc: React.FC<{cx?: number; cy?: number; to: Color; progre
 
 const dist = (m: Move, q: Pt) => Math.max(Math.abs(q[0] - m.x), Math.abs(q[1] - m.y));
 const FLY = 9, LAND = 7;
-const tail = (m: Move) => Math.max(LAND, ...m.flips.map((q) => 3 + dist(m, q) * 3 + 9));
+const startOf = (m: Move, n: number) => m.starts?.[n] ?? 3 + dist(m, m.flips[n]) * 3;
+const tail = (m: Move) => Math.max(LAND, ...m.flips.map((_, n) => startOf(m, n) + 9));
 /** 這一手從丟出到最後一顆翻完的秒數。from 有值時多 0.3 秒飛行 */
 export const moveDuration = (m: Move) => ((m.from ? FLY : 0) + tail(m)) / FPS;
 
@@ -55,7 +56,7 @@ export const Board: React.FC<BoardProps> = ({x = 0, y = 0, size = 800, cells, mo
   for (const e of evs) {
     if (f < e.f || (move && q <= 0)) { if (e.from && f >= e.f - FLY) fly.push(e); continue; }
     st[`${e.x},${e.y}`] = {c: e.color, born: e.f};
-    for (const p of e.flips) st[p.join()] = {c: e.color, ff: e.f + 3 + dist(e, p) * 3};
+    e.flips.forEach((p, n) => { st[p.join()] = {c: e.color, ff: e.f + startOf(e, n)}; });
   }
   return (
     <G x={x} y={y} s={size / 800} o={o}>

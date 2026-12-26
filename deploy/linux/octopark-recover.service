@@ -1,0 +1,15 @@
+[Unit]
+Description=Undo a change of the ParkCraft version that was cut off
+ConditionPathExists=/opt/octopark/switching
+# The socket starts before ordinary services, so this one must not wait for those.
+DefaultDependencies=no
+After=local-fs.target
+Before=octopark-script.socket octopark-firewall.service octopark.service shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/octopark/tools/switch.sh recover
+
+[Install]
+WantedBy=sockets.target multi-user.target

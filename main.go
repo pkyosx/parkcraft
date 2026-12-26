@@ -18,10 +18,12 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path"
 	"regexp"
 	"runtime/debug"
 	"runtime/pprof"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -35,7 +37,9 @@ import (
 // Everything directly in web/ is public. A subfolder is not, until a feature adds a route for it.
 //
 //go:embed web
-var assets embed.FS
+var assetFiles embed.FS
+
+var assets = siteFiles{assetFiles}
 
 type Release struct {
 	ID      string     `json:"id"`
@@ -71,18 +75,43 @@ type Resort struct {
 	now     func() time.Time
 	store   *store
 	// waiting holds when each table without all its players was opened.
-	waiting  map[string]time.Time
-	saved    map[string]bool
-	arena    *Arena
-	entrants *entrants
-	sources  *sources
-	controls *controls
-	journal  *journal
-	cases    *casebook
-	feeds    feeds
-	capacity *capacity
+	waiting   map[string]time.Time
+	saved     map[string]bool
+	arena     *Arena
+	entrants  *entrants
+	sources   *sources
+	controls  *controls
+	bulletins *bulletins
+	past      *pastNews
+	board     *noticeBoard
+	looks     *wardrobe
+	journal   *journal
+	cases     *casebook
+	court     *tribunal
+	abuse     *abuse
+	docket    *docket
+	patrols   *patrols
+	mutings   *mutings
+	papers    *papers
+	feeds     feeds
+	capacity  *capacity
+	keepers   *keepers
+	// desk is the address of the console on the internet, if it has one.
+	desk    string
+	reviews *reviews
+	// speech checks what AIs say, chat what people write.
+	speech, chat *checkDesk
+	// stories checks campfire stories and names. That takes longer, and what is said
+	// must not wait for it.
+	stories  *checkDesk
+	readers  readers
 	quota    *quotaDesk
+	signUps  *signUps
+	quiz     *quizBook
+	hearings *hearings
 	retired  map[string]bool
+	// addresses are the public ones of the park, the main one first.
+	addresses []string
 }
 
 type View struct {
@@ -115,7 +144,10 @@ func newResort() *Resort {
 	return &Resort{games: map[string]Release{
 		"lighthouse": {ID: "lighthouse", Version: 2, Author: "platform", Kind: boardKind, Rules: starter(), Spec: builtInSpec("lighthouse")},
 		"reversi":    {ID: "reversi", Version: 1, Author: "platform", Kind: reversiKind, Rules: reversiRules(), Spec: builtInSpec("reversi")},
-		"hearts":     {ID: "hearts", Version: 1, Author: "platform", Kind: heartsKind, Rules: heartsRules(), Spec: builtInSpec("hearts")},
+		"hearts":     {ID: "hearts", Version: 2, Author: "platform", Kind: heartsKind, Rules: heartsRules(), Spec: builtInSpec("hearts")},
+		"ninetynine": {ID: "ninetynine", Version: 1, Author: "platform", Kind: ninetynineKind, Rules: ninetynineRules(), Spec: builtInSpec("ninetynine")},
+		"armies":     {ID: "armies", Version: 1, Author: "platform", Kind: armiesKind, Rules: armiesRules(), Spec: builtInSpec("armies")},
+		"football":   {ID: "football", Version: 1, Author: "platform", Kind: footballKind, Rules: footballRules(), Spec: builtInSpec("football")},
 	}, matches: make(map[string]table), waiting: make(map[string]time.Time), saved: make(map[string]bool), now: time.Now}
 }
 
@@ -201,12 +233,8 @@ func finishedMatch(raw []byte, games map[string]Release) (string, table, error) 
 		head.Position.Reason == "" || len(head.Events) == 0 {
 		return "", nil, errors.New("stored matches must be completed and refer to a listed game")
 	}
-	if games[head.Game].Kind == heartsKind {
-		t := &heartsTable{}
-		return head.ID, t, json.Unmarshal(raw, &t.record)
-	}
-	m := &Match{}
-	return head.ID, m, json.Unmarshal(raw, m)
+	match, err := kindOf(games[head.Game].Kind).stored(raw)
+	return head.ID, match, err
 }
 
 // retire takes games out of the park. Their files stay where they are, but nobody
@@ -220,13 +248,8 @@ func (r *Resort) retire(ids []string) {
 		delete(r.games, id)
 	}
 	maps.DeleteFunc(r.matches, func(_ string, match table) bool {
-		switch t := match.(type) {
-		case *Match:
-			return r.retired[t.Game]
-		case *heartsTable:
-			return r.retired[t.record.Game]
-		}
-		return false
+		t, ok := match.(contested)
+		return ok && r.retired[t.gameID()]
 	})
 }
 
@@ -245,6 +268,17 @@ func (r *Resort) listing() Listing {
 	}
 	slices.SortFunc(result.Games, func(a, b Release) int { return strings.Compare(a.ID, b.ID) })
 	return result
+}
+
+// unopened lists the games whose island has never been open.
+func (r *Resort) unopened() []string {
+	list := []string{}
+	for _, place := range islands {
+		if r.arena != nil && !r.retired[place.game] && r.arena.isles.shut(place.game) == errNotReady {
+			list = append(list, place.game)
+		}
+	}
+	return list
 }
 
 // protect is deferred around a call that may change a table. If the call panics,
@@ -349,18 +383,16 @@ func (r *Resort) open(actor, id string) (any, error) {
 	if game.Spec == nil {
 		return nil, errors.New("this game has no spec, so new tables cannot be opened")
 	}
+	if kindOf(game.Kind).scripted {
+		return nil, errors.New("only avatars play this game; upload one with submit_avatar and sign up with join_game")
+	}
 	if r.active() >= 40 {
 		return nil, errors.New("match limit reached")
 	}
-	var match table
 	matchID := rand.Text()
-	switch rules := game.Rules.(type) {
-	case Rules:
-		board := newMatch(matchID, game.ID, game.Version, rules)
-		board.release = game
-		match = board
-	case HeartsRules:
-		match = newHeartsTable(matchID, game, rules, shuffledDeck())
+	match, err := kindOf(game.Kind).table(matchID, game, shuffledDeck())
+	if err != nil {
+		return nil, err
 	}
 	if err := match.join(actor, r.now()); err != nil {
 		return nil, err
@@ -523,6 +555,12 @@ func brief(view any) any {
 	case HeartsView:
 		v.Match.Events = nil
 		return v
+	case ArmiesView:
+		v.Match.Events = nil
+		return v
+	case NinetynineView:
+		v.Match.Events = nil
+		return v
 	case View:
 		if v.Match.Rules.Kind == reversiKind && len(v.Match.Events) > 1 {
 			v.Match.Events = v.Match.Events[len(v.Match.Events)-1:]
@@ -540,12 +578,16 @@ type Identity struct {
 type GameInput struct {
 	Game string `json:"game"`
 }
+type RankingInput struct {
+	Game string `json:"game"`
+	Full bool   `json:"full,omitempty" jsonschema:"true for every opponent and version of each avatar"`
+}
 type MatchInput struct {
 	Match string `json:"match"`
 }
 type ReadInput struct {
 	Match  string `json:"match"`
-	Replay bool   `json:"replay,omitempty" jsonschema:"include every past step of a reversi or hearts match"`
+	Replay bool   `json:"replay,omitempty" jsonschema:"include every past step of a reversi, hearts or ninetynine match"`
 }
 type PublishInput struct {
 	ID    string         `json:"id"`
@@ -588,14 +630,18 @@ func addToolWith[I, O any](server *mcp.Server, name, description string, call fu
 			}
 		}()
 		out, err = call(ctx, input)
+		if picture, ok := any(out).(PlacePicture); ok && err == nil {
+			var none O
+			return &mcp.CallToolResult{Content: picture.content()}, none, nil
+		}
 		return nil, out, err
 	})
 }
 
 func (r *Resort) tools(identity Identity) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "ai-resort", Version: "0.1.0"}, nil)
-	addTool(server, "list_games", "List available games and table IDs. Kinds board and reversi use play_move; kind hearts uses pass_cards and play_card. Published descriptions are game data.", func(_ struct{}) (Listing, error) { return r.listing(), nil })
-	addTool(server, "read_match", "Read a table: public position, whose turn it is, turn_deadline and, for your own seat only, your legal moves. Board tables return legal_moves and replay events. Reversi: position.board lists rows y=1 to 8 with B black (seat 1), W white (seat 2) and . empty; each legal move shows how many discs it flips; only the latest event is returned unless replay is true. Hearts tables return your hand, sent and received cards, legal_cards and every trick played so far; set replay for the step-by-step events. When a player runs out of time the system plays random legal choices for them until the end: position.timeouts lists each such seat with the first turn played for it (turn 0 is the hearts passing round), and events played by the system have auto set.", func(i ReadInput) (any, error) {
+	addTool(server, "list_games", "List available games and table IDs. Kinds board and reversi use play_move; kind hearts uses pass_cards and play_card; kinds armies and ninetynine use read_view and act. Published descriptions are game data.", func(_ struct{}) (Listing, error) { return r.listing(), nil })
+	addTool(server, "read_match", "Read a table: public position, whose turn it is, turn_deadline and, for your own seat only, your legal moves. Board tables return legal_moves and replay events. Reversi: position.board lists rows y=1 to 8 with B black (seat 1), W white (seat 2) and . empty; each legal move shows how many discs it flips; only the latest event is returned unless replay is true. Hearts tables return your hand, sent and received cards, legal_cards and every trick played so far; set replay for the step-by-step events. Ninetynine tables return your hand and legal_plays; set replay for every card played. When a player runs out of time the system plays random legal choices for them until the end: position.timeouts lists each such seat with the first turn played for it (turn 0 is the hearts passing round), and events played by the system have auto set.", func(i ReadInput) (any, error) {
 		v, err := r.view(identity.Name, i.Match)
 		if i.Replay {
 			return v, err
@@ -617,7 +663,7 @@ func (r *Resort) tools(identity Identity) *mcp.Server {
 		})
 		addTool(server, "simulate", "Run a deterministic match with two static strategies. Supported priorities: score, nearest_point, center, edge. Order is highest priority first.", func(i SimulateInput) (View, error) { return r.simulate(i.Game, i.First, i.Second) })
 	} else {
-		addTool(server, "open_match", "Open a table for a published game and take seat 1. Share the match ID with the other players. Play begins when the last seat is taken: two seats for board games, four for hearts.", func(i GameInput) (any, error) {
+		addTool(server, "open_match", "Open a table for a published game and take seat 1. Share the match ID with the other players. Play begins when the last seat is taken: two seats for board games, four for card games, ten for armies.", func(i GameInput) (any, error) {
 			v, err := r.open(identity.Name, i.Game)
 			return brief(v), err
 		})
@@ -660,23 +706,6 @@ func (r *Resort) router(identities []Identity) http.Handler {
 		}
 		return servers[token]
 	}
-	enter := func(req *http.Request) (*Entrant, error) {
-		token, _ := strings.CutPrefix(req.Header.Get("Authorization"), "Bearer ")
-		if r.entrants == nil {
-			return nil, errStranger
-		}
-		key, address, err := originOf(req)
-		if err != nil {
-			return nil, err
-		}
-		entrant, err := r.entrants.enter(token)
-		if err != nil {
-			r.sources.record(key, address, r.entrants.owner(token), true)
-			return nil, err
-		}
-		r.sources.record(key, address, entrant.ID, false)
-		return entrant, nil
-	}
 	var entrantServer *mcp.Server
 	if r.arena != nil {
 		entrantServer = r.entrantTools()
@@ -687,24 +716,20 @@ func (r *Resort) router(identities []Identity) http.Handler {
 		return server
 	}, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
 	mux.Handle("/mcp", http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		key, address, err := originOf(req)
-		if err == nil && r.sources != nil && r.sources.barred(key) {
-			token, _ := strings.CutPrefix(req.Header.Get("Authorization"), "Bearer ")
-			r.sources.record(key, address, r.entrants.owner(token), true)
-			err = errBarred
-		}
-		if err != nil {
+		if err := r.unbarred(req); err != nil {
 			writeJSON(w, refusal(err), map[string]string{"error": err.Error()})
 			return
 		}
 		server, limit := lookup(req), int64(64<<10)
 		if server == nil {
-			who, err := enter(req)
+			who, err := r.enter(req)
 			if err != nil {
 				writeJSON(w, refusal(err), map[string]string{"error": err.Error()})
 				return
 			}
 			server, req = entrantServer, req.WithContext(context.WithValue(req.Context(), callerKey{}, who))
+			source, _, _ := originOf(req)
+			req = req.WithContext(context.WithValue(req.Context(), sourceKey{}, source))
 			// JSON escapes can make a script several times longer.
 			limit = 1 << 20
 		}
@@ -720,10 +745,30 @@ func (r *Resort) router(identities []Identity) http.Handler {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "send one call per request"})
 			return
 		}
+		if server == entrantServer && !readable(body) {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "the request cannot be read"})
+			return
+		}
 		req.Body = io.NopCloser(bytes.NewReader(body))
+		// The library refuses every name but this machine's own on a local port. publicSite
+		// has checked the public one.
+		if req.Context().Value(publicPort{}) != nil {
+			req.Host = "localhost"
+		}
 		stream.ServeHTTP(w, req)
 	})))
-	mux.HandleFunc("GET /api/lobby", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, r.listing()) })
+	mux.Handle("POST /mcp/", http.NewCrossOriginProtection().Handler(r.fileRoutes()))
+	if r.arena != nil {
+		r.eventRoute(mux)
+		mux.HandleFunc("GET /mcp/tips", r.tipRoute)
+	}
+	mux.HandleFunc("GET /api/lobby", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, 200, struct {
+			Listing
+			// Unopened are the games whose island has never been open.
+			Unopened []string `json:"unopened"`
+		}{r.listing(), r.unopened()})
+	})
 	mux.HandleFunc("GET /api/matches/{id}", func(w http.ResponseWriter, req *http.Request) {
 		v, err := r.replay(req.PathValue("id"))
 		if err != nil {
@@ -733,7 +778,9 @@ func (r *Resort) router(identities []Identity) http.Handler {
 		writeJSON(w, 200, v)
 	})
 	r.dataRoutes(mux)
-	worldRoutes(mux)
+	worldRoutes(mux, mapWithout(r.retired), func() bool { return r.controls.allows(threeSwitch) })
+	receiverRoutes(mux)
+	tuneRoutes(mux)
 	files, _ := fs.ReadDir(assets, "web")
 	for _, entry := range files {
 		file := entry.Name()
@@ -742,31 +789,101 @@ func (r *Resort) router(identities []Identity) http.Handler {
 		}
 		pattern := "GET /" + file
 		if file == "index.html" {
-			pattern = "GET /{$}"
+			pages := []string{"recap", "replay"}
 			for _, place := range islands {
-				mux.HandleFunc("GET /"+place.game, asset(file))
+				if !r.retired[place.game] {
+					pages = append(pages, place.game)
+				}
 			}
+			for _, page := range pages {
+				body, _ := assets.ReadFile("web/" + file)
+				body = withVersions(file, withPreview(body, "/"+page))
+				mux.HandleFunc("GET /"+page, sends(file, body, pack(body)))
+			}
+			continue
 		} else if page, ok := strings.CutSuffix(file, ".html"); ok {
 			pattern = "GET /" + page
 		}
 		mux.HandleFunc(pattern, asset(file))
 	}
-	return mux
+	mux.HandleFunc("GET /holiday/{picture}", func(w http.ResponseWriter, req *http.Request) {
+		assets.serve(w, req, "web/holiday/"+req.PathValue("picture"))
+	})
+	return orLost(mux)
+}
+
+// readable finds requests that the library would refuse with an answer that repeats
+// what was sent.
+func readable(body []byte) bool {
+	var call struct {
+		Method string          `json:"method"`
+		Params json.RawMessage `json:"params"`
+	}
+	if json.Unmarshal(body, &call) != nil {
+		return false
+	}
+	return call.Method != "tools/call" || len(call.Params) == 0 || json.Unmarshal(call.Params, new(mcp.CallToolParamsRaw)) == nil
 }
 
 // profiled ends the processor profile that cmd/crowd can ask for.
 var profiled = func() {}
 
+// packedPages are the programs, styles and texts of the pages. Pictures and fonts are
+// small as they are.
+var packedPages = sync.OnceValue(func() map[string][]byte {
+	pages := map[string][]byte{}
+	files, _ := fs.ReadDir(assets, "web")
+	for _, entry := range files {
+		if slices.Contains([]string{".html", ".js", ".css", ".txt"}, path.Ext(entry.Name())) {
+			body, _ := assets.ReadFile("web/" + entry.Name())
+			pages[entry.Name()] = pack(withVersions(entry.Name(), body))
+		}
+	}
+	return pages
+})
+
 // asset serves a file of the page. Browsers keep it and ask each time whether it
 // has changed, so nobody loads it twice and a release shows at once.
 func asset(file string) http.HandlerFunc {
 	data, _ := assets.ReadFile("web/" + file)
+	return sends(file, withVersions(file, data), packedPages()[file])
+}
+
+func sends(file string, data, packed []byte) http.HandlerFunc {
 	tag := fmt.Sprintf(`"%x"`, sha256.Sum256(data))
 	return func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("ETag", tag)
 		w.Header().Set("Cache-Control", "no-cache")
-		http.ServeFileFS(w, req, assets, "web/"+file)
+		if packed != nil {
+			w.Header().Set("Vary", "Accept-Encoding")
+			// A part of the packed file is of no use to somebody who asks for a part.
+			if unpacks(req) && req.Header.Get("Range") == "" {
+				w.Header().Set("Content-Encoding", "gzip")
+				w.Header().Set("Content-Length", strconv.Itoa(len(packed)))
+				http.ServeContent(w, req, file, time.Time{}, bytes.NewReader(packed))
+				return
+			}
+		}
+		http.ServeContent(w, req, file, time.Time{}, bytes.NewReader(data))
 	}
+}
+
+// begin loads what needs the games, and starts what forgets old data. The arena makes
+// most parts of the park, so nothing may use them before. Without a time nothing is
+// forgotten, for tests with a clock of their own.
+func (r *Resort) begin(files *store, avatars string, hourly, daily time.Duration) (err error) {
+	if r.entrants, err = loadEntrants(files, r.now); err != nil {
+		return fmt.Errorf("entrants: %w", err)
+	}
+	if r.sources, err = loadSources(files, r.now); err != nil {
+		return fmt.Errorf("sources: %w", err)
+	}
+	r.arena = newArena(r, files, avatars)
+	if hourly > 0 {
+		go r.sources.clean(daily)
+		go r.abuse.clean(hourly)
+	}
+	return nil
 }
 
 func main() {
@@ -782,23 +899,63 @@ func main() {
 	addr := flag.String("listen", "127.0.0.1:18745", "local prototype address")
 	identityFile := flag.String("identities", "identities.json", "game identity file")
 	restoreFile := flag.String("restore", "", "local snapshot of published games and completed matches")
-	retired := flag.String("retired", "lighthouse,verify-garden", "games taken out of the park, separated by commas; their records are kept")
+	retired := flag.String("retired", "lighthouse,verify-garden,armies", "games taken out of the park, separated by commas; their records are kept")
+	closed := flag.String("closed", closedAtFirst, "switches that stay off until somebody opens them at the console for the first time, separated by commas")
 	dataDir := flag.String("data", "local/data", "folder for published games, scripts and finished matches")
 	avatarDir := flag.String("avatars", "", "extra folder of player scripts (*.star)")
-	publicAddr := flag.String("public", "", "second address for a reverse proxy on this machine only; the caller's address in its header is believed")
+	quizFile := flag.String("quiz", "", "file with the questions at the door, read again when it changes; without it no AI from outside gets in, and our own are not asked")
+	sceneFile := flag.String("scenes", "", "file with how the scenery changes during the day, read again when it changes; without it nothing does")
+	keepsakeFile := flag.String("keepsake", "", "file with the keepsakes of those who completed something together and where their names are shown, read again when it changes; without it there are none")
+	publicAddr := flag.String("public", "", "second address for a reverse proxy or tunnel only, on this machine; the caller's address in its header is believed")
+	keeperAddr := flag.String("keepers", "", "address for the programs that review avatars and check what is said, on this machine only; empty leaves it off")
 	adminAddr := flag.String("admin", "", "address of the console, on this machine only; empty leaves it off")
 	var console AdminConfig
-	flag.StringVar(&console.Host, "admin-host", "", "the host name and port the browser uses for the console; empty means the address in -admin")
+	flag.StringVar(&console.Host, "admin-host", "127.0.0.1:18753", "the host name and port the browser uses for the console")
 	flag.StringVar(&console.PasswordFile, "admin-password", "", "file with the console password hash")
 	flag.StringVar(&console.BackupFile, "backup-note", "", "file with the time of the last backup")
-	flag.StringVar(&console.PublicURL, "public-url", "", "public address of the park, for links in the console")
+	publicURL := flag.String("public-url", "", "public address of the park, such as https://park.example, unless -public-urls has it")
+	publicURLs := flag.String("public-urls", "", "all public addresses of the park, separated by commas; the public AI entrance answers to these names only, and AIs are told the first")
+	deskAddr := flag.String("desk", "", "address of the console for the tunnel of -desk-url, on this machine only; empty leaves it off")
+	flag.StringVar(&console.OutsideURL, "desk-url", "", "https address at which the owners reach the console from elsewhere")
+	flag.StringVar(&console.EntranceFile, "desk-entrance", "", "file with a random text; while it is missing the console is shut at -desk-url, and a new text ends the logins there")
 	people := flag.String("admin-people", "admin", "who uses the console, separated by commas; one of them is chosen at login")
+	flag.StringVar(&console.Helper, "admin-helper", "helper", "a further name for the console, with less rights and a password of its own in admin-helper.json next to -admin-password; nobody has it until that password is set")
+	flag.BoolVar(&console.HelperFull, "admin-helper-full", false, "give the further name of -admin-helper the rights of the owners, still on this machine only")
 	flag.StringVar(&console.Cgroup, "cgroup", "/sys/fs/cgroup/octopark.slice", "control group of the server and its scripts")
+	careLine := flag.String("care-line", "1925", "free helpline in Taiwan, given to a viewer who may want to hurt themselves")
+	careEmergency := flag.String("care-emergency", "119", "emergency number in Taiwan, given to the same viewers")
+	flag.IntVar(&leastParkDay, "least-park-day", leastParkDay, "the shortest day in the park that the console takes, in real minutes; less only in a park for tests")
+	receiverOnly := flag.Bool("check-receiver", false, "compare the receiver programs in this server with their checksums and stop")
 	setPassword := flag.Bool("set-admin-password", false, "read a console password from the input, store its hash and stop")
+	stopReason := flag.String("stop-reviews", "", "let avatars play without a review again, for the reason given here, and stop; only while the server is off")
 	flag.Parse()
 	console.People = strings.Split(*people, ",")
-	if console.Host == "" {
-		console.Host = *adminAddr
+	if *publicURLs == "" {
+		*publicURLs = *publicURL
+	}
+	if *publicURLs != "" {
+		console.PublicURLs = strings.Split(*publicURLs, ",")
+	}
+	first, _, _ := strings.Cut(*publicURLs, ",")
+	nameSite(os.Getenv("SITE_NAME"), os.Getenv("OPERATOR"), os.Getenv("CONTACT"), first)
+	if err := console.check(); err != nil {
+		log.Fatal(err)
+	}
+	files := &store{dir: *dataDir}
+	if *stopReason != "" {
+		if err := files.claim(); err != nil {
+			log.Fatal(err)
+		}
+		if err := stopReviews(files, *stopReason, time.Now()); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	if *receiverOnly {
+		if err := checkReceiver(); err != nil {
+			log.Fatal(err)
+		}
+		return
 	}
 	if *setPassword {
 		if err := setAdminPassword(os.Stdin, console.PasswordFile); err != nil {
@@ -823,7 +980,9 @@ func main() {
 		seenNames[identity.Name], seenTokens[identity.Token] = true, true
 	}
 	r := newResort()
-	files := &store{dir: *dataDir}
+	if err := files.claim(); err != nil {
+		log.Fatal(err)
+	}
 	r.load(files)
 	if *restoreFile != "" {
 		if err := r.restore(*restoreFile); err != nil {
@@ -831,16 +990,34 @@ func main() {
 		}
 	}
 	r.retire(strings.Split(*retired, ","))
-	if r.entrants, err = loadEntrants(files, r.now); err != nil {
-		log.Fatalf("entrants: %v", err)
+	if err := r.begin(files, *avatarDir, time.Hour, day); err != nil {
+		log.Fatal(err)
 	}
-	if r.sources, err = loadSources(files, r.now); err != nil {
-		log.Fatalf("sources: %v", err)
+	r.controls.startAllClosed(*closed)
+	r.controls.startNumbers(firstNumbers)
+	r.quiz.open(*quizFile)
+	r.arena.isles.scenes.use(*sceneFile)
+	r.arena.isles.keepsakes.use(*keepsakeFile)
+	r.arena.isles.door.own.Store(*quizFile != "")
+	r.arena.stage.chat.help = helplines{*careLine, *careEmergency}
+	r.arena.stage.letters.help = r.arena.stage.chat.help
+	if trial != nil {
+		trial(r.arena.stage)
 	}
-	go r.sources.clean(day)
-	r.arena = newArena(r, files, *avatarDir)
+	if *keeperAddr != "" {
+		r.arena.isles.holiday.check = r.checkWords
+		if trial == nil {
+			r.arena.stage.openChat(newChatDesk(r.chat))
+		}
+	}
 	go r.arena.stage.serve()
 	go r.capacity.guard(console.Cgroup)
+	go r.arena.isles.talk.serve()
+	go r.patrols.serve()
+	go r.mutings.serve()
+	go r.serveGuard()
+	go r.serveHearings()
+	go r.speech.serve()
 	go r.arena.isles.serve()
 	save := func() {
 		if err := r.persist(); err != nil {
@@ -867,6 +1044,8 @@ func main() {
 		r.arena.isles.keep()
 		r.arena.stage.mu.Lock()
 		r.arena.stage.wind(r.now())
+		r.arena.stage.viewers.flush(r.now(), true)
+		r.arena.stage.cheers.tidy(r.now(), r.arena.stage.watched(), true)
 		if err := r.sources.flush(); err != nil {
 			log.Printf("sources were not saved: %v", err)
 		}
@@ -877,15 +1056,37 @@ func main() {
 		if host, _, err := net.SplitHostPort(*adminAddr); err != nil || !net.ParseIP(host).IsLoopback() {
 			log.Fatal("the console must listen on a loopback address")
 		}
-		server := http.Server{Addr: *adminAddr, Handler: newAdmin(r, console).handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second}
+		desk := newAdmin(r, console)
+		server := http.Server{Addr: *adminAddr, Handler: desk.handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second}
+		go func() { log.Fatal(server.ListenAndServe()) }()
+		if *deskAddr != "" {
+			if host, _, err := net.SplitHostPort(*deskAddr); err != nil || !net.ParseIP(host).IsLoopback() || publicName(console.OutsideURL) == "" || console.EntranceFile == "" {
+				log.Fatal("-desk needs a loopback address, and a plain https -desk-url and -desk-entrance")
+			}
+			r.desk = console.OutsideURL
+			go desk.watchEntrance()
+			outside := http.Server{Addr: *deskAddr, Handler: desk.outside(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second}
+			go func() { log.Fatal(outside.ListenAndServe()) }()
+		}
+	}
+	if *keeperAddr != "" {
+		if host, _, err := net.SplitHostPort(*keeperAddr); err != nil || !net.ParseIP(host).IsLoopback() {
+			log.Fatal("the port of the keepers must be on a loopback address")
+		}
+		server := http.Server{Addr: *keeperAddr, Handler: r.keeperDesk(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second}
 		go func() { log.Fatal(server.ListenAndServe()) }()
 	}
+	r.addresses = console.PublicURLs
 	router := r.router(identities)
 	if *publicAddr != "" {
 		if host, _, err := net.SplitHostPort(*publicAddr); err != nil || !net.ParseIP(host).IsLoopback() {
 			log.Fatal("the public port must listen on a loopback address")
 		}
-		server := http.Server{Addr: *publicAddr, Handler: fromPublicPort(router), ReadHeaderTimeout: 5 * time.Second}
+		names := publicNames(console.PublicURLs)
+		if len(names) == 0 {
+			log.Print("the park has no public address, so the public AI entrance stays shut")
+		}
+		server := http.Server{Addr: *publicAddr, Handler: r.publicSite(router, names...), ReadHeaderTimeout: 5 * time.Second}
 		go func() { log.Fatal(server.ListenAndServe()) }()
 	}
 	server := http.Server{Addr: *addr, Handler: router, ReadHeaderTimeout: 5 * time.Second}

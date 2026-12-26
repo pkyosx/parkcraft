@@ -35,10 +35,18 @@ type Undecided struct {
 	Subject Party     `json:"subject"`
 	Origin  string    `json:"origin"`
 	Since   time.Time `json:"since"`
+	// Remarks counts what was reported.
+	Remarks int `json:"remarks,omitempty"`
+	// Texts are those remarks, for a person to read.
+	Texts []string `json:"texts,omitempty"`
+	// Items are the same with the nicknames above them, to choose from.
+	Items []ReportedItem `json:"items,omitempty"`
 	// Failure is why the last try gave nothing: timeout, format, ids, missed,
 	// quota or error. It is empty before the first try.
 	Failure string `json:"failure,omitempty"`
 	Tries   int    `json:"tries"`
+	// Stuck waits for a person and is not sent any more.
+	Stuck bool `json:"stuck,omitempty"`
 }
 
 // feeds is where features that come later put what the console shows of them.

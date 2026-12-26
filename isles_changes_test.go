@@ -9,9 +9,9 @@ import (
 func TestChangesSince(t *testing.T) {
 	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
 	c := newChanges(now)
-	people := []ResidentView{{ID: "a"}, {ID: "b"}, {ID: "c"}}
+	people, ground, summons := []ResidentView{{ID: "a"}, {ID: "b"}, {ID: "c"}}, []Laid{{ID: "duck"}}, []Summons{{ID: "a", Status: "waiting"}}
 	ask := func(rev string) ZoneNews {
-		return c.since("gate", 1, rev, now, func() []ResidentView { return slices.Clone(people) })
+		return c.since("gate", 1, rev, now, func() ([]ResidentView, []Laid, []Summons) { return slices.Clone(people), ground, summons })
 	}
 	check := func(what string, news ZoneNews, full bool, residents int, gone ...string) {
 		t.Helper()
@@ -26,6 +26,12 @@ func TestChangesSince(t *testing.T) {
 	check("nothing changed", same, false, 0)
 	if same.Rev != first.Rev {
 		t.Error("a new revision without a change")
+	}
+	if len(same.Ground) != 1 {
+		t.Error("the page is not told again of what lies on the ground", same.Ground)
+	}
+	if len(same.Summons) != 1 {
+		t.Error("the page is not told again of what is under review", same.Summons)
 	}
 	people[1].Asleep = true
 	now = now.Add(5 * time.Second)
@@ -49,7 +55,7 @@ func TestChangesSince(t *testing.T) {
 
 	looks := 0
 	for range 200 {
-		c.since("hearts", 1, "", now, func() []ResidentView { looks++; return nil })
+		c.since("hearts", 1, "", now, func() ([]ResidentView, []Laid, []Summons) { looks++; return nil, nil, nil })
 		now = now.Add(10 * time.Millisecond)
 	}
 	if looks != 2 {

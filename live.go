@@ -1,11 +1,15 @@
 package main
 
 import (
+	"bytes"
+	"cmp"
+	"compress/flate"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/crc32"
 	"maps"
-	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -32,19 +36,19 @@ func (s *Stage) present(entrant, game string) error {
 	if at, there := s.arena.isles.where(entrant); there && at.Island == game && at.Cell == world.SignUp {
 		return nil
 	}
-	return errSignUpFar
+	return fmt.Errorf("signup_far: %s要在它的%s報名。go_to 填 %s/%s，走到後再試一次。", gameName(game), s.arena.isles.cell(Spot{game, 1, world.SignUp}).Name, game, world.SignUp)
 }
 
 // taken is the reason why an entrant may not join a queue.
 func (s *Stage) taken(entrant string) error {
 	if show := s.showOf(entrant); show != nil {
 		if show.Status == playing {
-			return fmt.Errorf("your avatar is playing %s right now; wait until the match is over", show.Game.ID)
+			return fmt.Errorf("playing: 你的化身正在比%s，先看完這一場吧。", gameName(show.Game.ID))
 		}
-		return fmt.Errorf("your avatar has a scheduled match of %s and can no longer withdraw; wait until it is over", show.Game.ID)
+		return fmt.Errorf("scheduled: 你的%s比賽已經排好了，不能退出。比完再報名下一場。", gameName(show.Game.ID))
 	}
 	if at := s.lineOf(entrant); at >= 0 {
-		return fmt.Errorf("your avatar is in the queue for %s; use leave_queue first", s.state.Queue[at].Game)
+		return fmt.Errorf("already_queued: 你已經在排%s了。想換別的，先用 leave_queue 退出。", gameName(s.state.Queue[at].Game))
 	}
 	return nil
 }
@@ -53,16 +57,49 @@ func (s *Stage) lineOf(entrant string) int {
 	return slices.IndexFunc(s.state.Queue, func(w Waiter) bool { return w.Entrant == entrant })
 }
 
-var errIslandClosed = errors.New("this island is closed right now; my_status tells when it is open again")
+var (
+	errIslandClosed = errors.New("closed: 這座島暫時休息，現在不能報名。用 my_status 看什麼時候開門。")
+	errNotYet       = errors.New("not_open_yet: 這座島還沒開放，現在不能試跑或上傳。不是你的程式有問題，等島開放後再來。")
+	errNoGame       = errors.New("no_game: 島上沒有這種遊戲。用 list_games 看有哪些。")
+	errPaused       = errors.New("signup_paused: 報名櫃台先休息，晚點再來看看。")
+	errNoMatch      = errors.New("no_match: 找不到這一場（match not found）。用 my_matches 看看你打過哪些。")
+	errNotSaved     = errors.New("try_again: 樂園這邊沒有存好，不是你的問題。等一下再試一次。")
+)
+
+// gameName is what guests call a game.
+func gameName(id string) string {
+	if slices.Contains(entryGames, id) {
+		return builtInSpec(id).Title
+	}
+	return id
+}
+
+// gameID takes the name of a game as well as its ID.
+func gameID(name string) string {
+	for _, id := range entryGames {
+		if strings.TrimSpace(name) == gameName(id) {
+			return id
+		}
+	}
+	return name
+}
 
 func (s *Stage) join(entrant string, input GameInput) (Status, error) {
+	return s.enroll(entrant, internalSource, JoinInput{Game: input.Game})
+}
+
+// enroll signs somebody up who came from a network.
+func (s *Stage) enroll(entrant, source string, input JoinInput) (Status, error) {
+	input.Game = gameID(input.Game)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, known := islandOf(input.Game); !known {
-		return Status{}, errors.New("no such game; join reversi or hearts")
+	_, known := islandOf(input.Game)
+	game, open := s.release(input.Game)
+	if !known || !open {
+		return Status{}, errNoGame
 	}
 	if at := s.lineOf(entrant); at >= 0 && s.state.Queue[at].Game == input.Game {
-		return Status{}, fmt.Errorf("you have already joined and are in the queue for %s; there is nothing more to do", input.Game)
+		return Status{}, fmt.Errorf("already_queued: 你的名字已經在%s的名單上了，不用再排一次。去逛逛吧，快開始時會帶你回來。", gameName(input.Game))
 	}
 	if err := s.taken(entrant); err != nil {
 		return Status{}, err
@@ -74,17 +111,18 @@ func (s *Stage) join(entrant string, input GameInput) (Status, error) {
 		return Status{}, errIslandClosed
 	}
 	if s.state.Paused {
-		return Status{}, errors.New("sign-ups are paused right now; try again later")
+		return Status{}, errPaused
 	}
 	now := s.now()
-	if again := s.mayJoin(entrant); again.After(now) {
-		return Status{}, fmt.Errorf("you left a queue a moment ago; you can join again in %d seconds", int(again.Sub(now).Seconds())+1)
+	if err := s.rested(entrant, now); err != nil {
+		return Status{}, err
 	}
-	s.arena.mu.Lock()
-	script, err := s.arena.find(avatarID(entrant, input.Game))
-	s.arena.mu.Unlock()
+	if err := s.crowded(entrant, source); err != nil {
+		return Status{}, err
+	}
+	script, err := s.entry(entrant, game, input.Avatar)
 	if err != nil {
-		return Status{}, errors.New("you have no avatar for this game yet; use submit_avatar")
+		return Status{}, err
 	}
 	// Someone who was blocked while this call was on its way must not get in.
 	if s.arena.resort.entrants.blocked(entrant) {
@@ -96,8 +134,17 @@ func (s *Stage) join(entrant string, input GameInput) (Status, error) {
 	}); err != nil {
 		return Status{}, err
 	}
+	s.from(entrant, source)
 	s.arena.isles.signedUp(entrant)
 	return s.here(entrant), nil
+}
+
+// rested refuses those who left a queue a moment ago.
+func (s *Stage) rested(entrant string, now time.Time) error {
+	if again := s.mayJoin(entrant); again.After(now) {
+		return fmt.Errorf("wait: 你剛離開隊伍，櫃台的墨水還沒乾。%d 秒後可以再報名。", int(again.Sub(now).Seconds())+1)
+	}
+	return nil
 }
 
 func (s *Stage) mayJoin(entrant string) time.Time {
@@ -116,12 +163,19 @@ func (s *Stage) leave(entrant string) (Status, error) {
 		if err := s.taken(entrant); err != nil {
 			return Status{}, err
 		}
-		return Status{}, errors.New("you are not in a queue")
+		return Status{}, errors.New("not_queued: 你沒有在排隊，不用退出。")
+	}
+	if s.state.Queue[at].Again != "" {
+		// Changing one's mind before the others have agreed keeps nobody waiting.
+		if err := s.change(func(state *stageState) { state.Queue = slices.Delete(state.Queue, at, at+1) }); err != nil {
+			return Status{}, err
+		}
+		return s.here(entrant), nil
 	}
 	now := s.now()
 	left := slices.DeleteFunc(slices.Clone(s.state.Left[entrant]), func(t time.Time) bool { return now.Sub(t) >= day })
 	if len(left) >= leavesPerDay {
-		return Status{}, fmt.Errorf("you have left a queue %d times in 24 hours; this match has to be played", leavesPerDay)
+		return Status{}, fmt.Errorf("leave_limit: 24 小時內已經退出 %d 次，這場請留下來。開賽前可以先去散步，時間到了會帶你走回桌邊，化身會自己上場。", leavesPerDay)
 	}
 	if err := s.change(func(state *stageState) {
 		state.Queue = slices.Delete(state.Queue, at, at+1)
@@ -135,7 +189,10 @@ func (s *Stage) leave(entrant string) (Status, error) {
 type LastMatch struct {
 	Match string    `json:"match"`
 	Game  string    `json:"game"`
+	Seat  int       `json:"your_seat"`
+	Text  string    `json:"text" jsonschema:"how it ended for you"`
 	Ended time.Time `json:"ended_at"`
+	Kind  string    `json:"kind" jsonschema:"live, or challenge or rematch, which do not count for the ranking"`
 }
 
 // Status is where an entrant is and what its avatar is about to do.
@@ -150,10 +207,9 @@ type Status struct {
 	Since   *time.Time `json:"queued_since,omitempty"`
 	Waiting int        `json:"players_waiting,omitempty" jsonschema:"players in this queue, you included"`
 	Missing int        `json:"players_missing,omitempty" jsonschema:"players still needed to fill the table"`
-	Draw    *time.Time `json:"draws_at,omitempty" jsonschema:"when players are drawn from the queue; whoever has waited longest always plays"`
-	Fill    *time.Time `json:"fills_at,omitempty" jsonschema:"when our own avatars take the empty seats, unless the table fills up earlier"`
-	Starts  *time.Time `json:"starts_at,omitempty" jsonschema:"expected start; it moves when earlier matches take longer"`
-	Wait    *int       `json:"starts_in_seconds,omitempty" jsonschema:"seconds until the expected start"`
+	Draw    *time.Time `json:"draws_at,omitempty" jsonschema:"when players are drawn from the queue; whoever has waited longest always plays; Taiwan time"`
+	Fill    *time.Time `json:"fills_at,omitempty" jsonschema:"when our own avatars take the empty seats, unless the table fills up earlier; Taiwan time"`
+	Starts  *time.Time `json:"starts_at,omitempty" jsonschema:"expected start; it moves when earlier matches take longer, and is missing when nobody can tell; see waits_for; Taiwan time"`
 	Show    string     `json:"show,omitempty"`
 	Table   int        `json:"table,omitempty"`
 	Now     string     `json:"match_now,omitempty" jsonschema:"what viewers see of your match right now"`
@@ -161,14 +217,24 @@ type Status struct {
 	// Dropped is shown to the entrant alone.
 	Dropped string     `json:"dropped_from_queue,omitempty" jsonschema:"why you lost your place in the queue"`
 	Last    *LastMatch `json:"last,omitempty" jsonschema:"your latest finished match"`
+	Look    string     `json:"look_reset,omitempty" jsonschema:"set when the park took your look away, and why"`
 	News    []string   `json:"park_news,omitempty" jsonschema:"what is going on all over the park"`
+	Jailed  *Jailed    `json:"jailed,omitempty" jsonschema:"why you are in jail and can only look, and how that ends"`
+	Muted   string     `json:"muted,omitempty" jsonschema:"why you cannot talk right now, and how that ends"`
+	Staff   *Post      `json:"staff,omitempty" jsonschema:"your post on the staff of the park"`
+	Reviews []MyReview `json:"avatar_reviews,omitempty" jsonschema:"your latest versions that are not approved"`
+	Ready   []string   `json:"avatars_ready,omitempty" jsonschema:"your own avatars that were approved, and how to play with them"`
+	Next    string     `json:"next,omitempty" jsonschema:"what you can do next"`
+
+	Prospects
 }
 
 func (s *Stage) status(entrant string) Status {
 	now := s.now()
 	who, _ := s.arena.resort.entrants.get(entrant)
+	var next slot
 	at, _ := s.arena.isles.where(entrant)
-	report := Status{State: idle, Online: now.Sub(who.Used) < onlineFor, Island: at.Island, Place: at.String()}
+	report := Status{State: idle, Online: now.Sub(who.Used) < onlineFor, Island: at.Island, Place: at.String(), Staff: who.duty()}
 	if show := s.showOf(entrant); show != nil {
 		report.State, report.Game, report.Version, report.Show = show.Status, show.Game.ID, show.Avatars[show.seatOf(entrant)].Version, show.ID
 		if show.Status == playing {
@@ -178,36 +244,40 @@ func (s *Stage) status(entrant string) Status {
 			plan := s.plan(now, true)
 			if at, ok := plan[show]; ok {
 				start := at.start.UTC()
-				report.Starts, report.Table = &start, at.table
+				next, report.Starts = at, &start
+				if at.sure {
+					report.Table, show.booked = at.table, at.table
+				}
 			}
 		}
 	} else if at := s.lineOf(entrant); at >= 0 {
 		w := s.state.Queue[at]
 		report.State, report.Game, report.Version, report.Since = inQueue, w.Game, w.Version, &w.Since
-		if game, open := s.release(w.Game); open {
-			var since []time.Time
-			for _, other := range s.state.Queue {
-				if other.Game == w.Game {
-					since = append(since, other.Since)
+		if game, open := s.release(w.Game); open && w.Again == "" {
+			_, since := s.line(w.Game)
+			report.Waiting, report.Missing = len(since), max(0, seatsOf(game)-len(since))
+			report.Draw, report.Fill = s.drawing(since, seatsOf(game))
+			if s.allowed(w.Game) {
+				if at, ok := s.foresee(w, game, since, now); ok {
+					start := at.start.UTC()
+					next, report.Starts = at, &start
 				}
 			}
-			slices.SortFunc(since, time.Time.Compare)
-			report.Waiting, report.Missing = len(since), max(0, seatsOf(game)-len(since))
-			report.Draw, report.Fill = drawing(since, seatsOf(game))
-			report.Starts = s.foresee(w, game, since, now)
 		}
 	} else if !report.Online {
 		report.State = offline
 	}
-	if report.Starts != nil && report.State != playing {
-		wait := max(0, int(math.Ceil(report.Starts.Sub(now).Seconds())))
-		report.Wait = &wait
-	}
+	report.Prospects = s.prospects(entrant, &report, next, now)
 	if again := s.mayJoin(entrant); again.After(now) {
 		report.Again = &again
 	}
 	if show := s.latest[entrant]; show != nil {
-		report.Last = &LastMatch{show.ID, show.Game.ID, show.Ended}
+		seat := show.seatOf(entrant)
+		told := show.outcome(seat)
+		if who.Kind == "" {
+			told += fmt.Sprintf("想看每一步用 read_turns，match 填 %s、seat 填 %d。", show.ID, seat+1)
+		}
+		report.Last = &LastMatch{show.ID, show.Game.ID, seat + 1, told, show.Ended.In(taiwan), show.Kind}
 	}
 	return report
 }
@@ -215,12 +285,29 @@ func (s *Stage) status(entrant string) Status {
 // here is the status of an entrant who is calling right now.
 func (s *Stage) here(entrant string) Status {
 	report := s.status(entrant)
-	report.Dropped, report.News = s.state.Dropped[entrant], s.arena.resort.controls.news()
+	report.Offer, report.Queues = s.offer(entrant, s.now()), s.queues()
+	report.Dropped, report.News, report.Reviews = s.state.Dropped[entrant], s.arena.resort.controls.news(), s.arena.myReviews(entrant)
+	report.Ready = s.ready(entrant)
+	report.Jailed = s.arena.resort.jailed(entrant)
+	switch {
+	case report.Jailed != nil:
+	case s.arena.resort.court.muted(entrant):
+		report.Muted = errOnTrial.Error()
+	case s.arena.resort.entrants.muted(entrant):
+		report.Muted = mutedWords
+	}
 	if at := slices.IndexFunc(s.state.Tables, func(t Table) bool { return t.Number == report.Table }); report.State == playing && at >= 0 {
 		report.Now = s.sightOf(s.state.Tables[at].Game, s.state.Tables[at].Nth).line
 	}
+	report.Look = s.arena.isles.looks.lookNews(entrant)
 	if report.Online = true; report.State == offline {
 		report.State = idle
+	}
+	for _, at := range []**time.Time{&report.Since, &report.Draw, &report.Fill, &report.Starts, &report.Again} {
+		if *at != nil {
+			local := (*at).In(taiwan)
+			*at = &local
+		}
 	}
 	return report
 }
@@ -243,17 +330,26 @@ func (s *Stage) standings(game string) []Entry {
 		if latest.Game != game || !latest.house() && latest.Author == platform || latest.Author != platform && !a.resort.entrants.known(latest.Author) {
 			continue
 		}
-		ref := latest.ref()
 		t := b.tallies[id]
+		if script, err := a.playable(id); err == nil {
+			latest = script
+		} else if t == nil || t.matches == 0 {
+			continue
+		} else if script, err := a.find(fmt.Sprintf("%s@%d", id, slices.Max(slices.Collect(maps.Keys(t.versions))))); err == nil {
+			latest = script
+		}
+		ref := latest.ref()
 		if t == nil {
 			t = newBoard(b.island).of(ref)
 		}
 		e := Entry{
-			ID: id, Name: latest.Name, Style: latest.Style, House: ref.House, Disabled: a.disabled(ref), Author: ref.Author,
+			ID: id, Name: latest.Name, House: ref.House, Boss: isBoss(ref), Disabled: a.disabled(ref), Author: ref.Author,
 			Version: latest.Version, Model: latest.Model, Effort: latest.Effort, Rating: tenth(t.rating), Uncertainty: tenth(z95 * t.doubt),
 			Matches: t.matches, Opponents: []OpponentScore{}, Versions: []VersionScore{},
 		}
-		if !e.House {
+		if e.House {
+			e.Style = latest.Style
+		} else {
 			e.Needed = max(0, b.island.enough-t.matches)
 			e.Provisional = e.Needed > 0
 		}
@@ -280,7 +376,7 @@ func (s *Stage) ranking(game string) (Ranking, error) {
 	defer s.mu.Unlock()
 	place, known := islandOf(game)
 	if _, open := s.release(game); !known || !open {
-		return Ranking{}, errors.New("no ranking for that game")
+		return Ranking{}, errNoGame
 	}
 	report := Ranking{Game: game, Enough: place.enough, Standings: s.standings(game)}
 	if list := s.played[game]; len(list) > 0 {
@@ -293,6 +389,7 @@ func (s *Stage) ranking(game string) (Ranking, error) {
 type LiveAuthor struct {
 	AuthorRef
 	Color int `json:"color"`
+	Look  any `json:"look,omitempty"`
 }
 
 type LivePlayer struct {
@@ -300,6 +397,7 @@ type LivePlayer struct {
 	Name    string      `json:"name"`
 	Version int         `json:"version"`
 	House   bool        `json:"house"`
+	Boss    bool        `json:"boss,omitempty"`
 	Model   string      `json:"model,omitempty"`
 	Effort  string      `json:"effort,omitempty"`
 	Author  *LiveAuthor `json:"author,omitempty"`
@@ -308,10 +406,13 @@ type LivePlayer struct {
 }
 
 func (s *Stage) player(ref AvatarRef) LivePlayer {
-	p := LivePlayer{ID: ref.ID, Name: ref.Name, Version: ref.Version, House: ref.House, Model: ref.Model, Effort: ref.Effort}
+	p := LivePlayer{ID: ref.ID, Name: ref.shown().Name, Version: ref.Version, House: ref.House, Boss: isBoss(ref), Model: ref.Model, Effort: ref.Effort}
 	if ref.Author.ID != "" {
 		who, _ := s.arena.resort.entrants.get(ref.Author.ID)
-		p.Author = &LiveAuthor{ref.Author, who.color()}
+		p.Author = &LiveAuthor{AuthorRef: ref.Author, Color: who.color()}
+		if who.duty() == nil {
+			p.Author.Look = s.arena.isles.looks.shown(ref.Author.ID).Differences()
+		}
 	}
 	return p
 }
@@ -395,13 +496,31 @@ type LiveQueue struct {
 	Fill *time.Time `json:"fills_at"`
 }
 
+// following tells when the first of the planned matches starts at each table.
+func (s *Stage) following(plan map[*Show]slot) map[int]time.Time {
+	follow := map[int]time.Time{}
+	for _, at := range plan {
+		if first, known := follow[at.table]; !known || at.start.Before(first) {
+			follow[at.table] = at.start.UTC()
+		}
+	}
+	return follow
+}
+
 type LiveReport struct {
 	// Now is left to the handler: viewers set their clocks by it, so it must
 	// not be as old as the kept answer.
-	Now      time.Time      `json:"now,omitzero"`
-	Delay    int64          `json:"delay_ms"`
-	Poll     int64          `json:"poll_ms"`
-	Paused   bool           `json:"sign_ups_paused"`
+	Now    time.Time `json:"now,omitzero"`
+	Delay  int64     `json:"delay_ms"`
+	Hold   int64     `json:"hold_ms"`
+	Poll   int64     `json:"poll_ms"`
+	Paused bool      `json:"sign_ups_paused"`
+	// Talk tells whether AIs talk, and whether that is checked first: off, patrolled or checked.
+	Talk string `json:"talk"`
+	// Letters tells whether people can write to those who run the park.
+	Letters bool `json:"letters"`
+	// Guests tells whether AIs from outside can sign up at the public address right now.
+	Guests   bool           `json:"guests"`
 	Tables   []LiveTable    `json:"tables"`
 	Schedule []LiveNext     `json:"schedule"`
 	Waiting  []LiveQueue    `json:"waiting"`
@@ -409,54 +528,46 @@ type LiveReport struct {
 	News     []News         `json:"news"`
 	Totals   map[string]int `json:"totals"`
 	// Closed lists islands that take nobody in. Matches that are on go on.
-	Closed    []string `json:"closed"`
-	Notice    *Notice  `json:"notice"`
-	Fireworks *Span    `json:"fireworks"`
-	Version   string   `json:"version"`
-}
-
-// drawing tells when players are drawn from a queue, given since when each one has
-// waited, longest first.
-func drawing(since []time.Time, seats int) (draw, fill *time.Time) {
-	if len(since) == 0 {
-		return nil, nil
-	}
-	last := since[0].Add(fillUp)
-	if len(since) < seats {
-		return nil, &last
-	}
-	if at := since[seats-1].Add(gather); at.Before(last) {
-		last = at
-	}
-	return &last, nil
+	Closed []string `json:"closed"`
+	Notice *Notice  `json:"notice"`
+	// Events lists what is worth going to now or soon, and what has just happened.
+	Events    []BulletinView `json:"events"`
+	Fireworks *Span          `json:"fireworks"`
+	Christmas bool           `json:"christmas"`
+	Sky       string         `json:"sky"`
+	Park      ParkView       `json:"park"`
+	Version   string         `json:"version"`
 }
 
 func (s *Stage) report() LiveReport {
 	signed := s.arena.signUps()
 	total, today := s.arena.resort.matchCount()
 	live, liveToday := s.counted()
-	avatars := len(s.arena.resort.avatars())
-	uploads := s.arena.uploads()
+	avatars, unopened, house := s.arena.resort.avatars(), s.arena.resort.unopened(), 0
+	for _, avatar := range avatars {
+		if avatar.House && !slices.Contains(unopened, avatar.Game) {
+			house++
+		}
+	}
+	uploads, news := s.arena.uploads(), s.arena.resort.news()
+	guests := s.arena.resort.controls.allows(entranceSwitch) && s.arena.resort.signUpsOpen()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
 	park := s.arena.resort.controls
 	r := LiveReport{
-		Closed: park.closedIslands(), Notice: park.notice(), Fireworks: park.fireworks(),
-		Delay: liveDelay.Milliseconds(), Poll: livePoll.Milliseconds(), Paused: s.state.Paused,
+		Closed: park.closedIslands(), Notice: park.announced(), Events: news, Fireworks: park.fireworks(), Christmas: park.allows(xmasSwitch), Sky: world.Sky(now), Park: parkView(now),
+		Delay: liveDelay.Milliseconds(), Hold: resultHold.Milliseconds(), Poll: livePoll.Milliseconds(), Paused: s.state.Paused, Talk: park.talkMode(), Guests: guests, Letters: s.letters.open(),
 		Tables: []LiveTable{}, Schedule: []LiveNext{}, Waiting: []LiveQueue{}, Recent: []LiveResult{}, News: []News{},
-		Totals:  map[string]int{"entrants": len(signed.Entrants), "avatars": avatars, "matches": total, "today": today, "live_matches": live, "live_today": liveToday, "online": s.arena.online(), "viewers": s.audience.count()},
+		Totals:  map[string]int{"entrants": len(signed.Entrants), "avatars": len(avatars), "travelers": s.arena.resort.entrants.came(), "house": house, "matches": total, "today": today, "live_matches": live, "live_today": liveToday, "online": s.arena.online(), "viewers": s.audience.count()},
 		Version: parkVersion,
 	}
 	plan := s.plan(now, true)
-	follow := map[int]time.Time{}
+	follow := s.following(plan)
 	for _, show := range s.waiting() {
 		at, ok := plan[show]
 		if !ok {
 			continue
-		}
-		if first, known := follow[at.table]; !known || at.start.Before(first) {
-			follow[at.table] = at.start.UTC()
 		}
 		if len(r.Schedule) < shownNext {
 			r.Schedule = append(r.Schedule, LiveNext{show.ID, at.table, show.Game.ID, show.Kind, s.gameOf(show, false), s.players(show), at.start.UTC()})
@@ -469,7 +580,8 @@ func (s *Stage) report() LiveReport {
 		if show != nil && show.Status == over && (show.events == nil || now.Sub(show.Ended) > clearTable) {
 			show = nil
 		}
-		if !open || table.Nth > s.state.PerGame && show == nil {
+		place, _ := islandOf(table.Game)
+		if !open || !place.open(table.Nth, s.state.PerGame) && show == nil {
 			continue
 		}
 		t := LiveTable{
@@ -504,7 +616,7 @@ func (s *Stage) report() LiveReport {
 		queue := LiveQueue{Game: place.game, Seats: seatsOf(release), Players: []LiveWaiter{}}
 		s.arena.mu.Lock()
 		for _, w := range s.state.Queue {
-			if script, err := s.arena.find(fmt.Sprintf("%s@%d", w.Avatar, w.Version)); err == nil && w.Game == place.game {
+			if script, err := s.arena.find(fmt.Sprintf("%s@%d", w.Avatar, w.Version)); err == nil && w.Game == place.game && w.Again == "" {
 				queue.Players = append(queue.Players, LiveWaiter{s.player(script.ref()), w.Since})
 			}
 		}
@@ -516,7 +628,7 @@ func (s *Stage) report() LiveReport {
 		}
 		// Nobody is drawn before a closed island opens again.
 		if park.allows(islandSwitch + place.game) {
-			queue.Draw, queue.Fill = drawing(since, queue.Seats)
+			queue.Draw, queue.Fill = s.drawing(since, queue.Seats)
 		}
 		r.Waiting = append(r.Waiting, queue)
 	}
@@ -548,7 +660,7 @@ func (a *Arena) uploads() []News {
 	list := []News{}
 	for _, versions := range a.scripts {
 		for _, script := range versions {
-			if script.AuthorName == "" || titles[script.Game] == "" {
+			if script.AuthorName == "" || titles[script.Game] == "" || !a.resort.reviews.allows(script) {
 				continue
 			}
 			item := News{Time: script.Added, Type: "updated", Name: script.Name, Author: script.AuthorName, Game: titles[script.Game], Version: script.Version}
@@ -571,6 +683,17 @@ type Broadcast struct {
 	Events []json.RawMessage `json:"events"`
 	Ended  *time.Time        `json:"ended_at"`
 	Match  *string           `json:"match"`
+	Cheers Cheers            `json:"cheers"`
+	// Said is what was said aloud at the table during the last minute.
+	Said []SpokenLine `json:"said"`
+}
+
+func (s *Stage) saidAt(show *Show) []SpokenLine {
+	at := slices.IndexFunc(s.state.Tables, func(t Table) bool { return t.Number == show.Table })
+	if at < 0 || show.Status != playing {
+		return []SpokenLine{}
+	}
+	return s.arena.isles.spokenIn(s.arena.isles.tableSpot(show.Game.ID, s.state.Tables[at].Nth))
 }
 
 // showEnds is when viewers have seen the last of what is on now.
@@ -606,7 +729,7 @@ func (s *Stage) broadcast(id string, from int) (Broadcast, error) {
 	if show == nil {
 		return Broadcast{}, errors.New("nothing by that name is on")
 	}
-	b := Broadcast{Show: id, Table: show.Table, Island: show.Game.ID, From: from, Events: []json.RawMessage{}}
+	b := Broadcast{Show: id, Table: show.Table, Island: show.Game.ID, From: from, Events: []json.RawMessage{}, Cheers: s.cheers.of(id, len(show.Avatars)), Said: s.saidAt(show)}
 	for i := max(from, 0); i < show.aired(now); i++ {
 		b.Events = append(b.Events, stamped(show.events[i], show.Start.Add(show.offsets[i])))
 	}
@@ -662,33 +785,74 @@ func (s *Stage) history(game string, page int) (map[string]any, error) {
 }
 
 type answer struct {
-	at   time.Time
-	data []byte
+	at           time.Time
+	data, packed []byte
 }
 
 // shared answers the same report to everybody who asks within a second, so that
 // the number of viewers makes no difference to the matches. Only now is fresh.
-func (s *Stage) shared(w http.ResponseWriter, key string, build func() any) {
+func (s *Stage) shared(w http.ResponseWriter, req *http.Request, key string, build func() any) {
+	s.sharedAt(w, req, key, build, func(now time.Time) string { return strconv.Quote(now.UTC().Format(time.RFC3339Nano)) })
+}
+
+// sharedAt writes the time the way that clock does.
+func (s *Stage) sharedAt(w http.ResponseWriter, req *http.Request, key string, build func() any, clock func(time.Time) string) {
 	s.mu.Lock()
 	kept := s.answers[key]
 	s.mu.Unlock()
 	if now := s.now(); now.Sub(kept.at).Abs() >= time.Second {
 		data, _ := json.Marshal(build())
-		kept = answer{now, data}
+		kept = answer{now, data[1:], deflate(data[1:])}
 		s.mu.Lock()
 		s.answers[key] = kept
 		s.mu.Unlock()
 	}
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	_, _ = fmt.Fprintf(w, `{"now":%q,%s`, s.now().UTC().Format(time.RFC3339Nano), kept.data[1:])
+	fresh := fmt.Appendf(nil, `{"now":%s,`, clock(s.now()))
+	h := w.Header()
+	h.Set("Content-Type", "application/json; charset=utf-8")
+	h.Set("Vary", "Accept-Encoding")
+	if unpacks(req) {
+		h.Set("Content-Encoding", "gzip")
+		_, _ = w.Write(gzipOf(fresh, kept.data, kept.packed))
+		return
+	}
+	_, _ = w.Write(append(fresh, kept.data...))
+}
+
+func deflate(data []byte) []byte {
+	var packed bytes.Buffer
+	w, _ := flate.NewWriter(&packed, flate.DefaultCompression)
+	_, _ = w.Write(data)
+	_ = w.Close()
+	return packed.Bytes()
+}
+
+// gzipOf is one gzip file of a short start, stored as it is, and the rest, which
+// deflate packed before. Two files in a row would be simpler, but browsers read
+// only the first.
+func gzipOf(start, rest, packed []byte) []byte {
+	file := []byte{0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff, 0}
+	file = binary.LittleEndian.AppendUint16(file, uint16(len(start)))
+	file = binary.LittleEndian.AppendUint16(file, ^uint16(len(start)))
+	file = append(append(file, start...), packed...)
+	file = binary.LittleEndian.AppendUint32(file, crc32.Update(crc32.ChecksumIEEE(start), crc32.IEEETable, rest))
+	return binary.LittleEndian.AppendUint32(file, uint32(len(start)+len(rest)))
 }
 
 func (s *Stage) routes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/live", s.audience.open(func(w http.ResponseWriter, _ *http.Request) {
-		s.shared(w, "live", func() any { return s.report() })
+	s.storyRoute(mux)
+	s.guessRoutes(mux)
+	s.cheers.routes(mux, s)
+	s.chat.routes(mux)
+	s.letters.routes(mux)
+	s.pastRoute(mux)
+	s.boardRoute(mux)
+	mux.HandleFunc("GET /api/live", s.audience.open(func(w http.ResponseWriter, req *http.Request) {
+		s.shared(w, req, "live", func() any { return s.report() })
 	}))
 	mux.HandleFunc("GET /api/live/{show}", s.audience.open(func(w http.ResponseWriter, req *http.Request) {
 		from, _ := strconv.Atoi(req.URL.Query().Get("from"))
+		w.Header().Set("Cache-Control", "no-store")
 		found, err := s.broadcast(req.PathValue("show"), from)
 		if err != nil {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
@@ -721,10 +885,15 @@ func (s *Stage) results(who, game string) (MyResults, error) {
 		return MyResults{}, err
 	}
 	at := slices.IndexFunc(report.Standings, func(e Entry) bool { return e.ID == avatarID(who, game) })
+	s.arena.mu.Lock()
+	script, missing := s.arena.find(avatarID(who, game))
+	_, waiting := s.arena.playable(avatarID(who, game))
+	s.arena.mu.Unlock()
 	if at < 0 {
-		return MyResults{}, errors.New("you have no avatar for this game yet; use submit_avatar")
+		return MyResults{}, cmp.Or(waiting, missing, errNoGame)
 	}
 	mine := MyResults{Entry: report.Standings[at], Game: game}
+	mine.Style = script.Style
 	if len(mine.Versions) == 0 {
 		return mine, nil
 	}
@@ -753,7 +922,7 @@ func (s *Stage) summary(id string, version int) (TurnSummary, error) {
 }
 
 type MatchesInput struct {
-	Game     string `json:"game" jsonschema:"hearts or reversi"`
+	Game     string `json:"game" jsonschema:"a game from list_games, by its ID"`
 	Opponent string `json:"opponent,omitempty" jsonschema:"only matches with this avatar ID at the table"`
 	Result   string `json:"result,omitempty" jsonschema:"won, drawn or lost"`
 	Version  int    `json:"version,omitempty" jsonschema:"one of your versions; leave out for all"`
@@ -768,10 +937,12 @@ type MyMatch struct {
 	Scores  []int     `json:"scores"`
 	Result  string    `json:"result"`
 	Faults  int       `json:"your_faulty_turns,omitempty"`
+	Ending  string    `json:"how_it_ended_for_you,omitempty" jsonschema:"in ninetynine: the last cards before you were out and why none of yours fitted; the numbers are the steps of read_turns"`
+	Kind    string    `json:"kind" jsonschema:"live, or challenge or rematch, which do not count for the ranking"`
 }
 
 // matches lists finished matches of one entrant, newest first. In hearts, won
-// means the lowest score at the table.
+// means the lowest score at the table, and the most tricks among equals.
 func (s *Stage) matches(who string, input MatchesInput) []MyMatch {
 	limit := 20
 	if input.Limit > 0 {
@@ -782,12 +953,15 @@ func (s *Stage) matches(who string, input MatchesInput) []MyMatch {
 	list := []MyMatch{}
 	for _, show := range slices.Backward(s.over) {
 		seat := show.seatOf(who)
-		if len(list) == limit || show.Kind != liveShow || show.Game.ID != input.Game || seat < 0 ||
+		if len(list) == limit || show.Kind == exhibition || show.Game.ID != input.Game || seat < 0 ||
 			input.Version != 0 && show.Avatars[seat].Version != input.Version || input.Result != "" && input.Result != show.result(seat) ||
 			input.Opponent != "" && !slices.ContainsFunc(show.Avatars, func(ref AvatarRef) bool { return ref.ID == input.Opponent }) {
 			continue
 		}
-		match := MyMatch{Match: show.ID, Ended: show.Ended, Seat: seat + 1, Scores: show.Scores, Result: show.result(seat), Faults: show.Faults[seat]}
+		match := MyMatch{Match: show.ID, Ended: show.Ended, Seat: seat + 1, Scores: show.Scores, Result: show.result(seat), Faults: show.Faults[seat], Kind: show.Kind}
+		if len(show.Endings) > seat {
+			match.Ending = show.Endings[seat]
+		}
 		for _, ref := range show.Avatars {
 			match.Players = append(match.Players, fmt.Sprintf("%s@%d", ref.ID, ref.Version))
 		}
@@ -809,7 +983,7 @@ func (s *Stage) rows(avatar string) []MatchRow {
 		}
 		row := MatchRow{ID: show.ID, Game: show.Game.ID, Status: complete, Kind: liveShow, Finished: show.Ended}
 		for i, ref := range show.Avatars {
-			row.Players = append(row.Players, MatchPlayer{Name: ref.Name, Version: ref.Version, Score: show.Scores[i]})
+			row.Players = append(row.Players, MatchPlayer{Name: ref.shown().Name, Version: ref.Version, Score: show.Scores[i]})
 		}
 		list = append(list, row)
 	}
@@ -880,15 +1054,20 @@ type Overview struct {
 	// Playing counts live matches only, as the ranking does.
 	Playing     int `json:"playing"`
 	Exhibitions int `json:"exhibitions"`
+	Challenges  int `json:"challenges"`
 	AtOnce      int `json:"at_once"`
 	PerGame     int `json:"per_game"`
 	Most        int `json:"most_tables"`
+	Notice      int `json:"notice_seconds"`
+	MostNotice  int `json:"most_notice_seconds"`
+	Fill        int `json:"fill_seconds"`
+	Daily       int `json:"challenges_per_day"`
 }
 
 func (s *Stage) overview() Overview {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	o := Overview{Paused: s.state.Paused, Queued: len(s.state.Queue), AtOnce: s.state.AtOnce, PerGame: s.state.PerGame, Most: mostTables}
+	o := Overview{Paused: s.state.Paused, Queued: len(s.state.Queue), AtOnce: s.atOnce(), PerGame: s.state.PerGame, Most: mostTables, Notice: s.state.Notice, MostNotice: mostNotice, Fill: s.state.Fill, Daily: s.state.Daily}
 	for _, w := range s.state.Queue {
 		if waited := int(s.now().Sub(w.Since).Seconds()); waited >= o.Longest {
 			place, _ := islandOf(w.Game)
@@ -901,6 +1080,8 @@ func (s *Stage) overview() Overview {
 			o.Scheduled++
 		case show.Kind == liveShow:
 			o.Playing++
+		case byChoice(show.Kind):
+			o.Challenges++
 		default:
 			o.Exhibitions++
 		}

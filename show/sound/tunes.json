@@ -1,0 +1,176 @@
+{
+ "harbour": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -9.3,
+  "bytes": 648404
+ },
+ "christmas_day": {
+  "seconds": 84.0,
+  "lufs": -23.0,
+  "peak": -6.7,
+  "bytes": 680468
+ },
+ "christmas_night": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -8.3,
+  "bytes": 648404
+ },
+ "castle": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -8.5,
+  "bytes": 648404
+ },
+ "tent": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -9.0,
+  "bytes": 648404
+ },
+ "beacon": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -8.2,
+  "bytes": 648404
+ },
+ "snowman": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -8.8,
+  "bytes": 648404
+ },
+ "harbour_dusk": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -9.4,
+  "bytes": 648404
+ },
+ "harbour_night": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -6.2,
+  "bytes": 648404
+ },
+ "ninety_nine": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -7.1,
+  "bytes": 648404
+ },
+ "hot_spring": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -9.9,
+  "bytes": 648404
+ },
+ "boaster": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -10.7,
+  "bytes": 648404
+ },
+ "night_market": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -6.3,
+  "bytes": 648404
+ },
+ "castle_dusk": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -10.4,
+  "bytes": 648404
+ },
+ "castle_night": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -7.2,
+  "bytes": 648404
+ },
+ "tent_dusk": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -9.3,
+  "bytes": 648404
+ },
+ "snowman_dusk": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -8.4,
+  "bytes": 648404
+ },
+ "tent_night": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -8.7,
+  "bytes": 648404
+ },
+ "beacon_dusk": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -9.5,
+  "bytes": 648404
+ },
+ "beacon_night": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -7.3,
+  "bytes": 648404
+ },
+ "snowman_night": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -7.6,
+  "bytes": 648404
+ },
+ "ninety_nine_dusk": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -7.2,
+  "bytes": 648404
+ },
+ "ninety_nine_night": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -4.8,
+  "bytes": 648404
+ },
+ "boaster_dusk": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -11.0,
+  "bytes": 648404
+ },
+ "boaster_night": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -8.6,
+  "bytes": 648404
+ },
+ "hot_spring_dusk": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -10.5,
+  "bytes": 648404
+ },
+ "hot_spring_night": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -7.0,
+  "bytes": 648404
+ },
+ "night_market_dusk": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -6.3,
+  "bytes": 648404
+ },
+ "night_market_night": {
+  "seconds": 80.0,
+  "lufs": -23.0,
+  "peak": -6.6,
+  "bytes": 648404
+ }
+}

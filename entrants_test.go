@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +20,8 @@ import (
 type park struct {
 	*Resort
 	handler http.Handler
+	// site is handler without the room for tests that withRoom adds.
+	site    http.Handler
 	dir     string
 	clock   time.Time
 	retired []string
@@ -27,6 +30,10 @@ type park struct {
 func openPark(t *testing.T, dir string) *park {
 	t.Helper()
 	p := &park{dir: dir, clock: time.Now()}
+	// Many tests go on for hours and count what happens in a day, so a late evening would end theirs in the middle.
+	if world.Clock(p.clock).Hour() >= 21 {
+		p.clock = p.clock.Add(-12 * time.Hour)
+	}
 	p.start(t)
 	return p
 }
@@ -42,22 +49,24 @@ func (p *park) start(t *testing.T) {
 	files := &store{dir: p.dir}
 	r.load(files)
 	r.retire(p.retired)
-	var err error
-	if r.entrants, err = loadEntrants(files, r.now); err != nil {
+	if err := r.begin(files, "", 0, 0); err != nil {
 		t.Fatal(err)
 	}
-	if r.sources, err = loadSources(files, r.now); err != nil {
-		t.Fatal(err)
-	}
-	r.arena = newArena(r, files, "")
+	stopAfter(t, r.arena)
 	p.Resort = r
-	p.handler = r.router([]Identity{{"author", "author", "token-author"}, {"player-one", "player", "token-one"}})
+	p.site = r.router([]Identity{{"author", "author", "token-author"}, {"player-one", "player", "token-one"}})
+	p.handler = p.withRoom()
 }
 
 func (p *park) issue(t *testing.T, id, model string) string {
 	t.Helper()
-	issued, err := p.entrants.issue(IssueInput{ID: id, Name: "AI " + id, Model: model, Effort: "low"})
+	// Nobody new may be called one of these.
+	name := "AI " + strings.NewReplacer("reporter", "writer", "editor", "author", "police", "guard").Replace(id)
+	issued, err := p.entrants.issue(IssueInput{ID: id, Name: name, Model: model, Effort: "low"})
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.entrants.setSpeaks(id, true); err != nil {
 		t.Fatal(err)
 	}
 	return issued.Token
@@ -121,7 +130,7 @@ def play(view):
 func TestResortRouterEntrants(t *testing.T) {
 	p := openPark(t, t.TempDir())
 	first, second := p.issue(t, "opus-1", "model-a"), p.issue(t, "sonnet-1", "model-b")
-	if got := strings.Join(toolNames(t, p.handler, first), " "); got != "go_to join_game leave leave_queue list_avatars list_games look my_matches my_results my_status read_avatar read_ranking read_spec read_turns rest retry_turn see_map submit_avatar try_avatar use" {
+	if got := strings.Join(toolNames(t, p.handler, first), " "); got != "avoid challenge diary gather go_to interact join_game leave leave_queue list_avatars list_games look my_matches my_results my_status play_again read_avatar read_ranking read_spec read_turns rest retry_turn say see_looks see_map see_place set_look submit_avatar try_avatar use" {
 		t.Error("an entrant can use", got)
 	}
 	status := func(token string) int {
@@ -138,6 +147,11 @@ func TestResortRouterEntrants(t *testing.T) {
 		t.Helper()
 		if got := status(token); got != want {
 			t.Fatalf("status %d, not %d", got, want)
+		}
+	}
+	for _, id := range []string{"park", "next"} {
+		if _, err := p.entrants.issue(IssueInput{ID: id, Name: "AI " + id, Model: "model-a", Effort: "low"}); err == nil {
+			t.Error("somebody is called", id)
 		}
 	}
 	expect("", 401)
@@ -160,7 +174,7 @@ func TestResortRouterEntrants(t *testing.T) {
 	steward("block_entrant", EntrantBlock{"opus-1", false})
 	expect(first, 200)
 	var renewed Issued
-	if problem := p.use(t, "token-author", "issue_entrant", IssueInput{"opus-1", "AI opus-1", "model-c", "high"}, &renewed); problem != "" {
+	if problem := p.use(t, "token-author", "issue_entrant", IssueInput{ID: "opus-1", Name: "AI opus-1", Model: "model-c", Effort: "high"}, &renewed); problem != "" {
 		t.Fatal(problem)
 	}
 	expect(first, 401)
@@ -177,8 +191,44 @@ func TestResortRouterEntrants(t *testing.T) {
 	t.Error("no limit on calls")
 }
 
+func TestArenaEntryGame(t *testing.T) {
+	p := openPark(t, t.TempDir())
+	token, uploads := p.issue(t, "one", "model-a"), 0
+	expect := func(when, want string) {
+		t.Helper()
+		uploads++
+		source := fmt.Sprintf("%s\n# %d", lastLegal, uploads)
+		for tool, input := range map[string]any{"try_avatar": TrialInput{ninetynineKind, source}, "submit_avatar": UploadInput{Game: ninetynineKind, Style: "x", Source: source}} {
+			if problem := p.use(t, token, tool, input, nil); (want == "") != (problem == "") || !strings.Contains(problem, want) {
+				t.Errorf("%s, %s: %q, not %q", when, tool, problem, want)
+			}
+		}
+	}
+	expect("early, on an island that has never been open", "")
+	for _, game := range []string{armiesKind, footballKind} {
+		if _, err := p.arena.entryGame(game); !errors.Is(err, errNotYet) {
+			t.Error(game, "takes programs before its island opens:", err)
+		}
+	}
+
+	ready := islands
+	t.Cleanup(func() { islands = ready })
+	islands = slices.Clone(islands)
+	for i := range islands {
+		islands[i].early = false
+	}
+	expect("on an island that has never been open", "not_open_yet: 這座島還沒開放")
+	p.open(t, ninetynineKind)
+	expect("on an open island", "")
+	if err := p.controls.setOpen(islandSwitch+ninetynineKind, false); err != nil {
+		t.Fatal(err)
+	}
+	expect("on an island that rests", "")
+}
+
 func TestArenaTry(t *testing.T) {
 	p := openPark(t, t.TempDir())
+	p.open(t, armiesKind)
 	token := p.issue(t, "opus-1", "model-a")
 	for _, c := range []struct {
 		game, source string
@@ -187,6 +237,8 @@ func TestArenaTry(t *testing.T) {
 	}{
 		{"reversi", lastLegal, true, func(s TurnSummary) bool { return s.Turns > 0 && s.Errors == 0 && s.MeanSteps > 0 }},
 		{"hearts", firstCards, true, func(s TurnSummary) bool { return s.Turns == 4*14 && s.Random == 0 }},
+		{"armies", firstLegal, true, func(s TurnSummary) bool { return s.Turns > 4*5*2 && s.Errors+s.Refused+s.Random == 0 }},
+		{"ninetynine", lastLegal, true, func(s TurnSummary) bool { return s.Turns > 0 && s.Errors+s.Refused+s.Random == 0 }},
 		{"reversi", crashing, true, func(s TurnSummary) bool { return s.Errors > 0 && len(s.Problems) > 0 && s.Problems[0].Line == 5 }},
 		{"reversi", "x = 1\ndef play(view)\n    return 1\n", false, func(s TurnSummary) bool { return len(s.Problems) == 1 && s.Problems[0].Line > 0 }},
 		{"reversi", "while True:\n    pass\n", false, func(s TurnSummary) bool {
@@ -248,28 +300,18 @@ func TestArenaSubmit(t *testing.T) {
 	if up, problem = upload(token, "潮汐派", "def play(view:\n"); problem != "" || up.Version != 0 || up.Trial.Loaded {
 		t.Fatal("a broken program was stored", problem, text(up))
 	}
-	if _, problem := upload(token, "潮汐派", lastLegal); !strings.Contains(problem, "same as version 1") {
+	if _, problem := upload(token, "潮汐派", lastLegal); !strings.Contains(problem, "same_version: 這和第 1 版") {
 		t.Error("an unchanged avatar:", problem)
 	}
-	if _, problem := upload(token, "新潮汐派", firstLegal); !strings.Contains(problem, `keeps the name of its first upload; send name "潮汐派"`) {
-		t.Error("a new name:", problem)
-	}
-	for _, name := range []string{"潮汐派", "推算派"} {
-		if _, problem := upload(other, name, firstLegal); !strings.Contains(problem, "already called") {
-			t.Errorf("%q is taken: %s", name, problem)
-		}
-	}
-	for _, name := range []string{"x", "a\nb", " ab", "ab\u202ecd", "ab\u200bcd", "ab\u2066cd"} {
-		if _, problem := upload(other, name, firstLegal); !strings.Contains(problem, "visible characters") {
-			t.Errorf("%q: %s", name, problem)
-		}
-	}
-	if _, err := p.entrants.issue(IssueInput{"opus-1", "AI opus-1", "model-c", "high"}); err != nil {
+	if _, err := p.entrants.issue(IssueInput{ID: "opus-1", Name: "AI opus-1", Model: "model-c", Effort: "high"}); err != nil {
 		t.Fatal(err)
 	}
 	who := p.entrants.byID["opus-1"]
 	if up, err := p.arena.submit(who, UploadInput{"reversi", "潮汐派", "新打法", crashing}); err != nil || up.Version != 2 || p.arena.scripts[up.Avatar][1].Style != "新打法" {
 		t.Fatal(err, text(up))
+	}
+	if versions := p.arena.scripts[up.Avatar]; versions[0].Name != "AI opus-1" {
+		t.Error("not under its own name:", versions[0].Name)
 	}
 	entry := p.entry(t, "reversi", "opus-1-reversi")
 	if entry.Version != 2 || entry.Model != "model-c" || entry.Effort != "high" || entry.Matches != 0 || !entry.Provisional || entry.Author != (AuthorRef{"opus-1", "AI opus-1"}) {
@@ -348,6 +390,9 @@ func TestGuide(t *testing.T) {
 	p := openPark(t, t.TempDir())
 	p.issue(t, "opus-1", "model-a")
 	for _, game := range entryGames {
+		if place, _ := islandOf(game); !place.early {
+			p.open(t, game)
+		}
 		trial, err := p.arena.try(p.entrants.byID["opus-1"], TrialInput{game, source})
 		if err != nil || !trial.Loaded || trial.Report.Random > 0 || trial.Report.Refused > 0 {
 			t.Errorf("%s: %v %s", game, err, text(trial))
@@ -358,10 +403,38 @@ func TestGuide(t *testing.T) {
 			t.Errorf("%s needs one row in docs/games", game)
 		}
 	}
-	answer := httptest.NewRecorder()
-	p.handler.ServeHTTP(answer, httptest.NewRequest("GET", "/AGENTS.md", nil))
-	if answer.Code != 200 || answer.Body.String() != string(guide()) {
-		t.Error(answer.Code)
+	expect := func(when, name string) {
+		t.Helper()
+		answer := httptest.NewRecorder()
+		p.handler.ServeHTTP(answer, httptest.NewRequest("GET", "/AGENTS.md", nil))
+		want := strings.Replace(strings.Replace(string(guide()), "| 九九 |", "| "+name+" |", 1), "{{sign_up}}", p.signUpGuide(), 1)
+		want = strings.Replace(want, "{{say}}\n", sayGuide(false), 1)
+		want = strings.NewReplacer("{{trip}}", "100", "{{day}}", "1000", "{{lines}}", "42").Replace(want)
+		if answer.Code != 200 || answer.Body.String() != want {
+			t.Error(when, answer.Code)
+		}
+	}
+	p.open(t, armiesKind)
+	p.open(t, footballKind)
+	i := p.arena.isles
+	if i.state.Talk.Each = 42; i.setLimits(100, 1000) != nil {
+		t.Fatal("the limits were not set")
+	}
+	if err := p.controls.setOpen(boardSwitch, true); err != nil {
+		t.Fatal(err)
+	}
+	expect("before the island opens", "九九（島還沒開放，現在不能報名）")
+	p.open(t, "ninetynine")
+	expect("while it is open", "九九")
+	if err := p.controls.setOpen(islandSwitch+"ninetynine", false); err != nil {
+		t.Fatal(err)
+	}
+	expect("while it is closed", "九九（島暫時休息，現在不能報名）")
+	if err := p.controls.setOpen(pictureSwitch, false); err != nil {
+		t.Fatal(err)
+	}
+	if page := string(p.guideNow()); strings.Contains(page, "see_place") || !strings.Contains(page, "- `look`：") || !strings.Contains(page, "`look`、`see_map`、`rest`") {
+		t.Error("the guide without pictures:", page)
 	}
 }
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -19,11 +20,11 @@ func TestAdminSecurityOtherPages(t *testing.T) {
 		"another port":             func(r *http.Request) { r.Header.Set("Origin", "http://127.0.0.1:18742") },
 		"a page without an origin": func(r *http.Request) { r.Header.Set("Origin", "null") },
 		"a form without the token": func(r *http.Request) { r.Header.Del("X-Admin-Token") },
-		"a name that leads here":   func(r *http.Request) { r.Host = "evil.example:8081" },
+		"a name that leads here":   func(r *http.Request) { r.Host = "evil.example:18753" },
 		"a request passed on":      func(r *http.Request) { r.Header.Set("X-Forwarded-For", "127.0.0.1") },
 		"another page, a GET":      func(r *http.Request) { r.Method = "GET" },
 	}
-	before := len(c.actions(t))
+	before, tables := len(c.actions(t)), c.arena.stage.overview().AtOnce
 	for path, body := range map[string]string{
 		"sign-ups/pause": "", "sign-ups/resume": "", "shows/s1/cancel": "", "settings/at_once": `{"value":6}`,
 		"entrants/one/block": "", "entrants/one/unblock": "", "entrance/close": "", "entrance/open": "",
@@ -36,13 +37,13 @@ func TestAdminSecurityOtherPages(t *testing.T) {
 		}
 	}
 	state := c.arena.stage.overview()
-	if state.Paused || state.AtOnce != 2 || state.PerGame != 1 || c.entrants.blocked("one") || c.entrants.list()["open"] != true {
+	if state.Paused || state.AtOnce != tables || state.PerGame != 1 || c.entrants.blocked("one") || c.entrants.list()["open"] != true {
 		t.Error("a refused request had an effect")
 	}
 	if after := len(c.actions(t)); after != before {
 		t.Errorf("%d refused requests reached an action", after-before)
 	}
-	if code := c.send("POST", "settings/at_once", `{"value":3}`, nil).Code; code != 200 || c.arena.stage.overview().AtOnce != 3 {
+	if code := c.send("POST", "settings/at_once", fmt.Sprintf(`{"value":%d}`, tables+1), nil).Code; code != 200 || c.arena.stage.overview().AtOnce != tables+1 {
 		t.Error("the console itself cannot do it either:", code)
 	}
 }

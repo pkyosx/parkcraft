@@ -1,117 +1,157 @@
 import {createContext, useEffect, useRef, useState} from "react";
+import {CHEERS} from "./feed";
+import type {Channel, Cheer, Cheers, Counts} from "./feed";
 
-declare const AUDIENCE: boolean;
-export const CHEERS = ["heart", "clap", "stick"] as const;
-export type Cheer = typeof CHEERS[number];
-type Counts = Record<string, Partial<Record<Cheer, number>>>;
-export type Message = {id: string; t: string; name: string; text: string};
-type Room = {cheers: Counts; chat: {open: boolean; messages: Message[]}};
-export type Burst = {id: number; player: string; cheer: Cheer; count: number; born: number};
+export type Message = {id: string; t: string; name: string; text: string; mine?: boolean; /** Tells people in the lounge apart. */ number?: number};
+export type ChatState = {open: boolean; why?: string; note?: string; kept_days: number; name_limit: number; text_limit: number; messages: Message[]};
+export type Burst = {id: number; seat: number; cheer: Cheer; count: number; born: number};
 /** Cheers now rising beside each seat. */
 export const Bursts = createContext<{seats: Burst[][]; small: boolean}>({seats: [], small: false});
 
-export const NAME_LIMIT = 20;
-export const TEXT_LIMIT = 200;
-const POLL = 2500;
+export const POLL = 1500;
 const GATHER = 500;
+const MOST = 50;
 export const BURST_LIFE = 2200;
+/** Long enough to read a phrase. */
+const VOICE_LIFE = 7000;
+export type Phrase = {id: string; text: string};
+export type Voice = {key: number; id: string; count: number; born: number};
 export const lengthOf = (text: string) => [...text].length;
+const none = (): Counts => ({heart: 0, clap: 0, stick: 0});
+const sum = (counts?: Counts) => counts ? CHEERS.reduce((all, kind) => all + counts[kind], 0) : 0;
 
-async function post(url: string, body: unknown): Promise<{ok: boolean; status: number; wait: number}> {
+/** The server has the words for whatever went wrong. */
+type Answer = {ok: boolean; code: string; text: string; body: any};
+export async function post(url: string, body: unknown): Promise<Answer> {
   try {
     const response = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
-    return {ok: response.ok, status: response.status, wait: Number(response.headers.get("Retry-After")) || 0};
+    const found = await response.json().catch(() => ({}));
+    return {ok: response.ok, code: found.code ?? "", text: found.text ?? "", body: found};
   } catch {
-    return {ok: false, status: 0, wait: 0};
+    return {ok: false, code: "", text: "沒有送出，請檢查網路後再試。", body: {}};
   }
 }
 
-const PROBLEMS: Record<number, string> = {0: "沒有送出，請檢查網路後再試。", 400: "這則訊息不能送出，請修改後再試。", 403: "聊天室目前關閉。"};
-const problemOf = ({status, wait}: {status: number; wait: number}) => status === 429 ? `說得太快了，請等 ${wait || 5} 秒再送。` : PROBLEMS[status] ?? "沒有送出，請稍後再試。";
+export const barring = ({code}: Answer) => code === "jailed" || code === "barred";
+export const problemOf = ({text}: Answer) => text || "沒有送出，請稍後再試。";
 
-/** The audience of one match: cheers and chat. Neither touches the match itself. */
-export function useRoom(show: string) {
-  const base = `/api/live/${encodeURIComponent(show)}`;
-  const [room, setRoom] = useState<Room | null>(null);
-  const [mine, setMine] = useState<Counts>({});
+/** The audience of one match. Its cheers do not touch the match itself. */
+export function useRoom(channel: Channel) {
+  const base = `/api/live/${encodeURIComponent(channel.table.show)}`;
+  const [trouble, setTrouble] = useState("");
+  /** Stopped by those who run the park, so there is something to object to. */
+  const [barred, setBarred] = useState(false);
+  const [, redraw] = useState(0);
   const bursts = useRef<Burst[]>([]);
-  const seen = useRef<Counts | null>(null);
-  const waiting = useRef<Counts>({});
+  /** The latest count of every seat, from whichever answer was newer. */
+  const known = useRef<Counts[] | null>(null);
+  const waiting = useRef<Counts[]>([]);
+  const sending = useRef<Counts[]>([]);
+  const [phrases, setPhrases] = useState<Phrase[]>([]);
+  const voices = useRef<Voice[]>([]);
+  const heard = useRef<Record<string, number> | null>(null);
   const timer = useRef(0);
-  const read = useRef(async () => {});
 
-  const rise = (player: string, cheer: Cheer, count: number) => {
+  const rise = (seat: number, cheer: Cheer, count: number) => {
     const now = performance.now();
-    const last = bursts.current.find((burst) => burst.player === player && burst.cheer === cheer && now - burst.born < GATHER);
+    const last = bursts.current.find((burst) => burst.seat === seat && burst.cheer === cheer && now - burst.born < GATHER);
     if (last) last.count += count;
-    else bursts.current = [...bursts.current.filter((burst) => now - burst.born < BURST_LIFE), {id: now + Math.random(), player, cheer, count, born: now}];
+    else bursts.current = [...bursts.current.filter((burst) => now - burst.born < BURST_LIFE), {id: now + Math.random(), seat, cheer, count, born: now}];
   };
-
-  useEffect(() => {
-    if (!AUDIENCE) return;
-    let live = true;
-    let next = 0;
-    read.current = async () => {
-      try {
-        const response = await fetch(`${base}/room`);
-        if (!response.ok) return;
-        const found: Room = await response.json();
-        if (!live) return;
-        for (const [player, counts] of Object.entries(found.cheers)) {
-          for (const cheer of CHEERS) {
-            const added = (counts[cheer] ?? 0) - (seen.current?.[player]?.[cheer] ?? 0);
-            if (seen.current && added > 0) rise(player, cheer, added);
-          }
-        }
-        seen.current = found.cheers;
-        setRoom(found);
-      } catch { /* The match goes on without its audience. */ }
-    };
-    const again = async () => {
-      if (!document.hidden) await read.current();
-      if (live) next = window.setTimeout(again, POLL);
-    };
-    again();
-    return () => { live = false; clearTimeout(next); clearTimeout(timer.current); };
-  }, [base]);
-
-  const flush = async () => {
-    timer.current = 0;
-    const batch = waiting.current;
-    waiting.current = {};
-    for (const [player, counts] of Object.entries(batch)) {
-      const {ok} = await post(`${base}/cheers`, {player, ...counts});
-      // Own cheers have already risen, so they must not rise again with the next answer.
-      if (ok && seen.current) for (const cheer of CHEERS) seen.current = {...seen.current, [player]: {...seen.current[player], [cheer]: (seen.current[player]?.[cheer] ?? 0) + (counts[cheer] ?? 0)}};
-    }
-    await read.current();
-    setMine((all) => {
-      const left = {...all};
-      for (const [player, counts] of Object.entries(batch)) left[player] = Object.fromEntries(CHEERS.map((cheer) => [cheer, (left[player]?.[cheer] ?? 0) - (counts[cheer] ?? 0)]));
-      return left;
+  /** Counts only grow, so an answer that was overtaken changes nothing. Own cheers have risen already. */
+  const learn = (seats: Counts[], own?: {seat: number; counts: Counts}) => {
+    known.current = seats.map((counts, seat) => {
+      const before = known.current?.[seat];
+      const next = none();
+      for (const kind of CHEERS) {
+        next[kind] = Math.max(before?.[kind] ?? 0, counts[kind]);
+        const added = next[kind] - (before?.[kind] ?? 0) - (own?.seat === seat ? own.counts[kind] : 0);
+        if (before && added > 0) rise(seat, kind, added);
+      }
+      return next;
     });
   };
-  const add = (all: Counts, player: string, cheer: Cheer): Counts => ({...all, [player]: {...all[player], [cheer]: (all[player]?.[cheer] ?? 0) + 1}});
-  const cheer = (player: string, kind: Cheer) => {
-    rise(player, kind, 1);
-    waiting.current = add(waiting.current, player, kind);
-    setMine((all) => add(all, player, kind));
+  /** Phrases that were picked since the last answer, merged into one line for each. */
+  const hear = ({said}: Cheers) => {
+    const before = heard.current;
+    const now = performance.now();
+    voices.current = voices.current.filter(({born}) => now - born < VOICE_LIFE);
+    const next = {...before};
+    for (const [id, count] of Object.entries(said)) {
+      const added = count - (before?.[id] ?? 0);
+      if (added <= 0) continue;
+      next[id] = count;
+      if (before) voices.current = [...voices.current, {key: now + Math.random(), id, count: added, born: now}];
+    }
+    heard.current = next;
+  };
+  const {cheers} = channel;
+  const {id: game = "", kind} = channel.table.game;
+  const has = !!cheers;
+  useEffect(() => {
+    if (!has) return;
+    let live = true;
+    fetch(`/api/phrases/${encodeURIComponent(game || kind)}`).then((answer) => answer.json()).then((found) => { if (live) setPhrases(found.phrases); }).catch(() => { /* Cheering works without them. */ });
+    return () => { live = false; };
+  }, [game, kind, has]);
+  useEffect(() => { if (cheers) hear(cheers); }, [cheers]);
+  // While a batch is on its way, nobody can tell whether an answer already holds it.
+  useEffect(() => { if (cheers && !sending.current.length) learn(cheers.seats); }, [cheers]);
+
+  useEffect(() => () => clearTimeout(timer.current), [base]);
+
+  const flush = async () => {
+    sending.current = waiting.current;
+    waiting.current = [];
+    for (const [seat, counts] of sending.current.entries()) {
+      if (!counts || !sum(counts)) continue;
+      const answer = await post(`${base}/cheers`, {seat: seat + 1, ...counts});
+      if (answer.ok) learn(answer.body.seats, {seat, counts});
+      setTrouble(answer.ok ? "" : problemOf(answer));
+      setBarred(barring(answer));
+      delete sending.current[seat];
+    }
+    sending.current = [];
+    timer.current = waiting.current.length ? window.setTimeout(flush, GATHER) : 0;
+  };
+  const cheer = (seat: number, kind: Cheer) => {
+    const counts = waiting.current[seat] ??= none();
+    if (sum(counts) >= MOST) return;
+    counts[kind]++;
+    rise(seat, kind, 1);
+    redraw((n) => n + 1);
     if (!timer.current) timer.current = window.setTimeout(flush, GATHER);
   };
-  const total = (player: string) => CHEERS.reduce((sum, kind) => sum + (room?.cheers[player]?.[kind] ?? 0) + (mine[player]?.[kind] ?? 0), 0);
-
-  const say = async (name: string, text: string) => {
-    const answer = await post(`${base}/chat`, {name, text});
-    if (answer.ok) await read.current();
-    return answer.ok ? "" : problemOf(answer);
+  const pick = async (phrase: string) => {
+    const answer = await post(`${base}/phrases`, {phrase});
+    if (answer.ok) hear(answer.body);
+    setTrouble(answer.ok ? "" : problemOf(answer));
+    setBarred(barring(answer));
   };
-  const report = async (id: string) => (await post(`${base}/chat/${encodeURIComponent(id)}/report`, {})).ok;
-  return {ready: !!room, chat: room?.chat, bursts: bursts.current, total, cheer, say, report};
+  const total = (seat: number) => sum(known.current?.[seat]) + sum(waiting.current[seat]) + sum(sending.current[seat]);
+
+  return {cheers, phrases, pick, voices: voices.current.filter(({born}) => performance.now() - born < VOICE_LIFE).slice(-3), trouble, appeal: !!channel.station.live?.letters && barred, bursts: bursts.current, total, cheer};
 }
 export type Audience = ReturnType<typeof useRoom>;
 
 const kept = (key: string) => { try { return localStorage.getItem(key) ?? ""; } catch { return ""; } };
-/** Remembered on this device; the nickname will also serve the park entrance. */
+/** What name.js on the front page tells of as well. */
+export const NAMED = "octopark-name";
+/** Tells name.js that a viewer has taken part, so that it asks for a name. */
+export const acted = (thanks: string) => dispatchEvent(new CustomEvent("octopark-acted", {detail: thanks}));
+/** The server knows the name of this browser. It takes a new one along with the next remark. */
+export function useNickname(): [string, (value: string) => void] {
+  const [name, setName] = useState("");
+  useEffect(() => {
+    let live = true;
+    const told = (event: Event) => setName((event as CustomEvent<string>).detail);
+    addEventListener(NAMED, told);
+    fetch("/api/viewer").then((answer) => answer.json()).then((found) => { if (live) setName((now) => now || found.name); }).catch(() => { /* The chat asks for one. */ });
+    return () => { live = false; removeEventListener(NAMED, told); };
+  }, []);
+  return [name, setName];
+}
+/** Remembered on this device. */
 export function useKept(key: string, first = ""): [string, (value: string) => void] {
   const [value, setValue] = useState(() => kept(key) || first);
   return [value, (next) => {

@@ -2,7 +2,7 @@
 // marks are kept: no separators, reserved or invisible characters. Four long names
 // have to stay under the 255 bytes a file system allows.
 function fileName(match, title, extension) {
-  const safe = (name) => [...String(name).normalize("NFC").replace(/[^\p{L}\p{M}\p{N}_ -]+/gu, " ").replace(/\s+/g, " ").trim()].slice(0, match.players.length > 2 ? 9 : 20).join("").trim() || "化身";
+  const safe = (name) => [...String(name).normalize("NFC").replace(/[^\p{L}\p{M}\p{N}_ -]+/gu, " ").replace(/\s+/g, " ").trim()].slice(0, match.players.length > 2 ? 9 : 20).join("").trim() || "選手";
   const day = new Date(match.started_at);
   const date = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
   return `八爪樂園_${safe(title)}_${match.players.map(safe).join("-對-")}_${date}.${extension}`.replaceAll(" ", "-");

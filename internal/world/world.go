@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 )
@@ -179,14 +180,23 @@ type World struct {
 	// Uses tells what comes of using a thing that the program has no rule for.
 	Uses    map[string]string `json:"uses"`
 	Ambient []Ambient         `json:"ambient"`
+
+	lines    []line
+	passages map[string][]*Passage
 }
 
 // Load reads the map that is built into the program.
-func Load() (*World, error) { return parse(data) }
+func Load() (*World, error) { return parse(Rename(data), lineData) }
 
-func parse(data []byte) (*World, error) {
+// Rename puts the name of the park into the map.
+var Rename = func(text []byte) []byte { return text }
+
+func parse(data, lines []byte) (*World, error) {
 	w := &World{}
 	if err := json.Unmarshal(data, w); err != nil {
+		return nil, err
+	}
+	if err := w.readLines(lines); err != nil {
 		return nil, err
 	}
 	return w, w.check()
@@ -256,27 +266,184 @@ func (i *Island) Way(from, to string) []*Cell {
 
 var parkTime = time.FixedZone("Asia/Taipei", 8*60*60)
 
-// Date is the day in the park, which begins at midnight there.
+// Clock is the time in Taiwan. ParkClock tells how late it is in the park.
+func Clock(now time.Time) time.Time { return now.In(parkTime) }
+
+// Date is the day in Taiwan. All limits per day go by it, however fast the park's days pass.
 func Date(now time.Time) string { return now.In(parkTime).Format(time.DateOnly) }
+
+// Evening is a night by day, for shows that need the dark. From and Until are minutes after
+// midnight. Clocks and dates do not change with it.
+type Evening struct {
+	// Since keeps the sky of times before as it was.
+	Since       time.Time `json:"since"`
+	From, Until int
+}
+
+// eveningDusk is how many minutes of dusk come before it.
+const eveningDusk = 10
+
+var evening atomic.Pointer[Evening]
+
+// SetEvening makes it dark early on every day from Since on. Nil ends that.
+func SetEvening(e *Evening) { evening.Store(e) }
+
+// EveningOf answers when the early night of a day begins and ends. It is false without one.
+func EveningOf(now time.Time) (from, until time.Time, dark bool) {
+	e := evening.Load()
+	if e == nil {
+		return from, until, false
+	}
+	y, m, d := now.In(parkTime).Date()
+	from, until = time.Date(y, m, d, 0, e.From, 0, 0, parkTime), time.Date(y, m, d, 0, e.Until, 0, 0, parkTime)
+	return from, until, e.Since.Before(until)
+}
+
+// Pace is how many real minutes a day in the park lasts from a moment on. They divide 1440, so
+// that the park has its midnight at the same times every day.
+type Pace struct {
+	Since   time.Time `json:"since"`
+	Minutes int       `json:"minutes"`
+}
+
+const wholeDay = 24 * 60
+
+// paces are in order of time. Earlier ones are kept because old diaries tell the sky of their day.
+var paces atomic.Pointer[[]Pace]
+
+// SetPaces replaces all that is known about the pace. Before the first one, a day in the park
+// is a day in Taiwan.
+func SetPaces(list []Pace) {
+	list = slices.Clone(list)
+	paces.Store(&list)
+}
+
+func known() []Pace {
+	list := []Pace{{Minutes: wholeDay}}
+	if more := paces.Load(); more != nil {
+		list = append(list, *more...)
+	}
+	return list
+}
+
+// PaceAt answers how many real minutes a day in the park lasts at that time.
+func PaceAt(now time.Time) int {
+	minutes := wholeDay
+	for _, p := range known() {
+		if !p.Since.After(now) {
+			minutes = p.Minutes
+		}
+	}
+	return minutes
+}
+
+// Midnight is when the day began in Taiwan.
+func Midnight(now time.Time) time.Time {
+	local := now.In(parkTime)
+	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, parkTime)
+}
+
+// nightfall moves the short days, so that with days of four hours it gets dark at 21:10 in
+// Taiwan, when most people watch.
+const nightfall = 2 * time.Hour
+
+// ShiftOf is how long after midnight in Taiwan the park has one of its own.
+func ShiftOf(minutes int) time.Duration {
+	if minutes == wholeDay {
+		return 0
+	}
+	return nightfall % (time.Duration(minutes) * time.Minute)
+}
+
+func clockAt(now time.Time, minutes int) time.Duration {
+	day := time.Duration(minutes) * time.Minute
+	return (now.Sub(Midnight(now)) - ShiftOf(minutes) + day) % day * time.Duration(wholeDay/minutes)
+}
+
+// ParkClock is how long ago the park had its midnight, in the time of the park.
+func ParkClock(now time.Time) time.Duration { return clockAt(now, PaceAt(now)) }
+
+// NextAt answers when the park reaches the given minute after its midnight, later than after.
+func NextAt(after time.Time, minute int) time.Time {
+	list := known()
+	for n, p := range list {
+		from := after
+		if p.Since.After(after) {
+			// A time that is reached at the very change counts.
+			from = p.Since.Add(-1)
+		}
+		day := time.Duration(p.Minutes) * time.Minute
+		wait := (ShiftOf(p.Minutes) + day*time.Duration(minute)/wholeDay - from.Sub(Midnight(from))) % day
+		if wait <= 0 {
+			wait += day
+		}
+		at := from.Add(wait)
+		if n == len(list)-1 || at.Before(list[n+1].Since) {
+			return at
+		}
+	}
+	return time.Time{}
+}
+
+// Meet answers the next full minute at which both paces show the same time, so that the sky
+// does not jump when one follows the other. Some paces never do; then the answer is zero.
+func Meet(after time.Time, one, other int) time.Time {
+	at := after.Truncate(time.Minute).Add(time.Minute)
+	for range wholeDay {
+		if clockAt(at, one) == clockAt(at, other) {
+			return at
+		}
+		at = at.Add(time.Minute)
+	}
+	return time.Time{}
+}
 
 // Sky is the part of the day in the park.
 func Sky(now time.Time) string {
-	switch hour := now.In(parkTime).Hour(); {
-	case hour >= 6 && hour < 17:
+	if e := evening.Load(); e != nil && !now.Before(e.Since) {
+		local := now.In(parkTime)
+		switch minute := local.Hour()*60 + local.Minute(); {
+		case minute >= e.From && minute < e.Until:
+			return Night
+		case minute >= e.From-eveningDusk && minute < e.From:
+			return Dusk
+		}
+	}
+	switch clock := ParkClock(now); {
+	case clock >= 6*time.Hour && clock < 17*time.Hour:
 		return Day
-	case hour >= 17 && hour < 19:
+	case clock >= 17*time.Hour && clock < 19*time.Hour:
 		return Dusk
 	}
 	return Night
+}
+
+// Stretch answers when the part of the day by sky began and when it ends, to the minute.
+// It works for days of any length, but looks no further than a day either way.
+func Stretch(now time.Time, sky func(time.Time) string) (begin, end time.Time) {
+	period := sky(now)
+	begin = now.Truncate(time.Minute)
+	end = begin.Add(time.Minute)
+	for n := 0; n < 24*60 && sky(begin.Add(-time.Minute)) == period; n++ {
+		begin = begin.Add(-time.Minute)
+	}
+	for n := 0; n < 24*60 && sky(end) == period; n++ {
+		end = end.Add(time.Minute)
+	}
+	return begin, end
 }
 
 // Pictures names what the page shows for every action a text exists for. An
 // action needs both, so that people and AIs are told the same.
 var Pictures = map[string]string{
 	"arrive": "walk", "leave": "walk", "pass": "walk", "sit": "sit", "stand": "stand", "sleep": "rest", "wake": "stand",
-	"take": "hold", "finish": "stand", "signup": "queue", "morph": "play", "back": "stand", "boat_in": "sail", "boat_out": "sail",
-	"shuttle_in": "ride", "shuttle_out": "ride", "first": "walk", "crowd": "walk", "jailed": "gone",
-	"skate": "skate", "sled": "sled", "soak": "soak",
+	"take": "hold", "finish": "stand", "drink": "stand", "signup": "queue", "morph": "play", "back": "stand", "boat_in": "sail", "boat_out": "sail",
+	"shuttle_in": "ride", "shuttle_out": "ride", "first": "walk", "crowd": "walk", "jailed": "gone", "released": "stand",
+	"skate": "skate", "sled": "sled", "soak": "soak", "footbath": "footbath", "sand": "sand",
+	"cast": "fish", "big_bite": "fish", "catch": "fish", "miss": "fish", "let_go": "stand", "wear": "wear", "hold": "hold",
+	"buy": "stand", "treat": "hold", "unpack": "stand", "sign": "stand",
+	"leave_untold": "walk", "pass_untold": "walk", "boat_out_untold": "sail", "shuttle_out_untold": "ride",
+	"give": "give", "give_asleep": "stand", "leave_gift": "stand", "accept": "hold",
 }
 
 var blank = regexp.MustCompile(`\{([^}]*)\}`)
@@ -342,6 +509,7 @@ func (w *World) check() error {
 		text("use "+thing, told, mostText)
 	}
 	w.checkAmbient(report, text)
+	w.checkLines(report, text)
 	return errors.Join(problems...)
 }
 

@@ -42,24 +42,46 @@ func TestBoardAdd(t *testing.T) {
 
 	hearts := newBoard(islands[1])
 	refs := []AvatarRef{{ID: "w", Version: 1}, {ID: "x", Version: 1}, {ID: "y", Version: 1}, {ID: "z", Version: 1}}
-	hearts.add(show("s1", refs, []int{0, 5, 5, 16}, []int{1}))
+	// The rules follow the kind, whatever the game itself is called.
+	low := show("s1", refs, []int{0, 5, 5, 16}, []int{1})
+	low.Game = Release{ID: "hearts-night", Kind: "hearts"}
+	hearts.add(low)
 	r := func(id string) float64 { return hearts.tallies[id].rating }
 	if r("w") <= r("x") || r("x") != r("y") || r("y") <= r("z") || math.Abs(r("w")+r("x")+r("y")+r("z")-4*startRating) > 1e-6 {
 		t.Error("few points are good in hearts", r("w"), r("x"), r("y"), r("z"))
+	}
+
+	// Equal scores are a tie, unless only one of the two won.
+	for _, c := range []struct {
+		winners []int
+		want    float64
+	}{{[]int{1, 2}, .5}, {[]int{1}, 1}, {[]int{2}, 0}} {
+		tied := show("s2", refs, []int{3, 3, 10, 10}, c.winners)
+		if got := hearts.ahead(tied, 0, 1); got != c.want || hearts.ahead(tied, 1, 0) != 1-c.want {
+			t.Error("with the winners", c.winners, "the first is ahead by", got)
+		}
+		if hearts.ahead(tied, 2, 3) != .5 || hearts.ahead(tied, 1, 2) != 1 {
+			t.Error("the tie for the first place changed the others")
+		}
 	}
 }
 
 func TestPlace(t *testing.T) {
 	entries := []Entry{
-		{ID: "d", Rating: 1200, Uncertainty: 50}, {ID: "new", Rating: 1500, Uncertainty: 400, Provisional: true}, {ID: "b", Rating: 1500, Uncertainty: 100},
-		{ID: "a", Rating: 1884}, {ID: "c", Rating: 1450, Uncertainty: 100}, {ID: "off", Rating: 1900, Uncertainty: 10, Disabled: true}, {ID: "ours", Rating: 2000, House: true},
+		{ID: "d", Rating: 1200, Uncertainty: 50, Matches: 10}, {ID: "new", Rating: 1500, Uncertainty: 400, Provisional: true}, {ID: "b", Rating: 1500, Uncertainty: 100, Matches: 10},
+		{ID: "a", Rating: 1884, Matches: 10}, {ID: "c", Rating: 1450, Uncertainty: 100, Matches: 10}, {ID: "off", Rating: 1900, Uncertainty: 10, Matches: 10, Disabled: true}, {ID: "ours", Rating: 2000, Matches: 10, House: true},
+		{ID: "once", Rating: 1520, Uncertainty: 300, Matches: 1, Provisional: true}, {ID: "twice", Rating: 1470, Uncertainty: 300, Matches: 2, Provisional: true},
 	}
 	place(entries)
 	got := ""
 	for _, e := range entries {
-		got += e.ID + e.places() + " "
+		got += e.ID + e.places()
+		if e.SoFar > 0 {
+			got += fmt.Sprintf("(%d)", e.SoFar)
+		}
+		got += " "
 	}
-	if got != "a1 b2–3 c2–3 d4 ours off new " {
+	if got != "a1 b2–3 c2–3 d4 ours off once(2) new twice(4) " {
 		t.Error(got)
 	}
 }

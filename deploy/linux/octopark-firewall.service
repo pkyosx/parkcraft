@@ -1,0 +1,21 @@
+[Unit]
+Description=ParkCraft firewall rules
+# Whatever loads /etc/nftables.conf again usually removes every table first, ours as
+# well. So this follows that service, and the server stops when the rules are gone.
+After=nftables.service
+PartOf=nftables.service
+ReloadPropagatedFrom=nftables.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/octopark/firewall.nft
+# systemd keeps a service whose reload failed. Rules that are still there may stay, but
+# without them nothing of ours may run on. This unit stops too, so that the server
+# cannot start again before the rules load.
+ExecReload=/bin/sh -c 'nft -f /etc/octopark/firewall.nft && exit 0; \
+	nft list table inet octopark >/dev/null 2>&1 || systemctl stop --no-block octopark.service octopark-firewall.service; \
+	exit 1'
+
+[Install]
+WantedBy=multi-user.target

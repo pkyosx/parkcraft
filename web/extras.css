@@ -1,0 +1,144 @@
+.camera { position: absolute; inset: 0; will-change: transform; }
+.camera :is(.plate, .status) { transition: opacity .3s; }
+/* Close by, only the player it is about keeps a name; the others are half out of the picture. */
+.camera[data-close] .status, .cards .camera[data-close="1"] .plate:not(.bottom), .cards .camera[data-close="2"] .plate:not(.left),
+.cards .camera[data-close="3"] .plate:not(.top), .cards .camera[data-close="4"] .plate:not(.right) { opacity: 0; }
+/* Discs fly in from behind the scores, so only a close picture is cut at its edge. */
+.small .board[data-close] { overflow: hidden; border-radius: 14px; }
+
+.outlook { display: grid; margin: 0; text-align: left; }
+.outlook div { display: flex; gap: .4em; white-space: nowrap; }
+.outlook dt { color: #dcd2f5; }
+.outlook dd { margin: 0; font-weight: 700; }
+.wide .outlook { margin-left: .8cqw; font-size: max(12px, 1.25cqw); line-height: 1.35; }
+/* Both lines keep their place when only one is left at the end, or the board below would jump. */
+.small .outlook { align-content: center; min-height: 2.7em; font-size: .7rem; line-height: 1.35; }
+.small .outlook div { gap: .25em; }
+.small.reversi .row { grid-template-columns: 38px minmax(0, 1fr); }
+.small.reversi .row .plate { padding: 6px; }
+.small.reversi .row .count { gap: 4px; }
+.bubble { text-wrap: pretty; }
+.cut { position: relative; }
+.cut::after { content: ""; position: absolute; inset: 0; width: min(100%, 1240px, (100vh - 190px) * 16 / 9); margin-inline: auto; border-radius: 26px; background: #17143a; opacity: var(--veil); pointer-events: none; }
+.scenes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.scenes button { margin: 0; background: var(--plum); color: var(--cream); }
+.scenes [aria-current] { background: var(--gold); color: var(--ink); }
+.finished .message { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 14px 0; }
+.finished .message button { margin: 0; }
+.finished .link { display: grid; gap: 6px; width: min(100%, 520px); margin: 0 auto 20px; }
+.finished .link input { width: 100%; min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; font: inherit; }
+@media (max-width: 860px) { .cut::after { width: min(100%, 520px); border-radius: 20px; } }
+
+.panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; width: min(100%, 1240px, (100vh - 190px) * 16 / 9); margin: 12px auto 0; }
+.panel { padding: 14px 20px; border-radius: 22px; background: var(--panel); overflow-wrap: anywhere; }
+.panel h2 { font-size: 1.05rem; margin-bottom: 6px; }
+.panel p { color: #dcd2f5; }
+.panel ul { display: grid; gap: 4px; margin: 8px 0; padding: 0; list-style: none; }
+.panel li { display: flex; flex-wrap: wrap; gap: 0 .8em; }
+.panel li b { color: var(--gold); }
+.guess div { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.guess button { display: flex; align-items: center; gap: 8px; margin: 0; background: var(--plum); color: var(--cream); }
+.guess button i { width: 14px; height: 14px; border-radius: 50%; }
+.guess [aria-pressed="true"] { outline: 3px solid var(--gold); }
+@media (max-width: 860px) { .panels { width: min(100%, 520px); } }
+
+.former { min-height: 1.5em; line-height: 1.5; overflow-wrap: anywhere; }
+@media (max-width: 860px) { .former { display: -webkit-box; height: 3em; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } }
+.prologue { position: relative; }
+.prologue .bot { animation: walk-on 2.4s cubic-bezier(.3, .7, .4, 1) both; }
+.prologue .bot-1, .prologue .bot-3 { --from: -520px; }
+.prologue .bot-2, .prologue .bot-4 { --from: 520px; }
+.prologue .cards .bot-2 { --from: -520px; }
+.prologue .bot-2 { animation-delay: .5s; }
+.prologue .bot-3 { animation-delay: 1s; }
+.prologue .bot-4 { animation-delay: 1.5s; }
+@keyframes walk-on {
+  0% { transform: translateX(var(--from)); }
+  15%, 45%, 75% { transform: translate(calc(var(--from) * var(--left, .5)), -14px) rotate(-3deg); }
+  30%, 60%, 90% { transform: translate(calc(var(--from) * var(--left, .5)), 0) rotate(3deg); }
+  15% { --left: .8; } 30% { --left: .6; } 45% { --left: .42; } 60% { --left: .26; } 75% { --left: .12; } 90% { --left: .03; }
+  100% { transform: none; }
+}
+.count-down { position: absolute; z-index: 5; left: 50%; top: 50%; translate: -50% -50%; display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--gold); color: var(--ink); font-size: clamp(64px, 11vw, 150px); line-height: 1; font-variant-numeric: tabular-nums; animation: tick .5s; }
+@keyframes tick { from { scale: 1.5; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .prologue .bot, .count-down { animation: none; } }
+
+/* The controls stay in sight below the stage. */
+@media (min-width: 861px) { .replay :is(.bar, .stage, .player, .message, .incidents) { width: min(100%, 1240px, (100vh - 300px) * 16 / 9); } }
+.player { display: grid; gap: 10px; width: min(100%, 1240px, (100vh - 300px) * 16 / 9); margin: 12px auto 0; }
+.track { position: relative; padding-top: 22px; }
+.track input { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--gold); cursor: pointer; }
+.track button { position: absolute; top: 0; width: 24px; min-height: 24px; height: 24px; margin: 0 0 0 -12px; padding: 0; border-radius: 50%; background: none; }
+.track button::before { content: ""; display: block; width: 14px; height: 14px; margin: auto; border-radius: 50%; border: 3px solid var(--gold); background: var(--plum); }
+.track button.seen::before { background: var(--gold); }
+.keys { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+.keys button { margin: 0; }
+.keys .plain { background: var(--plum); color: var(--cream); }
+.keys [aria-pressed="true"] { background: var(--gold); color: var(--ink); }
+.keys [role="group"] { display: flex; gap: 4px; }
+.incidents { width: min(100%, 1240px, (100vh - 300px) * 16 / 9); margin: 0 auto 20px; padding: 6px 20px; border-radius: 22px; background: var(--panel); overflow-wrap: anywhere; }
+.incidents summary { min-height: 44px; align-content: center; cursor: pointer; }
+.incidents ol { display: grid; gap: 10px; margin: 0 0 12px; padding: 0; list-style: none; }
+.incidents ul { margin: 4px 0 0; padding-left: 1.4em; color: #dcd2f5; }
+.incidents li button { margin: 0 .6em 0 0; background: var(--plum); color: var(--cream); }
+@media (max-width: 860px) { .player, .incidents { width: min(100%, 520px); } }
+/* A phone has no room for the table and the controls, so these stay at the bottom. */
+@media (max-width: 860px) { .replay .player { position: sticky; bottom: 0; z-index: 4; gap: 4px; padding: 6px 8px max(8px, env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; background: #17143a; } .replay .track input { height: 34px; } .replay .keys { gap: 5px; } .replay .keys button { padding: 0 11px; } }
+@media (max-width: 389px) { .replay .keys button { padding: 0 8px; } }
+/* The whole board above those buttons: 378px of the page come before it, 112px are the buttons and a little space. */
+@media (max-width: 860px) and (min-height: 780px) { .replay .small.reversi .board { justify-self: center; width: min(100%, 100dvh - 490px - max(8px, env(safe-area-inset-bottom)) - var(--told, 0px)); } }
+.bubble.shout { font-weight: 900; background: var(--gold); animation: shout .5s 2; }
+.wide .bubble.shout { font-size: max(14px, 1.7cqw); }
+.small .bubble.shout { font-size: 1rem; }
+@keyframes shout { 25% { rotate: -1.5deg; scale: 1.03; } 75% { rotate: 1.5deg; scale: 1.03; } }
+@media (prefers-reduced-motion: reduce) { .bubble.shout { animation: none; } }
+.incidents p { margin: 0 0 10px; }
+
+/* How a match ends. */
+.stage > :is(.paper, .shouted, .places, .story) { position: absolute; z-index: 3; pointer-events: none; }
+.paper { inset: 0; width: 100%; height: 100%; }
+/* The words never cover the face of whoever won. */
+.shouted { left: 12%; top: 60%; width: 76%; }
+.wide.cards .shouted[data-seat="1"] { top: 8%; }
+.wide.cards .shouted:not([data-seat]) { left: 27%; top: 32%; width: 46%; }
+.small .shouted { left: 2%; top: auto; bottom: 40%; width: 96%; }
+.small .shouted[data-seat="3"] { bottom: 8%; }
+.small .shouted.middle { left: 20%; bottom: 15%; width: 60%; }
+.places { left: 50%; top: 48%; translate: -50% -50%; display: grid; gap: .5cqw; margin: 0; padding: 1.2cqw 2cqw; border-radius: 1.9cqw; background: rgb(27 24 56 / .9); list-style: none; font-size: max(14px, 1.7cqw); animation: places .35s cubic-bezier(.34, 1.56, .64, 1); }
+.places li { display: grid; grid-template-columns: 1.2em .8em minmax(0, 1fr) auto; align-items: center; gap: 0 .6em; }
+.places b { color: var(--gold); font-size: 1.2em; }
+.places i { width: .8em; height: .8em; border-radius: 50%; }
+.places em { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+/* Between the player at the top left and the one at the bottom right. */
+.small .places { left: 56%; top: auto; bottom: 110px; translate: -50% 0; width: max-content; max-width: 80%; gap: 4px; padding: 10px 16px; border-radius: 18px; }
+.places .story { grid-column: 1 / -1; color: var(--gold); font-size: max(13px, .84em); line-height: 1.35; text-align: center; }
+/* As wide as the places are without it, or it would cover the players on both sides. */
+.small .places .story { width: 0; min-width: 100%; }
+.stage > .story { left: 50%; translate: -50%; width: max-content; padding: .6cqw 1.5cqw; border-radius: 1.5cqw; background: rgb(27 24 56 / .9); color: var(--gold); font-size: max(13px, 1.5cqw); font-weight: 700; line-height: 1.35; text-align: center; overflow-wrap: anywhere; animation: places .35s cubic-bezier(.34, 1.56, .64, 1); }
+/* Between the two scores, above the countdown to the next match. */
+.wide > .story { bottom: 11%; max-width: 32%; }
+/* Under the board, which has to show the last move; the scores and the countdown are above it. */
+.small > .story { position: relative; left: auto; translate: none; justify-self: center; max-width: 94%; padding: 7px 14px; border-radius: 16px; font-size: 14px; }
+/* In a replay the controls cover what is under the board, so the story takes the place of the number of moves. With two lines it may not push the board down. */
+.replay .small.reversi:has(> .story) > .status { display: none; }
+.replay .small.reversi:has(> .story) > .board { order: 1; }
+.replay .small.reversi > .story { padding-block: 8.5px; }
+.replay .small.reversi > .story:has(p + p) { margin-block: -9.5px; }
+@keyframes places { from { scale: .7; opacity: 0; } }
+.challenge { color: var(--gold); font-style: normal; font-weight: 700; white-space: nowrap; }
+.wide .challenge { position: absolute; left: 0; bottom: calc(100% + .4cqw); padding: .2cqw 1cqw; border-radius: 1cqw; background: rgb(27 24 56 / .9); font-size: max(12px, 1.3cqw); }
+/* On a phone it takes the place of the line under the name for as long as it lasts. */
+.small .plate:has(.challenge) .who span { visibility: hidden; }
+.small .challenge { position: absolute; left: 42px; bottom: 6px; font-size: .7rem; line-height: 1.3; }
+/* Without this the score runs into the words. */
+.small .plate i:has(+ .challenge) { display: none; }
+@media (prefers-reduced-motion: reduce) { .places, .stage > .story { animation: none; } }
+
+.last { background: var(--gold); color: var(--ink); font-weight: 900; animation: places .35s cubic-bezier(.34, 1.56, .64, 1); }
+.wide .last { position: absolute; left: 34%; top: 9.5%; padding: .5cqw 1.6cqw; border-radius: 2cqw; font-size: max(14px, 1.8cqw); }
+.camera[data-close] .last { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .last { animation: none; } }
+.bar .hands { margin-left: auto; background: var(--plum); color: var(--cream); }
+.bar .hands + button { margin-left: 0; }
+.bar :is(h1, button) { flex: none; white-space: nowrap; }
+@media (max-width: 860px) { .bar { gap: 8px; } }

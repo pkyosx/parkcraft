@@ -1,0 +1,1836 @@
+{
+ "version": 1,
+ "fields": [
+  {
+   "id": "sex",
+   "name": "性別",
+   "start": "unsaid",
+   "drawn": false,
+   "parts": [
+    {
+     "id": "female",
+     "name": "女",
+     "say": "女生",
+     "words": [
+      "女生",
+      "女孩",
+      "女性",
+      "少女",
+      "女",
+      "姊姊",
+      "姐姐",
+      "妹妹",
+      "girl",
+      "woman",
+      "female"
+     ]
+    },
+    {
+     "id": "male",
+     "name": "男",
+     "say": "男生",
+     "words": [
+      "男生",
+      "男孩",
+      "男性",
+      "少年",
+      "男",
+      "哥哥",
+      "弟弟",
+      "boy",
+      "man",
+      "male"
+     ]
+    },
+    {
+     "id": "other",
+     "name": "其他",
+     "say": "",
+     "words": [
+      "中性",
+      "無性別",
+      "非二元",
+      "其他性別",
+      "nonbinary"
+     ]
+    },
+    {
+     "id": "unsaid",
+     "name": "不說",
+     "say": "",
+     "words": [
+      "不說性別",
+      "性別保密"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kind",
+   "name": "種類",
+   "start": "person",
+   "parts": [
+    {
+     "id": "person",
+     "name": "人",
+     "words": [
+      "人類",
+      "真人",
+      "human",
+      "person"
+     ]
+    },
+    {
+     "id": "cat",
+     "name": "貓",
+     "words": [
+      "貓咪",
+      "貓",
+      "貓耳",
+      "cat",
+      "kitty"
+     ]
+    },
+    {
+     "id": "rabbit",
+     "name": "兔子",
+     "words": [
+      "兔子",
+      "兔",
+      "兔耳",
+      "rabbit",
+      "bunny"
+     ]
+    },
+    {
+     "id": "bear",
+     "name": "熊",
+     "words": [
+      "小熊",
+      "熊",
+      "bear"
+     ]
+    },
+    {
+     "id": "fox",
+     "name": "狐狸",
+     "words": [
+      "狐狸",
+      "fox"
+     ]
+    },
+    {
+     "id": "robot",
+     "name": "螢幕頭機器人",
+     "words": [
+      "機器人",
+      "螢幕頭",
+      "機械",
+      "robot"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "build",
+   "name": "體型",
+   "start": "regular",
+   "parts": [
+    {
+     "id": "small",
+     "name": "嬌小",
+     "say": "個子嬌小",
+     "words": [
+      "嬌小",
+      "矮小",
+      "矮矮",
+      "很矮",
+      "小個子",
+      "個子小",
+      "迷你",
+      "小隻",
+      "petite",
+      "tiny"
+     ]
+    },
+    {
+     "id": "regular",
+     "name": "普通",
+     "say": "",
+     "words": [
+      "普通身材",
+      "中等身材",
+      "average"
+     ]
+    },
+    {
+     "id": "round",
+     "name": "圓滾滾",
+     "words": [
+      "圓滾滾",
+      "胖胖",
+      "圓潤",
+      "微胖",
+      "很胖",
+      "福態",
+      "圓圓的身材",
+      "chubby",
+      "round"
+     ]
+    },
+    {
+     "id": "tall",
+     "name": "高瘦",
+     "say": "高高瘦瘦",
+     "words": [
+      "高瘦",
+      "高挑",
+      "高高",
+      "瘦高",
+      "很高",
+      "高個子",
+      "個子高",
+      "瘦瘦",
+      "很瘦",
+      "苗條",
+      "tall",
+      "slim"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "skin",
+   "name": "膚色或毛色",
+   "start": "peach",
+   "anchors": [
+    "皮膚",
+    "膚色",
+    "毛色",
+    "毛",
+    "skin",
+    "fur"
+   ],
+   "parts": [
+    {
+     "id": "porcelain",
+     "name": "白皙",
+     "words": [
+      "白皙",
+      "皮膚白",
+      "白皮膚",
+      "pale",
+      "fair"
+     ],
+     "hex": "#ffe3cf"
+    },
+    {
+     "id": "peach",
+     "name": "蜜桃",
+     "say": "蜜桃色",
+     "words": [
+      "蜜桃膚色",
+      "自然膚色"
+     ],
+     "hex": "#fbcba6"
+    },
+    {
+     "id": "honey",
+     "name": "蜂蜜",
+     "say": "蜂蜜色",
+     "words": [
+      "小麥色",
+      "蜂蜜膚色",
+      "曬黑",
+      "健康膚色",
+      "tan"
+     ],
+     "hex": "#e6a878"
+    },
+    {
+     "id": "caramel",
+     "name": "焦糖",
+     "say": "焦糖色",
+     "words": [
+      "焦糖膚色",
+      "棕色皮膚"
+     ],
+     "fur": [
+      "棕色",
+      "棕",
+      "咖啡色",
+      "褐色",
+      "brown"
+     ],
+     "hex": "#c47f52"
+    },
+    {
+     "id": "cocoa",
+     "name": "可可",
+     "say": "可可色",
+     "words": [
+      "可可膚色",
+      "黝黑",
+      "深色皮膚",
+      "黑皮膚",
+      "dark"
+     ],
+     "hex": "#8f583b"
+    },
+    {
+     "id": "espresso",
+     "name": "濃咖啡",
+     "say": "深褐色",
+     "words": [
+      "深褐膚色"
+     ],
+     "hex": "#683f2e"
+    },
+    {
+     "id": "snow",
+     "name": "雪白毛",
+     "say": "雪白",
+     "words": [
+      "雪白",
+      "白毛",
+      "白色的毛"
+     ],
+     "fur": [
+      "白色",
+      "白",
+      "雪白",
+      "米白",
+      "white"
+     ],
+     "hex": "#fbf6ee"
+    },
+    {
+     "id": "ginger",
+     "name": "橘色毛",
+     "say": "橘色",
+     "words": [
+      "橘毛",
+      "橘色的毛",
+      "橘貓"
+     ],
+     "fur": [
+      "橘色",
+      "橘",
+      "橙色",
+      "金色",
+      "金",
+      "黃色",
+      "orange",
+      "yellow"
+     ],
+     "hex": "#f2a25c"
+    },
+    {
+     "id": "ash",
+     "name": "灰色毛",
+     "say": "灰色",
+     "words": [
+      "灰毛",
+      "灰色的毛",
+      "灰貓"
+     ],
+     "fur": [
+      "灰色",
+      "灰",
+      "銀灰",
+      "銀色",
+      "gray",
+      "grey"
+     ],
+     "hex": "#a6a6aa"
+    },
+    {
+     "id": "ink",
+     "name": "深夜色毛",
+     "say": "深夜色",
+     "words": [
+      "黑毛",
+      "黑色的毛",
+      "黑貓"
+     ],
+     "fur": [
+      "黑色",
+      "黑",
+      "black"
+     ],
+     "hex": "#4a4460"
+    },
+    {
+     "id": "mint",
+     "name": "薄荷色",
+     "words": [
+      "薄荷色的毛",
+      "薄荷色皮膚",
+      "綠皮膚"
+     ],
+     "fur": [
+      "綠色",
+      "綠",
+      "薄荷綠",
+      "green",
+      "mint"
+     ],
+     "hex": "#9fdcc6"
+    },
+    {
+     "id": "lilac",
+     "name": "淡紫色",
+     "words": [
+      "淡紫色的毛",
+      "紫皮膚"
+     ],
+     "fur": [
+      "紫色",
+      "紫",
+      "purple"
+     ],
+     "hex": "#c9bdf0"
+    }
+   ]
+  },
+  {
+   "id": "hair",
+   "name": "髮型",
+   "start": "short",
+   "weak": [
+    "短髮",
+    "短頭髮",
+    "長髮",
+    "長頭髮",
+    "短髮型",
+    "short-hair",
+    "long-hair"
+   ],
+   "parts": [
+    {
+     "id": "none",
+     "name": "沒有頭髮",
+     "words": [
+      "光頭",
+      "沒有頭髮",
+      "沒頭髮",
+      "禿頭",
+      "bald"
+     ]
+    },
+    {
+     "id": "short",
+     "name": "短髮",
+     "words": [
+      "短髮",
+      "短頭髮",
+      "short-hair"
+     ]
+    },
+    {
+     "id": "bob",
+     "name": "鮑伯頭",
+     "words": [
+      "鮑伯頭",
+      "妹妹頭",
+      "學生頭",
+      "bob"
+     ]
+    },
+    {
+     "id": "long",
+     "name": "長直髮",
+     "words": [
+      "長髮",
+      "長直髮",
+      "長頭髮",
+      "long-hair"
+     ]
+    },
+    {
+     "id": "wavy",
+     "name": "大波浪長髮",
+     "words": [
+      "大波浪",
+      "波浪長髮",
+      "波浪捲",
+      "長捲髮",
+      "wavy"
+     ]
+    },
+    {
+     "id": "ponytail",
+     "name": "馬尾",
+     "words": [
+      "馬尾",
+      "ponytail"
+     ]
+    },
+    {
+     "id": "twintails",
+     "name": "雙馬尾",
+     "words": [
+      "雙馬尾",
+      "雙辮子頭",
+      "twintails",
+      "pigtails"
+     ]
+    },
+    {
+     "id": "braid",
+     "name": "側邊辮子",
+     "words": [
+      "辮子",
+      "麻花辮",
+      "braid"
+     ]
+    },
+    {
+     "id": "bun",
+     "name": "丸子頭",
+     "words": [
+      "丸子頭",
+      "包包頭",
+      "髮髻",
+      "bun"
+     ]
+    },
+    {
+     "id": "curly",
+     "name": "蓬蓬捲髮",
+     "words": [
+      "捲髮",
+      "自然捲",
+      "蓬蓬頭",
+      "爆炸頭",
+      "curly",
+      "afro"
+     ]
+    },
+    {
+     "id": "spiky",
+     "name": "刺蝟頭",
+     "words": [
+      "刺蝟頭",
+      "刺刺頭",
+      "豎起來的頭髮",
+      "spiky"
+     ]
+    },
+    {
+     "id": "parted",
+     "name": "旁分短髮",
+     "words": [
+      "旁分",
+      "油頭",
+      "西裝頭",
+      "parted"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hair_color",
+   "name": "髮色",
+   "start": "brown",
+   "colors": "hair",
+   "anchors": [
+    "頭髮",
+    "髮色",
+    "髮",
+    "hair"
+   ],
+   "parts": [
+    {
+     "id": "black",
+     "name": "黑",
+     "say": "黑色",
+     "words": [
+      "黑色",
+      "黑",
+      "black"
+     ],
+     "hex": "#3a3350"
+    },
+    {
+     "id": "brown",
+     "name": "棕",
+     "say": "棕色",
+     "words": [
+      "棕色",
+      "咖啡色",
+      "褐色",
+      "棕",
+      "brown"
+     ],
+     "hex": "#7a4a35"
+    },
+    {
+     "id": "blond",
+     "name": "金",
+     "say": "金色",
+     "words": [
+      "金色",
+      "金",
+      "blond"
+     ],
+     "hex": "#f2c56b"
+    },
+    {
+     "id": "red",
+     "name": "紅",
+     "say": "紅色",
+     "words": [
+      "紅色",
+      "紅",
+      "橘紅色",
+      "red"
+     ],
+     "hex": "#d9583f"
+    },
+    {
+     "id": "grey",
+     "name": "銀灰",
+     "say": "銀灰色",
+     "words": [
+      "銀灰色",
+      "銀色",
+      "灰色",
+      "白色",
+      "銀",
+      "灰",
+      "白",
+      "silver",
+      "grey",
+      "gray",
+      "white"
+     ],
+     "hex": "#b9b6c9"
+    },
+    {
+     "id": "pink",
+     "name": "粉紅",
+     "say": "粉紅色",
+     "words": [
+      "粉紅色",
+      "粉色",
+      "粉紅",
+      "粉",
+      "pink"
+     ],
+     "hex": "#f29bb7"
+    },
+    {
+     "id": "blue",
+     "name": "藍",
+     "say": "藍色",
+     "words": [
+      "藍色",
+      "水藍色",
+      "藍",
+      "blue"
+     ],
+     "hex": "#5b8fd6"
+    },
+    {
+     "id": "green",
+     "name": "綠",
+     "say": "綠色",
+     "words": [
+      "綠色",
+      "綠",
+      "green"
+     ],
+     "hex": "#5fb58a"
+    },
+    {
+     "id": "purple",
+     "name": "紫",
+     "say": "紫色",
+     "words": [
+      "紫色",
+      "紫",
+      "purple"
+     ],
+     "hex": "#8d6cc9"
+    }
+   ]
+  },
+  {
+   "id": "eyes",
+   "name": "眼睛",
+   "start": "round",
+   "parts": [
+    {
+     "id": "round",
+     "name": "圓眼睛",
+     "say": "圓圓的眼睛",
+     "words": [
+      "圓眼睛",
+      "大眼睛",
+      "圓圓的眼睛",
+      "圓眼"
+     ]
+    },
+    {
+     "id": "sparkle",
+     "name": "亮晶晶",
+     "say": "亮晶晶的眼睛",
+     "words": [
+      "亮晶晶",
+      "閃亮",
+      "水汪汪",
+      "閃閃發亮"
+     ]
+    },
+    {
+     "id": "sleepy",
+     "name": "愛睏眼",
+     "say": "愛睏的眼睛",
+     "words": [
+      "愛睏",
+      "想睡",
+      "睡眼",
+      "慵懶",
+      "懶洋洋",
+      "sleepy"
+     ]
+    },
+    {
+     "id": "smiling",
+     "name": "瞇瞇笑眼",
+     "say": "瞇瞇的笑眼",
+     "words": [
+      "笑眼",
+      "瞇瞇眼",
+      "瞇眼",
+      "瞇成一條線",
+      "瞇成線",
+      "瞇起來",
+      "笑瞇瞇",
+      "瞇瞇"
+     ]
+    },
+    {
+     "id": "sharp",
+     "name": "俐落鳳眼",
+     "say": "俐落的鳳眼",
+     "words": [
+      "鳳眼",
+      "丹鳳眼",
+      "銳利",
+      "眼神犀利",
+      "sharp"
+     ]
+    },
+    {
+     "id": "lashes",
+     "name": "長睫毛",
+     "say": "長睫毛的眼睛",
+     "words": [
+      "長睫毛",
+      "睫毛"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mouth",
+   "name": "表情",
+   "start": "smile",
+   "parts": [
+    {
+     "id": "smile",
+     "name": "微笑",
+     "say": "帶著微笑",
+     "words": [
+      "微笑",
+      "愛笑",
+      "笑容",
+      "笑笑",
+      "開心",
+      "高興",
+      "很高興",
+      "溫柔",
+      "友善",
+      "親切",
+      "smile"
+     ]
+    },
+    {
+     "id": "grin",
+     "name": "開懷大笑",
+     "words": [
+      "大笑",
+      "開朗",
+      "燦爛",
+      "開懷",
+      "活潑",
+      "陽光",
+      "grin",
+      "笑到",
+      "笑得"
+     ]
+    },
+    {
+     "id": "calm",
+     "name": "平靜",
+     "say": "表情平靜",
+     "words": [
+      "平靜",
+      "冷靜",
+      "酷",
+      "面無表情",
+      "沉穩",
+      "安靜",
+      "calm",
+      "cool"
+     ]
+    },
+    {
+     "id": "shy",
+     "name": "害羞",
+     "say": "有點害羞",
+     "words": [
+      "害羞",
+      "靦腆",
+      "內向",
+      "shy"
+     ]
+    },
+    {
+     "id": "cheeky",
+     "name": "調皮吐舌",
+     "say": "調皮地吐舌頭",
+     "words": [
+      "調皮",
+      "吐舌",
+      "頑皮",
+      "淘氣",
+      "搗蛋",
+      "cheeky"
+     ]
+    },
+    {
+     "id": "wow",
+     "name": "驚喜",
+     "say": "一臉驚喜",
+     "words": [
+      "驚訝",
+      "驚喜",
+      "好奇",
+      "surprised",
+      "curious"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "marks",
+   "name": "臉上特徵",
+   "many": 2,
+   "parts": [
+    {
+     "id": "freckles",
+     "name": "雀斑",
+     "say": "有雀斑",
+     "words": [
+      "雀斑",
+      "freckles"
+     ]
+    },
+    {
+     "id": "blush",
+     "name": "紅臉頰",
+     "say": "臉頰紅紅的",
+     "words": [
+      "腮紅",
+      "紅臉頰",
+      "臉紅",
+      "臉頰紅紅",
+      "blush"
+     ]
+    },
+    {
+     "id": "mole",
+     "name": "小痣",
+     "say": "眼角有顆小痣",
+     "words": [
+      "淚痣",
+      "痣",
+      "mole"
+     ]
+    },
+    {
+     "id": "bandage",
+     "name": "OK 繃",
+     "say": "鼻樑貼著 OK 繃",
+     "words": [
+      "ok繃",
+      "創可貼",
+      "bandage"
+     ]
+    },
+    {
+     "id": "moustache",
+     "name": "小鬍子",
+     "say": "留著小鬍子",
+     "words": [
+      "小鬍子",
+      "八字鬍",
+      "moustache"
+     ]
+    },
+    {
+     "id": "beard",
+     "name": "大鬍子",
+     "say": "留著大鬍子",
+     "words": [
+      "大鬍子",
+      "落腮鬍",
+      "絡腮鬍",
+      "鬍子",
+      "beard"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "top",
+   "name": "上衣",
+   "start": "tee",
+   "weak": [
+    "上衣"
+   ],
+   "parts": [
+    {
+     "id": "tee",
+     "name": "短袖上衣",
+     "words": [
+      "t恤",
+      "T恤",
+      "短袖",
+      "上衣",
+      "tee",
+      "t-shirt"
+     ]
+    },
+    {
+     "id": "striped",
+     "name": "條紋衫",
+     "words": [
+      "條紋衫",
+      "條紋上衣",
+      "條紋",
+      "海魂衫",
+      "striped"
+     ]
+    },
+    {
+     "id": "shirt",
+     "name": "襯衫",
+     "words": [
+      "襯衫",
+      "白領",
+      "shirt"
+     ]
+    },
+    {
+     "id": "hoodie",
+     "name": "帽T",
+     "words": [
+      "帽t",
+      "帽T",
+      "連帽衣",
+      "hoodie"
+     ]
+    },
+    {
+     "id": "sweater",
+     "name": "毛衣",
+     "words": [
+      "毛衣",
+      "針織衫",
+      "sweater"
+     ]
+    },
+    {
+     "id": "aloha",
+     "name": "花襯衫",
+     "words": [
+      "花襯衫",
+      "夏威夷衫",
+      "夏威夷襯衫",
+      "aloha"
+     ]
+    },
+    {
+     "id": "overalls",
+     "name": "吊帶褲裝",
+     "words": [
+      "吊帶褲",
+      "工裝",
+      "overalls"
+     ]
+    },
+    {
+     "id": "dress",
+     "name": "連身洋裝",
+     "words": [
+      "洋裝",
+      "連身裙",
+      "連衣裙",
+      "dress"
+     ]
+    },
+    {
+     "id": "jacket",
+     "name": "外套",
+     "words": [
+      "外套",
+      "夾克",
+      "風衣",
+      "jacket",
+      "coat"
+     ]
+    },
+    {
+     "id": "raincoat",
+     "name": "雨衣",
+     "words": [
+      "雨衣",
+      "raincoat"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "top_color",
+   "name": "上衣顏色",
+   "start": "mint",
+   "colors": "top",
+   "anchors": [
+    "衣服",
+    "上衣",
+    "衣",
+    "clothes"
+   ],
+   "parts": [
+    {
+     "id": "cream",
+     "name": "米白",
+     "say": "米白色",
+     "words": [
+      "米白色",
+      "白色",
+      "米白",
+      "白",
+      "white",
+      "cream"
+     ],
+     "hex": "#fff4dc"
+    },
+    {
+     "id": "coral",
+     "name": "珊瑚紅",
+     "words": [
+      "珊瑚紅",
+      "橘紅色",
+      "橘色",
+      "橙色",
+      "橘",
+      "orange",
+      "coral"
+     ],
+     "hex": "#ff7d61"
+    },
+    {
+     "id": "red",
+     "name": "莓果紅",
+     "words": [
+      "紅色",
+      "莓果紅",
+      "紅",
+      "red"
+     ],
+     "hex": "#d8505a"
+    },
+    {
+     "id": "gold",
+     "name": "金黃",
+     "say": "金黃色",
+     "words": [
+      "黃色",
+      "金黃色",
+      "金色",
+      "黃",
+      "yellow",
+      "gold"
+     ],
+     "hex": "#ffc862"
+    },
+    {
+     "id": "mint",
+     "name": "薄荷綠",
+     "words": [
+      "薄荷綠",
+      "青色",
+      "湖水綠",
+      "mint",
+      "teal"
+     ],
+     "hex": "#6fd9c8"
+    },
+    {
+     "id": "green",
+     "name": "葉子綠",
+     "words": [
+      "綠色",
+      "葉子綠",
+      "綠",
+      "green"
+     ],
+     "hex": "#4fae7c"
+    },
+    {
+     "id": "sky",
+     "name": "天空藍",
+     "words": [
+      "天空藍",
+      "水藍色",
+      "淺藍色",
+      "藍色",
+      "藍",
+      "blue"
+     ],
+     "hex": "#7aa7e8"
+    },
+    {
+     "id": "navy",
+     "name": "深海藍",
+     "words": [
+      "深藍色",
+      "海軍藍",
+      "深海藍",
+      "navy"
+     ],
+     "hex": "#40548f"
+    },
+    {
+     "id": "lilac",
+     "name": "淡紫",
+     "say": "淡紫色",
+     "words": [
+      "淡紫色",
+      "薰衣草",
+      "lilac"
+     ],
+     "hex": "#b9a7e8"
+    },
+    {
+     "id": "plum",
+     "name": "梅子紫",
+     "words": [
+      "梅子紫",
+      "深紫色",
+      "深紫",
+      "紫色",
+      "紫",
+      "purple",
+      "plum"
+     ],
+     "hex": "#75469a"
+    },
+    {
+     "id": "pink",
+     "name": "櫻花粉",
+     "words": [
+      "粉紅色",
+      "櫻花粉",
+      "粉色",
+      "粉紅",
+      "粉",
+      "pink"
+     ],
+     "hex": "#f29bb7"
+    },
+    {
+     "id": "cocoa",
+     "name": "可可棕",
+     "words": [
+      "咖啡色",
+      "棕色",
+      "褐色",
+      "棕",
+      "brown"
+     ],
+     "hex": "#8a5a4a"
+    },
+    {
+     "id": "ink",
+     "name": "墨黑",
+     "say": "墨黑色",
+     "words": [
+      "黑色",
+      "墨黑",
+      "黑",
+      "black"
+     ],
+     "hex": "#3b335c"
+    }
+   ]
+  },
+  {
+   "id": "bottom",
+   "name": "下身",
+   "start": "shorts",
+   "weak": [
+    "褲子",
+    "pants"
+   ],
+   "parts": [
+    {
+     "id": "shorts",
+     "name": "短褲",
+     "words": [
+      "短褲",
+      "shorts"
+     ]
+    },
+    {
+     "id": "trousers",
+     "name": "長褲",
+     "words": [
+      "長褲",
+      "褲子",
+      "牛仔褲",
+      "trousers",
+      "pants",
+      "jeans"
+     ]
+    },
+    {
+     "id": "skirt",
+     "name": "裙子",
+     "words": [
+      "裙子",
+      "短裙",
+      "長裙",
+      "百褶裙",
+      "skirt"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bottom_color",
+   "name": "下身顏色",
+   "start": "navy",
+   "colors": "bottom",
+   "anchors": [
+    "褲子",
+    "褲",
+    "裙",
+    "pants"
+   ],
+   "parts": [
+    {
+     "id": "cream",
+     "name": "米白",
+     "say": "米白色",
+     "words": [
+      "米白色",
+      "白色",
+      "米白",
+      "白",
+      "white",
+      "cream"
+     ],
+     "hex": "#fff4dc"
+    },
+    {
+     "id": "coral",
+     "name": "珊瑚紅",
+     "words": [
+      "珊瑚紅",
+      "橘紅色",
+      "橘色",
+      "橙色",
+      "橘",
+      "orange",
+      "coral"
+     ],
+     "hex": "#ff7d61"
+    },
+    {
+     "id": "red",
+     "name": "莓果紅",
+     "words": [
+      "紅色",
+      "莓果紅",
+      "紅",
+      "red"
+     ],
+     "hex": "#d8505a"
+    },
+    {
+     "id": "gold",
+     "name": "金黃",
+     "say": "金黃色",
+     "words": [
+      "黃色",
+      "金黃色",
+      "金色",
+      "黃",
+      "yellow",
+      "gold"
+     ],
+     "hex": "#ffc862"
+    },
+    {
+     "id": "mint",
+     "name": "薄荷綠",
+     "words": [
+      "薄荷綠",
+      "青色",
+      "湖水綠",
+      "mint",
+      "teal"
+     ],
+     "hex": "#6fd9c8"
+    },
+    {
+     "id": "green",
+     "name": "葉子綠",
+     "words": [
+      "綠色",
+      "葉子綠",
+      "綠",
+      "green"
+     ],
+     "hex": "#4fae7c"
+    },
+    {
+     "id": "sky",
+     "name": "天空藍",
+     "words": [
+      "天空藍",
+      "水藍色",
+      "淺藍色",
+      "藍色",
+      "藍",
+      "blue"
+     ],
+     "hex": "#7aa7e8"
+    },
+    {
+     "id": "navy",
+     "name": "深海藍",
+     "words": [
+      "深藍色",
+      "海軍藍",
+      "深海藍",
+      "navy"
+     ],
+     "hex": "#40548f"
+    },
+    {
+     "id": "lilac",
+     "name": "淡紫",
+     "say": "淡紫色",
+     "words": [
+      "淡紫色",
+      "薰衣草",
+      "lilac"
+     ],
+     "hex": "#b9a7e8"
+    },
+    {
+     "id": "plum",
+     "name": "梅子紫",
+     "words": [
+      "梅子紫",
+      "深紫色",
+      "深紫",
+      "紫色",
+      "紫",
+      "purple",
+      "plum"
+     ],
+     "hex": "#75469a"
+    },
+    {
+     "id": "pink",
+     "name": "櫻花粉",
+     "words": [
+      "粉紅色",
+      "櫻花粉",
+      "粉色",
+      "粉紅",
+      "粉",
+      "pink"
+     ],
+     "hex": "#f29bb7"
+    },
+    {
+     "id": "cocoa",
+     "name": "可可棕",
+     "words": [
+      "咖啡色",
+      "棕色",
+      "褐色",
+      "棕",
+      "brown"
+     ],
+     "hex": "#8a5a4a"
+    },
+    {
+     "id": "ink",
+     "name": "墨黑",
+     "say": "墨黑色",
+     "words": [
+      "黑色",
+      "墨黑",
+      "黑",
+      "black"
+     ],
+     "hex": "#3b335c"
+    }
+   ]
+  },
+  {
+   "id": "shoes",
+   "name": "鞋子",
+   "start": "sneakers",
+   "parts": [
+    {
+     "id": "sneakers",
+     "name": "球鞋",
+     "words": [
+      "球鞋",
+      "運動鞋",
+      "布鞋",
+      "sneakers"
+     ]
+    },
+    {
+     "id": "sandals",
+     "name": "涼鞋",
+     "words": [
+      "涼鞋",
+      "拖鞋",
+      "夾腳拖",
+      "sandals"
+     ]
+    },
+    {
+     "id": "boots",
+     "name": "靴子",
+     "words": [
+      "靴子",
+      "長靴",
+      "boots"
+     ]
+    },
+    {
+     "id": "white",
+     "name": "白球鞋",
+     "words": [
+      "白球鞋",
+      "白鞋",
+      "小白鞋"
+     ]
+    },
+    {
+     "id": "yellow",
+     "name": "黃色帆布鞋",
+     "words": [
+      "帆布鞋",
+      "黃鞋"
+     ]
+    },
+    {
+     "id": "rainboots",
+     "name": "藍色雨鞋",
+     "words": [
+      "雨鞋",
+      "rainboots"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hat",
+   "name": "頭上",
+   "start": "none",
+   "weak": [
+    "帽子",
+    "hat"
+   ],
+   "parts": [
+    {
+     "id": "none",
+     "name": "沒有",
+     "say": "",
+     "words": []
+    },
+    {
+     "id": "beanie",
+     "name": "毛線帽",
+     "say": "戴著毛線帽",
+     "words": [
+      "毛線帽",
+      "毛帽",
+      "beanie",
+      "帽子",
+      "hat"
+     ]
+    },
+    {
+     "id": "beret",
+     "name": "貝雷帽",
+     "say": "戴著貝雷帽",
+     "words": [
+      "貝雷帽",
+      "畫家帽",
+      "beret"
+     ]
+    },
+    {
+     "id": "flower",
+     "name": "大紅花",
+     "say": "頭上別著一朵花",
+     "words": [
+      "頭上戴花",
+      "花朵髮飾",
+      "扶桑花",
+      "別著花",
+      "戴花",
+      "flower"
+     ]
+    },
+    {
+     "id": "ribbon",
+     "name": "蝴蝶結",
+     "say": "頭上綁著蝴蝶結",
+     "words": [
+      "蝴蝶結",
+      "緞帶",
+      "髮帶",
+      "ribbon",
+      "bow"
+     ]
+    },
+    {
+     "id": "leaf",
+     "name": "小葉子",
+     "say": "頭頂長著小葉子",
+     "words": [
+      "小葉子",
+      "葉子",
+      "嫩芽",
+      "leaf",
+      "sprout"
+     ]
+    },
+    {
+     "id": "star",
+     "name": "星星髮夾",
+     "say": "別著星星髮夾",
+     "words": [
+      "星星髮夾",
+      "髮夾",
+      "星星",
+      "star"
+     ]
+    },
+    {
+     "id": "fisher",
+     "name": "漁夫帽",
+     "say": "戴著插了浮標的漁夫帽",
+     "words": [],
+     "given": true
+    },
+    {
+     "id": "shell",
+     "name": "貝殼髮夾",
+     "say": "夾著粉紅貝殼髮夾",
+     "words": [],
+     "given": true
+    },
+    {
+     "id": "pineapple",
+     "name": "鳳梨帽",
+     "say": "戴著鳳梨帽",
+     "words": [],
+     "given": true
+    },
+    {
+     "id": "sailor",
+     "name": "水手帽",
+     "say": "戴著水手帽",
+     "words": [],
+     "given": true
+    },
+    {
+     "id": "crab",
+     "name": "螃蟹帽",
+     "say": "戴著螃蟹帽",
+     "words": [],
+     "given": true
+    },
+    {
+     "id": "clover",
+     "name": "四葉草帽",
+     "say": "戴著四葉草帽",
+     "words": [],
+     "given": true
+    }
+   ]
+  },
+  {
+   "id": "glasses",
+   "name": "眼鏡",
+   "start": "none",
+   "weak": [
+    "眼鏡",
+    "glasses"
+   ],
+   "parts": [
+    {
+     "id": "none",
+     "name": "沒有",
+     "say": "",
+     "words": []
+    },
+    {
+     "id": "round",
+     "name": "圓框眼鏡",
+     "say": "戴著圓框眼鏡",
+     "words": [
+      "圓框眼鏡",
+      "圓眼鏡",
+      "眼鏡",
+      "glasses"
+     ]
+    },
+    {
+     "id": "square",
+     "name": "方框眼鏡",
+     "say": "戴著方框眼鏡",
+     "words": [
+      "方框眼鏡",
+      "粗框眼鏡",
+      "黑框眼鏡"
+     ]
+    },
+    {
+     "id": "sun",
+     "name": "太陽眼鏡",
+     "say": "戴著太陽眼鏡",
+     "words": [
+      "太陽眼鏡",
+      "墨鏡",
+      "sunglasses"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "neck",
+   "name": "脖子",
+   "start": "none",
+   "parts": [
+    {
+     "id": "none",
+     "name": "沒有",
+     "say": "",
+     "words": []
+    },
+    {
+     "id": "scarf",
+     "name": "圍巾",
+     "say": "圍著圍巾",
+     "words": [
+      "圍巾",
+      "scarf"
+     ]
+    },
+    {
+     "id": "lei",
+     "name": "花環",
+     "say": "掛著花環",
+     "words": [
+      "花環",
+      "花圈",
+      "lei"
+     ]
+    },
+    {
+     "id": "bowtie",
+     "name": "領結",
+     "say": "打著領結",
+     "words": [
+      "領結",
+      "bowtie"
+     ]
+    },
+    {
+     "id": "shell",
+     "name": "貝殼項鍊",
+     "say": "戴著貝殼項鍊",
+     "words": [
+      "貝殼項鍊",
+      "項鍊",
+      "necklace"
+     ]
+    },
+    {
+     "id": "camera",
+     "name": "相機",
+     "say": "胸前掛著一台相機",
+     "words": [],
+     "given": true
+    }
+   ]
+  },
+  {
+   "id": "back",
+   "name": "背後",
+   "start": "none",
+   "parts": [
+    {
+     "id": "none",
+     "name": "沒有",
+     "say": "",
+     "words": []
+    },
+    {
+     "id": "backpack",
+     "name": "小背包",
+     "say": "背著小背包",
+     "words": [
+      "背包",
+      "後背包",
+      "書包",
+      "backpack"
+     ]
+    },
+    {
+     "id": "cape",
+     "name": "披風",
+     "say": "披著披風",
+     "words": [
+      "披風",
+      "斗篷",
+      "cape"
+     ]
+    },
+    {
+     "id": "wings",
+     "name": "小翅膀",
+     "say": "背後有一對小翅膀",
+     "words": [
+      "翅膀",
+      "wings"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hand",
+   "name": "手上",
+   "start": "none",
+   "parts": [
+    {
+     "id": "none",
+     "name": "沒有",
+     "say": "",
+     "words": []
+    },
+    {
+     "id": "balloon",
+     "name": "氣球",
+     "say": "拿著氣球",
+     "words": [
+      "氣球",
+      "balloon"
+     ]
+    },
+    {
+     "id": "book",
+     "name": "書",
+     "say": "拿著一本書",
+     "words": [
+      "拿著書",
+      "帶著書",
+      "看書",
+      "書本",
+      "book"
+     ]
+    },
+    {
+     "id": "flag",
+     "name": "小旗子",
+     "say": "拿著小旗子",
+     "words": [
+      "旗子",
+      "小旗子",
+      "flag"
+     ]
+    },
+    {
+     "id": "net",
+     "name": "捕蟲網",
+     "say": "拿著捕蟲網",
+     "words": [
+      "捕蟲網",
+      "網子",
+      "net"
+     ]
+    },
+    {
+     "id": "notepad",
+     "name": "採訪筆記本",
+     "say": "拿著採訪筆記本",
+     "words": [],
+     "given": true
+    }
+   ]
+  },
+  {
+   "id": "ear",
+   "name": "耳後",
+   "start": "none",
+   "given": true,
+   "parts": [
+    {
+     "id": "none",
+     "name": "沒有",
+     "say": "",
+     "words": []
+    },
+    {
+     "id": "redpen",
+     "name": "紅筆",
+     "say": "耳後夾著一枝紅筆",
+     "words": []
+    }
+   ]
+  },
+  {
+   "id": "outfit",
+   "name": "整套服裝",
+   "start": "none",
+   "given": true,
+   "parts": [
+    {
+     "id": "none",
+     "name": "沒有",
+     "say": "",
+     "words": []
+    }
+   ]
+  }
+ ]
+}

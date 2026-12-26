@@ -1,0 +1,40 @@
+[Unit]
+Description=ParkCraft AI staff: %i
+After=network-online.target octopark.service
+Wants=network-online.target
+
+[Service]
+User=octopark-%i
+Group=octopark-%i
+ExecStart=/usr/bin/python3 /opt/octopark/current/staff/work.py %i
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=20
+StateDirectory=octopark-staff/%i
+StateDirectoryMode=0700
+UMask=0077
+# Only systemd reads these files. Each member gets its own two.
+LoadCredential=park:/etc/octopark/staff/%i.token
+LoadCredential=claude:/etc/octopark/staff/claude.token
+# A member reads what strangers wrote, so it can change nothing on this machine.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+InaccessiblePaths=-/opt/octopark/data -/var/backups/octopark
+MemoryMax=600M
+CPUQuota=100%
+
+[Install]
+WantedBy=multi-user.target

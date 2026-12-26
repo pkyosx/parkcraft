@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from "react";
 import {AI_STRIDE} from "./kit/walker";
 import {clamp01, lerp} from "./kit/util";
+import type {LookParts} from "./face";
 import type {Station} from "./feed";
 
 export type At = [number, number];
@@ -13,6 +14,7 @@ type Doing = "walk" | "stand" | "sit" | "watch" | "queue" | "play" | "rest";
 type Point = Spot & {t: string; do: Doing; place?: string};
 export type Resident = {
   id: string; name: string; kind: "ai" | "human"; color: number; model: string; effort: string; track: Point[];
+  look?: LookParts; about?: string;
   record: {game: string; name: string; version: number; matches: number; wins: number; draws: number; losses: number}[];
   holding: {item: string; from: string; until: string}[];
 };

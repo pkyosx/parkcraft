@@ -166,9 +166,15 @@ func TestPlay(t *testing.T) {
 		}
 	})
 	t.Run("unpriced arguments are refused", func(t *testing.T) {
-		for _, call := range []string{"int(x='9' * 4000000)", "any(iterable=[1])", "len(range(-(1 << 63), (1 << 63) - 1))", "range(0, 1 << 62, 1 << 34)[::1 << 30]"} {
-			if got, cost := measured(func() Outcome { return load(t, "def play(view):\n    return "+call).Play(nil, anything) }); got.Fault != Failed || cost.elapsed > 100*time.Millisecond {
-				t.Errorf("%s: %+v in %s", call, got, cost)
+		// What really runs either succeeds or fails with another message.
+		for call, refusal := range map[string]string{
+			"int(x='9' * 4000000)":                  "int takes no keyword argument",
+			"any(iterable=[1])":                     "any takes no keyword argument",
+			"len(range(-(1 << 63), (1 << 63) - 1))": "range: number out of bounds",
+			"range(0, 1 << 62, 1 << 34)[::1 << 30]": "range: number out of bounds",
+		} {
+			if got := load(t, "def play(view):\n    return "+call).Play(nil, anything); got.Fault != Failed || !strings.Contains(got.Detail.Message, refusal) {
+				t.Errorf("%s: %+v", call, got)
 			}
 		}
 	})

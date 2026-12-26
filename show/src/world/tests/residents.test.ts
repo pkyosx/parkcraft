@@ -23,4 +23,10 @@ describe("poseAt", () => {
   it("is part of the way there during a walk", () => assert.equal(poseAt(walker, 4000)!.to!.gone, 0.4));
   it("stands at the goal afterwards", () => assert.deepEqual(poseAt(walker, 11000), {cell: "plaza", at: [1, 1], do: "stand"}));
   it("rests while asleep", () => assert.equal(poseAt({...walker, asleep: true}, 11000)!.do, "rest"));
+  it("is inside once it has come to the cell of the room, and stands there again after leaving it", () => {
+    const watcher = {...walker, room: "monitor"};
+    assert.deepEqual([4000, 11000].map((now) => poseAt(watcher, now)!.do), ["walk", "inside"]);
+    assert.deepEqual(poseAt(watcher, 11000), {cell: "plaza", at: [1, 1], do: "inside"});
+    assert.equal(poseAt({...watcher, room: undefined}, 11000)!.do, "stand");
+  });
 });

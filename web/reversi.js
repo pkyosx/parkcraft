@@ -22,6 +22,7 @@
         const cell = document.createElement("div");
         cell.className = "cell";
         const name = {B: "黑棋", W: "白棋"}[side] ?? "空格";
+        cell.setAttribute("role", "img");
         cell.setAttribute("aria-label", `${square({x: x+1, y: y+1})} ${name}${placed ? "，剛落子" : flipped ? "，剛翻面" : ""}`);
         if (side !== ".") {
           const disc = document.createElement("span");

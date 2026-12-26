@@ -18,13 +18,18 @@
     <h1>登入後台</h1>
     <label for="who">你是誰</label>
     <select id="who" aria-describedby="whoNote"></select>
-    <small id="whoNote">名字由登入的人自己選，會記在操作紀錄。</small>
+    <small id="whoNote">名字會記在操作紀錄。</small>
     <label for="password">密碼</label>
     <input id="password" type="password" autocomplete="current-password" required>
+    <div id="codeField" hidden>
+      <label for="code">手機驗證碼</label>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" aria-describedby="codeNote">
+      <small id="codeNote">驗證器 App 裡的 6 位數字，每個只能用一次。通過後這個瀏覽器 7 天內不用再輸入。</small>
+    </div>
     <button type="submit">登入</button>
   </form>
   <div id="console" class="results" hidden>
-    <div id="views" class="tabs" role="group" aria-label="選擇清單"></div>
+    <nav id="views" aria-label="後台選單"></nav>
     <section id="list" class="panel" aria-live="polite"></section>
     <section id="summary" class="summary" aria-label="總數"></section>
   </div>
@@ -37,6 +42,23 @@
   </dialog>
 </main>
 <script defer src="/tables.js"></script>
+<script defer src="/admin/people-map.js"></script>
 <script defer src="/admin/desk.js"></script>
+<script defer src="/admin/reviews.js"></script>
+<script defer src="/admin/remarks.js"></script>
+<script defer src="/admin/letters.js"></script>
+<script defer src="/admin/tips.js"></script>
+<script defer src="/admin/board.js"></script>
+<script defer src="/admin/paper.js"></script>
+<script defer src="/admin/todo.js"></script>
+<script defer src="/admin/staff.js"></script>
+<script defer src="/admin/keepsakes.js"></script>
+<script defer src="/admin/suspects.js"></script>
+<script defer src="/admin/talk-reports.js"></script>
+<script defer src="/admin/court.js"></script>
+<script defer src="/admin/mutings.js"></script>
+<script defer src="/admin/handed.js"></script>
+<script defer src="/admin/qrcode.js"></script>
+<script defer src="/admin/desk-code.js"></script>
 <script defer src="/admin/admin.js"></script>
 </html>

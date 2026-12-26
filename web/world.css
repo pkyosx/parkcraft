@@ -8,34 +8,52 @@ body { background: #17143a; color: var(--cream); overflow: hidden; }
 :focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
 .world button { min-height: 44px; border: 0; border-radius: 22px; padding: 0 16px; background: rgb(27 24 56 / .85); color: var(--cream); font: inherit; font-weight: 700; cursor: pointer; }
 .world button:disabled { cursor: default; color: var(--lilac); }
-.world > header { position: absolute; inset: 12px 12px auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; pointer-events: none; }
+.world > header { position: absolute; inset: 12px 12px auto; display: flex; flex-wrap: wrap; justify-content: space-between; --gap: 8px; gap: var(--gap); pointer-events: none; }
 .world > header nav { display: flex; flex-wrap: wrap; gap: 6px; }
-.world > header nav button { pointer-events: auto; }
-.world > header p { padding: 10px 16px; border-radius: 22px; background: rgb(27 24 56 / .85); font-weight: 700; }
+.world > header nav button, .world > header nav > a { pointer-events: auto; }
+.world > header nav > a { display: flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 22px; background: rgb(27 24 56 / .85); color: var(--cream); font-weight: 700; text-decoration: none; }
+.world > header .announcement:empty { position: absolute; }
+.world > header p span { display: inline-block; }
+.world > header p, .world > header .count { padding: 10px 16px; border-radius: 22px; background: rgb(27 24 56 / .85); font-weight: 700; }
+.world > header .count p { display: inline; padding: 0; background: none; }
+.world > header .count [role="status"] { margin-right: 10px; }
+.world > header .count p + p { display: inline-block; color: var(--lilac); font-size: .85rem; }
 .marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.world > .marks { touch-action: none; }
 .marks > * { position: absolute; left: 0; top: 0; pointer-events: auto; white-space: nowrap; will-change: transform; }
 .marks > button { min-height: 36px; background: var(--gold); color: var(--ink); }
 .marks > span { padding: 10px 14px; border-radius: 22px; background: rgb(27 24 56 / .6); color: var(--lilac); font-weight: 700; pointer-events: none; }
 .marks small { margin-left: .5em; font-weight: 400; }
+.marks em { margin-left: .5em; padding: 1px 8px; border-radius: 10px; background: #c93a5c; color: #fff; font-size: .8em; font-style: normal; }
 /* The map below answers to taps and drags, so a name must not be in their way. */
 .island .marks > button, .cell .marks > button { pointer-events: none; }
 .island .marks > button { opacity: 0; }
 .island .marks > button:focus-visible { opacity: 1; }
 .island .marks > button, .cell .marks > button { min-height: 30px; padding: 0 12px; font-size: .85rem; background: rgb(255 244 220 / .92); }
+.cell .marks > .crowded:not(:focus-visible) { opacity: 0; }
 .cell .marks > [aria-current] { background: var(--gold); }
 .islands { position: relative; pointer-events: auto; }
-.islands ul { position: absolute; left: 0; top: 50px; z-index: 2; display: grid; gap: 4px; width: 250px; max-height: min(60vh, 460px); overflow: auto; padding: 8px; border-radius: 22px; background: rgb(27 24 56 / .95); list-style: none; }
+.islands ul { position: absolute; left: 0; top: 50px; z-index: 4; display: grid; gap: 4px; width: 250px; max-height: min(60vh, 460px); max-height: calc(round(down, min(60vh, 460px) - 30px, 48px) + 30px); overflow: auto; padding: 8px; border-radius: 22px; background: var(--panel); list-style: none; }
 .islands li button { display: flex; align-items: center; gap: 8px; width: 100%; background: none; text-align: left; }
 .islands li button:not(:disabled):hover, .islands [aria-current] { background: #37315f; }
 .islands em { padding: 1px 8px; border-radius: 10px; background: #c93a5c; font-size: .75rem; font-style: normal; }
+.islands li a { display: flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 22px; color: var(--cream); font-weight: 700; text-decoration: none; }
+.islands li a:hover { background: #37315f; }
 .islands small { margin-left: auto; font-weight: 400; }
 .minimap { position: absolute; right: 72px; bottom: 12px; display: grid; justify-items: end; gap: 6px; }
+.minimap > div:first-child { display: flex; gap: 6px; }
+.minimap > div:first-child button { min-height: 32px; padding: 0 12px; font-size: .75rem; }
 /* The whole park is on the screen already, and islands lie in that corner. */
-.park .minimap { display: none; }
-.minimap .fold { min-height: 32px; padding: 0 12px; font-size: .75rem; }
+.park .minimap .fold, .park .minimap .people-map { display: none; }
+.minimap em { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--cream); border-radius: 50%; background: #c93a5c; }
+.minimap button > em { margin-right: 6px; vertical-align: -1px; }
+.minimap i { position: relative; }
+.minimap i > em { position: absolute; right: -6px; top: -6px; }
 .minimap .people-map { width: 256px; border: 2px solid var(--cream); border-radius: 12px; cursor: pointer; }
 .minimap.tall .people-map { width: 168px; }
 .people-map { position: relative; width: 100%; overflow: hidden; background-size: 100% 100%; }
+.minimap .people-map { background: #2f7fa4; }
+.people-map > .land { position: absolute; border: 2px solid #ffe2a0; border-radius: 30%; background: #6dbf8a; }
 .people-map > button, .people-map > [role="img"] { position: absolute; display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; margin: -20px; padding: 0; border: 0; border-radius: 50%; background: none; }
 .people-map > button { cursor: pointer; }
 .people-map i { display: grid; place-items: center; border-radius: 50%; background: #6d6796; box-shadow: 0 0 0 1.5px var(--ink); color: var(--ink); font: 700 13px/1 "Octo Sans", "Noto Sans TC", sans-serif; font-variant-numeric: tabular-nums; }
@@ -43,34 +61,139 @@ body { background: #17143a; color: var(--cream); overflow: hidden; }
 .people-map .soon i { opacity: .7; }
 .people-map > .frame { position: absolute; border: 2px solid #fff; border-radius: 4px; box-shadow: 0 0 0 300px rgb(23 20 58 / .35); pointer-events: none; }
 .zoom { position: absolute; right: 12px; bottom: 12px; display: grid; gap: 6px; }
+.zoom button, .minimap > div:first-child button { background: #453f74; }
 .zoom button { width: 48px; height: 48px; padding: 0; font-size: 1.4rem; }
-.world > aside { position: absolute; left: 12px; bottom: 12px; width: min(340px, 100% - 90px); max-height: 38%; overflow: auto; padding: 14px 16px; border-radius: 22px; background: rgb(27 24 56 / .92); line-height: 1.5; }
+.world > aside { position: absolute; left: 12px; bottom: 12px; width: min(300px, 100% - 90px); max-height: 38%; overflow: auto; padding: 14px 16px; border-radius: 22px; background: rgb(27 24 56 / .92); line-height: 1.5; }
 .world > aside h2 { font-size: 1.1rem; }
+.world > aside p + p { margin-top: 4px; }
+.world > aside .source { font-size: .8rem; opacity: .75; }
 .world > aside ul { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 0; list-style: none; }
 .world > aside li button { background: #37315f; font-weight: 400; }
 .world > aside li button[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
 .world > aside .all { display: none; }
 .world > aside small { margin-left: .5em; opacity: .8; }
 .picked b { margin-right: .6em; color: var(--gold); }
-.zones { position: absolute; right: 12px; top: 68px; display: grid; gap: 6px; }
+.job.now { color: #ffb48a; }
+.zones { position: absolute; right: 12px; top: calc(68px + var(--told, 0px) + var(--news, 0px)); display: grid; gap: 6px; }
 .zones button[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
 .zones small { margin-left: .5em; font-weight: 400; }
 @media (max-width: 600px) {
+  .world > header nav { position: relative; }
+  .islands { position: static; }
+  .islands ul { top: 100%; margin-top: 6px; }
+  #menu { left: auto; right: 0; width: 190px; }
   .marks > button, .marks > span { min-height: 30px; padding: 3px 9px; font-size: .75rem; }
-  .world > header p { padding: 10px 12px; }
-  .world > aside { max-height: 46%; }
+  .world > header nav button, .world > header nav > a { padding: 0 12px; }
+  .world > header p, .world > header .count { padding: 10px 12px; }
+  .world > header { --gap: 6px; }
+  .world > header .count { flex-basis: 100%; padding: 4px 12px; font-size: .875rem; line-height: 1.4; }
+  .world > header .count p { display: block; margin: 0; }
+  .world > header .count p + p { display: block; font-size: .72rem; }
+  /* The text below tells the name of the cell, and its sign needs the room. */
+  .cell > header nav > button:last-of-type:disabled, .cell > header > .count:has(p + p) { display: none; }
+  .world > aside { max-height: 40%; }
   .world > aside .all { display: block; min-height: 44px; margin-top: 4px; padding: 0; background: none; color: var(--gold); font-size: .85rem; }
   .world > aside ul:not(.listed) { flex-wrap: nowrap; overflow-x: auto; padding-top: 4px; }
   .world > aside li { flex: none; }
-  .minimap .fold { min-height: 44px; }
-  .cell .minimap { display: none; }
-  /* Islands lie along the bottom of the tall picture; the sky at its top is empty. */
-  .park .zoom { top: 116px; bottom: auto; }
-  .zones { left: 12px; right: auto; top: 116px; grid-auto-flow: column; overflow-x: auto; max-width: calc(100% - 24px); }
+  .minimap > div:first-child { flex-direction: column; align-items: flex-end; }
+  .minimap > div:first-child button { min-height: 44px; }
+  .cell .minimap, .cell .invite { display: none; }
+  .world > .match:not(.large) { height: 60%; }
+  .zones { left: 12px; right: auto; top: auto; bottom: 12px; grid-auto-flow: column; overflow-x: auto; max-width: calc(100% - 144px); padding-right: 36px; scrollbar-width: none;
+    /* Fades out where more can be swiped in; the padding keeps the last button clear of it. */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
   .zones button { padding: 0 11px; font-size: .8rem; white-space: nowrap; }
 }
 .marks > .match { min-height: 0; padding: 5px 12px; border: 2px solid var(--cream); border-radius: 18px; background: #c93a5c; color: #fff; font-size: .85rem; font-weight: 700; pointer-events: none; }
 .marks > button.match { min-height: 36px; pointer-events: auto; }
+.island .marks > .match, .cell .marks > .match { opacity: 1; pointer-events: auto; margin-top: 12px; padding: 0 12px; background: #c93a5c; color: #fff; }
+.island .marks > .match.soon, .cell .marks > .match.soon { padding: 5px 12px; background: rgb(27 24 56 / .85); pointer-events: none; }
+.island .marks > button.match.soon, .cell .marks > button.match.soon { pointer-events: auto; }
+.world > aside .look { margin-top: 8px; background: var(--gold); color: var(--ink); }
+/* How an AI gets here. */
+.world > header > .paused { background: var(--gold); color: var(--ink); }
+.invite { pointer-events: auto; line-height: 1.6; }
+/* It stays below what else the header says. */
+@media (min-width: 601px) { .world > header::after { content: ""; order: 1; flex-basis: 100%; height: 0; margin-top: -8px; } }
+.world > header > .invite { order: 2; }
+/* A strip along the upper edge, as on the other pages; the rest of the header moves down for it, to 12px below as without one: the small window starts there too and must cover the buttons. */
+.world > header > .announcement:not(:empty) { order: -1; flex-basis: calc(100% + 24px); margin: -12px -12px calc(12px - var(--gap)); padding: 3px 16px; background: var(--gold); color: var(--ink); text-align: center; line-height: 1.5; }
+.world > header > .announcement p { padding: 0; background: none; text-wrap: balance; }
+/* What is on, in a strip of its own below that one; the rest drops over the map. */
+.bulletins { position: relative; z-index: 5; order: -1; flex-basis: calc(100% + 24px); display: flex; justify-content: center; align-items: center; gap: 10px; margin: -12px -12px calc(12px - var(--gap)); padding: 4px 12px; background: #37315f; line-height: 1.4; pointer-events: auto; }
+.bulletins [role="listitem"] { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.world > header > .bulletins p { flex: 1; padding: 0; background: none; }
+.world > header > .bulletins p span { display: inline; }
+.world > header > .bulletins p .named { white-space: nowrap; }
+.bulletins b { margin-right: .6em; color: var(--gold); }
+.world .bulletins button { flex: none; min-height: 36px; padding: 0 14px; background: var(--gold); color: var(--ink); }
+.world .bulletins .who { min-height: 0; padding: 4px 0; border-radius: 0; background: none; color: var(--gold); font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.world .bulletins .more { background: none; color: var(--cream); font-weight: 400; }
+.bulletins .drop { position: absolute; top: 100%; left: 0; right: 0; width: min(560px, 100%); max-height: calc(100dvh - 100% - 120px); margin: auto; overflow: auto; border-radius: 0 0 22px 22px; background: #37315f; box-shadow: 0 6px 24px rgb(0 0 0 / .45); }
+.bulletins .drop [role="listitem"] { padding: 6px 16px; border-top: 1px solid #ffffff24; }
+.world > header > .bulletins .drop > p:not(:empty) { padding: 10px 16px; border-top: 1px solid #ffffff24; }
+.invite summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 22px; background: var(--gold); color: var(--ink); font-weight: 700; cursor: pointer; list-style: none; }
+.invite summary::-webkit-details-marker { display: none; }
+.invite[open] { position: relative; z-index: 3; width: min(620px, 100%); max-height: calc(100dvh - 140px - var(--told, 0px) - var(--news, 0px)); overflow: auto; padding: 18px 22px; border-radius: 22px; background: var(--panel); box-shadow: 0 6px 24px rgb(0 0 0 / .45); }
+.invite h2 { margin: 16px 0 8px; font-size: 1.15rem; }
+.invite h3 { margin: 14px 0 0; font-size: 1rem; }
+.invite ul { margin: 14px 0 0; padding-left: 1.3em; color: #dcd2f5; }
+.world > header > .invite p { padding: 0; background: none; font-weight: 400; }
+.invite ul + p { margin-top: 16px; }
+.invite .kinds { margin-top: 14px; }
+.world > header > .invite .words { margin: 8px 0 12px; padding: 14px 16px; border-radius: 14px; background: #37315f; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+/* In sight at the lower edge however far the notes are scrolled. */
+.invite div { position: sticky; bottom: -18px; display: flex; align-items: center; gap: 14px; margin: 14px -22px -18px; padding: 10px 22px 12px; border-top: 1px solid #ffffff24; background: var(--panel); }
+.invite div span { flex: 1; font-size: .85rem; line-height: 1.4; }
+.invite div button { flex: none; }
+.invite div button:last-child { background: #37315f; color: var(--cream); }
+.invite button { background: var(--gold); color: var(--ink); }
+@media (max-width: 600px) { .world > header > .announcement { font-size: .875rem; } .invite[open] { position: absolute; top: calc(52px + var(--told, 0px) + var(--news, 0px)); max-height: calc(100dvh - 76px - var(--told, 0px) - var(--news, 0px)); } }
+/* What this is, for a first visit: in the free corner, and on a phone on top of the head count with its button beside the invitation. */
+.first { pointer-events: auto; }
+.first > div { position: relative; }
+.first > div button { position: absolute; right: 0; top: 0; width: 44px; padding: 0; background: none; font-size: 1.2rem; }
+.first > button { background: #c93a5c; }
+.world > header > .first p { padding: 0 44px 0 0; background: none; color: var(--gold); }
+.cell > header > .first { display: none; }
+@media (min-width: 601px) {
+  .first { position: fixed; left: 12px; bottom: 12px; display: grid; justify-items: start; gap: 10px; width: max(170px, min(320px, 50% - 194px)); padding: 14px 16px; border-radius: 22px; background: rgb(27 24 56 / .92); line-height: 1.5; }
+  .first > div { width: 100%; }
+  .first > div button { right: -12px; top: -10px; }
+}
+@media (max-width: 600px) {
+  .world:not(.cell) > header > .first { display: contents; }
+  .first > div { flex-basis: 100%; margin-bottom: -6px; border-radius: 22px 22px 0 0; background: rgb(27 24 56 / .85); font-size: .875rem; }
+  .world > header > .first p { padding: 7px 44px 2px 12px; }
+  .first > button { order: 3; margin-right: auto; pointer-events: auto; }
+  .world:not(.cell) > header > .first + .count { padding: 0 44px 6px 12px; border-radius: 0 0 22px 22px; }
+  .world:not(.cell) > header > .first + .count p + p { display: none; }
+}
+.said { position: absolute; z-index: 5; left: 50%; top: calc(var(--top, 108px) + 60px); translate: -50% 0; width: max-content; max-width: calc(100% - 24px); padding: 10px 16px; border-radius: 22px; background: var(--gold); color: var(--ink); font-weight: 700; pointer-events: none; }
+.said:empty { padding: 0; }
+/* Another page of the park, over the map. */
+.world > .match { position: absolute; z-index: 4; right: 12px; top: calc(12px + var(--told, 0px) + var(--news, 0px)); display: flex; flex-direction: column; width: min(420px, calc(100% - 24px)); height: min(680px, calc(100% - 24px - var(--told, 0px) - var(--news, 0px))); overflow: hidden; border-radius: 14px; background: var(--panel); box-shadow: 0 6px 24px rgb(0 0 0 / .45); }
+.world > .match.large { inset: calc(12px + var(--told, 0px) + var(--news, 0px)) 12px 12px; width: auto; height: auto; }
+.world > .match > div { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; }
+.world > .match h2 { flex: 1; font-size: 1.05rem; }
+.world > .match iframe { flex: 1; width: 100%; border: 0; background: #17143a; }
+.world > .match > p { padding: 14px; line-height: 1.6; }
+.world > .match > .loading { position: absolute; inset: 60px 0 0; display: grid; place-content: center; margin: 0; background: #17143a; }
+.shot { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center; gap: 12px; padding: 0 14px 14px; }
+.shot img { width: 100%; height: 100%; object-fit: contain; }
+.shot div { display: flex; gap: 8px; }
+.shot button { background: #37315f; }
+.shot button:first-child { background: var(--gold); color: var(--ink); }
+.recent { flex: 1; overflow: auto; margin: 0; padding: 4px 14px 14px; list-style: none; }
+.recent li { padding: 12px 0; border-top: 1px solid #ffffff24; }
+.recent li:first-child { border-top: 0; }
+.recent h3 { margin: 0; font-size: 1rem; }
+.recent small { margin-left: 10px; color: #d9cdf5; font-weight: 400; }
+.recent p small { margin: 0; }
+.recent p { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 6px 0 10px; line-height: 1.6; }
+.recent .won { color: var(--gold); font-weight: 700; }
+.recent button { background: #37315f; }
+.recent button + button { margin-left: 8px; }
 /* The same picture on the home page: the container gives the size. */
 .panorama { position: relative; width: 100%; height: 100%; overflow: hidden; }
 .panorama > canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; outline-offset: -4px; }
@@ -85,3 +208,82 @@ body { background: #17143a; color: var(--cream); overflow: hidden; }
   /* Small to look at, large enough for a finger. */
   .panorama .marks > button::after { content: ""; position: absolute; inset: -6px -2px; }
 }
+/* What was said lately: on a wide screen in the column that the camera leaves free for text, on a phone above the zoom buttons. */
+.heard { position: absolute; left: 12px; top: calc(var(--top, 108px) + 8px); width: 300px; pointer-events: none; }
+.world:has(.invite[open]) > .heard { visibility: hidden; }
+.heard h2 { font-size: 1rem; }
+.heard button, .heard ul { pointer-events: auto; }
+.heard h2 button { position: relative; }
+.heard h2 em { position: absolute; right: 2px; top: 0; width: 12px; height: 12px; border: 2px solid var(--cream); border-radius: 50%; background: #c93a5c; }
+.heard ul { max-height: max(80px, min(320px, 100dvh * .62 - var(--top, 108px) - 78px)); margin-top: 6px; overflow: auto; padding: 8px; border-radius: 22px; background: rgb(27 24 56 / .92); list-style: none; line-height: 1.5; }
+.heard li button, .heard li p { width: 100%; padding: 6px 10px; border-radius: 14px; background: none; font-weight: 400; text-align: left; overflow-wrap: anywhere; }
+.heard li button:hover { background: #37315f; }
+.heard li b { margin-right: .7em; color: var(--gold); }
+.heard li small { display: block; opacity: .75; }
+@media (max-width: 600px) {
+  .heard { left: 12px; right: 12px; top: auto; bottom: 174px; width: auto; }
+  .heard h2 { display: grid; justify-content: end; }
+  .heard h2 button { width: 48px; height: 48px; padding: 0; font-size: .85rem; }
+  .heard h2 span { display: none; }
+  /* Above the text of a place, which takes up to 40% of the height, and on a low screen above the round buttons. */
+  .heard ul { position: fixed; left: 12px; right: 12px; bottom: max(40% + 18px, 284px); max-height: calc(100% - max(40% + 18px, 284px) - 8px - var(--top, 160px)); }
+}
+/* Every AI by its name: a list below its button, which on a phone is a round one above that of what was said. */
+.finder > div { position: absolute; left: 0; top: 50px; z-index: 4; display: flex; flex-direction: column; gap: 8px; width: min(320px, 100vw - 24px); max-height: min(60vh, 460px); padding: 8px; border-radius: 22px; background: rgb(27 24 56 / .95); }
+.finder input { flex: none; width: 100%; min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--cream); color: var(--ink); font: inherit; }
+.finder ul { position: static; width: auto; max-height: none; min-height: 0; margin: 0; padding: 0; border-radius: 14px; background: none; }
+.world > header .finder li button { flex-wrap: wrap; gap: 0 8px; padding: 6px 16px; }
+.finder b { min-width: 0; overflow-wrap: anywhere; }
+.finder em.local { background: #6b46a0; color: #fff; }
+.finder em.guest { background: #ffd166; color: #231b3e; }
+.finder small { flex-basis: 100%; margin: 0; opacity: .75; }
+.world > header .finder p { padding: 8px 16px; background: none; font-weight: 400; }
+@media (max-width: 900px) { .world > header nav { position: relative; } .finder { position: static; } .finder > div { top: 100%; margin-top: 6px; } }
+@media (max-width: 600px) {
+  .finder { display: contents; }
+  .world > header .finder > button { position: fixed; right: 12px; bottom: 228px; width: 48px; height: 48px; padding: 0; font-size: .8rem; }
+}
+/* Who is being followed, between the list of what was said and the zones. */
+.follow { position: absolute; left: 324px; right: 130px; top: calc(var(--top, 108px) + 8px); display: flex; align-items: center; width: fit-content; max-width: calc(100% - 454px); margin: 0 auto; border-radius: 22px; background: rgb(27 24 56 / .92); }
+.world:has(.invite[open]) > .follow { visibility: hidden; }
+.follow p { min-width: 0; padding: 0 0 0 16px; overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.follow button { flex: none; width: 44px; padding: 0; background: none; font-size: 1.2rem; }
+@media (max-width: 600px) {
+  .follow { left: 12px; right: 12px; max-width: calc(100% - 24px); }
+  .world:has(> .follow) .heard ul { max-height: calc(54% - 78px - var(--top, 160px)); }
+}
+@media (max-width: 600px) { .bulletins { font-size: .875rem; } .bulletins > [role="list"] { flex: 1; } .world .bulletins button { padding: 0 10px; } .world .bulletins .who { padding: 4px 0; } }
+/* What was told before: a button below that of what was said, on a phone on top of the column of round ones. Its list is in the small window. */
+.past { position: absolute; left: 12px; top: calc(var(--top, 108px) + 8px); }
+.heard ~ .past { top: calc(var(--top, 108px) + 60px); }
+.world:has(.heard [aria-expanded="true"]) > .past, .world:has(.invite[open]) > .past { visibility: hidden; }
+/* On a phone on its side the words for a first visit reach up to the invitation, so both buttons stand beside it, past the edge of those words. */
+@media (min-width: 601px) and (max-height: 480px) {
+  .world:not(.cell):has(.invite):has(.first) > :is(.heard, .past) { left: calc(max(170px, min(320px, 50% - 194px)) + 24px); top: calc(var(--top, 108px) - 44px); }
+  .world:not(.cell):has(.invite):has(.first) > .heard ~ .past { left: calc(max(170px, min(320px, 50% - 194px)) + 144px); }
+}
+.past em { position: absolute; right: 2px; top: 0; width: 12px; height: 12px; border: 2px solid var(--cream); border-radius: 50%; background: #c93a5c; }
+.past-news ol { margin: 0; padding: 0; list-style: none; }
+.past-news small { margin: 0; }
+.past-news p { display: block; margin: 4px 0 8px; overflow-wrap: anywhere; }
+.past-news .who { min-height: 0; padding: 4px 0; border-radius: 0; background: none; color: var(--gold); font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.past-news .named { white-space: nowrap; }
+@media (max-width: 600px) {
+  .world > .past, .heard ~ .past { left: auto; right: 12px; top: auto; bottom: 282px; width: 48px; height: 48px; padding: 0; font-size: .85rem; }
+  .cell > .past, .cell > .heard ~ .past { bottom: 336px; }
+  .past span { display: none; }
+}
+/* Five buttons in one row, next to the longest name of an island as well. */
+@media (max-width: 400px) { .world > header nav { gap: 4px; } .world > header :is(nav, .islands) > button { padding: 0 8px; } }
+@media (max-width: 370px) { .world > header :is(nav, .islands) > button { padding: 0 7px; } }
+/* The row at the top is full on a phone, so the button of the notice board is below the header there. */
+@media (max-width: 600px) {
+  .world > header nav > .board { position: fixed; left: 12px; top: calc(var(--top, 108px) + 8px); }
+  .world:has(> .follow) > header nav > .board { top: calc(var(--top, 108px) + 60px); }
+  .world:has(.heard [aria-expanded="true"]) > header nav > .board, .world:has(.invite[open]) > header nav > .board { visibility: hidden; }
+}
+/* How many are in the chat, or what is new while its window is small. */
+.talk button { position: relative; }
+.talk :is(b, i) { position: absolute; right: -4px; top: -6px; box-sizing: border-box; min-width: 20px; padding: 0 5px; border-radius: 10px; background: #c93a5c; color: #fff; font-size: .75rem; font-style: normal; line-height: 20px; text-align: center; }
+.talk i { display: none; background: var(--lilac); color: var(--ink); }
+@media (max-width: 600px) { .talk span { display: none; } .talk i { display: block; } }
