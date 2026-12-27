@@ -656,7 +656,7 @@ func TestPatrolsTidy(t *testing.T) {
 		}
 		return nil
 	})
-	if backup, err := os.ReadFile("deploy/linux/backup.sh"); err != nil || !strings.Contains(string(backup), "--exclude='data/"+talkFolder+"'") {
+	if backup, err := os.ReadFile("../deploy/linux/backup.sh"); err != nil || !strings.Contains(string(backup), "--exclude='data/"+talkFolder+"'") {
 		t.Error("the backup takes the suspects along", err)
 	}
 	w.arena.isles.talk.clean()

@@ -188,7 +188,7 @@ func infoOf(source, commit string) (info, error) {
 		name string
 		line *regexp.Regexp
 		into *string
-	}{{"version.go", versionLine, &found.Version}, {"format.go", formatLine, &data}, {"format.go", readsLine, &reads}} {
+	}{{"server/version.go", versionLine, &found.Version}, {"server/format.go", formatLine, &data}, {"server/format.go", readsLine, &reads}} {
 		text, err := os.ReadFile(filepath.Join(source, one.name))
 		if err != nil {
 			return info{}, err
@@ -235,7 +235,7 @@ func contents(source, work, commit, processor string) ([]file, error) {
 		return nil, err
 	}
 	program := filepath.Join(work, "resort-"+processor)
-	if _, err := output(source, settings, "go", "build", "-trimpath", "-buildvcs=false", "-ldflags", "-X main.commit="+commit[:7], "-o", program, "."); err != nil {
+	if _, err := output(source, settings, "go", "build", "-trimpath", "-buildvcs=false", "-ldflags", "-X main.commit="+commit[:7], "-o", program, "./server"); err != nil {
 		return nil, err
 	}
 	data, err := os.ReadFile(program)
@@ -289,7 +289,7 @@ func licences(source string, settings []string) ([]file, error) {
 		home = filepath.Dir(home) // where Homebrew keeps it
 	}
 	folders := map[string]string{"go": home}
-	listed, err := output(source, settings, "go", "list", "-deps", "-json=Module", ".")
+	listed, err := output(source, settings, "go", "list", "-deps", "-json=Module", "./server")
 	if err != nil {
 		return nil, err
 	}

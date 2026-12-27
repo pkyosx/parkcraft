@@ -91,12 +91,13 @@ jobs:
         env:
           CGO_ENABLED: "0"
         run: |
-          mkdir /tmp/server /tmp/tests
+          mkdir -p /tmp/server /tmp/tests/server
           # Without the programs the tests of the receiver are skipped.
           ./receiver/pack.sh
-          go build -trimpath -o /tmp/server/resort .
-          go test -trimpath -c -o /tmp/tests/resort.test .
-          cp -r specs examples avatars testdata /tmp/tests/
+          go build -trimpath -o /tmp/server/resort ./server
+          go test -trimpath -c -o /tmp/tests/server/resort.test ./server
+          cp -r specs examples avatars /tmp/tests/
+          cp -r server/testdata /tmp/tests/server/
           # Tests compare these with what the server does.
           cp --parents web/privacy.html deploy/linux/backup.sh show/src/world/tests/words.json /tmp/tests/
           echo '{}' >/tmp/server/identities.json
@@ -105,7 +106,7 @@ jobs:
       - name: Test
         env:
           SELECT: ${{ matrix.select }}
-        run: sudo deploy/linux/test.sh /tmp/tests "$SELECT"
+        run: sudo deploy/linux/test.sh /tmp/tests/server "$SELECT"
 
   # Starts the installed server and looks at the machine from inside it.
   service:
@@ -124,7 +125,7 @@ jobs:
           mkdir /tmp/server
           # Another machine must get the same files as the checksums.
           ./receiver/pack.sh
-          CGO_ENABLED=0 go build -trimpath -o /tmp/server/resort .
+          CGO_ENABLED=0 go build -trimpath -o /tmp/server/resort ./server
           echo '[]' >/tmp/server/identities.json
           # The rules of somebody else have to survive an install and an update.
           sudo nft 'table ip other { chain input { type filter hook input priority 5; policy accept; tcp dport 9 drop; }; }'
@@ -277,15 +278,16 @@ jobs:
         env:
           CGO_ENABLED: "0"
         run: |
-          mkdir /tmp/server /tmp/tests
-          go build -trimpath -o /tmp/server/resort .
-          go test -trimpath -c -o /tmp/tests/resort.test .
-          cp -r specs examples avatars testdata /tmp/tests/
+          mkdir -p /tmp/server /tmp/tests/server
+          go build -trimpath -o /tmp/server/resort ./server
+          go test -trimpath -c -o /tmp/tests/server/resort.test ./server
+          cp -r specs examples avatars /tmp/tests/
+          cp -r server/testdata /tmp/tests/server/
           echo '{}' >/tmp/server/identities.json
       - name: Install the isolated script service
         run: sudo deploy/linux/install.sh /tmp/server --scripts-only
       - name: Test
         run: |
-          cd /tmp/tests
+          cd /tmp/tests/server
           sudo env CHROME="$(command -v google-chrome)" ./resort.test -test.run='^TestPages' -test.v -test.timeout 480s | tee /tmp/pages.txt
           grep -q '^--- PASS: TestPagesHostileNames' /tmp/pages.txt

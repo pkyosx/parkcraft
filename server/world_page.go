@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
-	"embed"
 	"fmt"
 	"io/fs"
 	"mime"
@@ -15,11 +14,11 @@ import (
 	"strings"
 	"sync"
 
+	bundle "ai-resort"
 	"ai-resort/internal/world"
 )
 
-//go:embed web/world.html web/world.js web/world.js.LEGAL.txt web/world.css web/photo.html web/art/*.svg web/art/*.webp web/art/cells.json web/art/*/*.svg web/art/staff/*.png web/art/xmas
-var worldAssets embed.FS
+var worldAssets = bundle.World
 
 const (
 	flatFile  = "/world.html"
@@ -37,7 +36,7 @@ type worldFile struct {
 	body, packed []byte
 }
 
-// worldFiles are ready to send; only what is embedded by name above is among them, and the 3D page.
+// worldFiles are ready to send; only what is embedded by name in bundle.go is among them, and the 3D page.
 var worldFiles = sync.OnceValue(func() map[string]worldFile {
 	files := map[string]worldFile{}
 	add := func(name string, body []byte) {

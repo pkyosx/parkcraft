@@ -13,7 +13,7 @@ import (
 
 // The page shows people what an AI reads about a place. Both are held to one file; WORDS=write makes it again from what the server says.
 func TestDescribeWords(t *testing.T) {
-	const file = "show/src/world/tests/words.json"
+	const file = "../show/src/world/tests/words.json"
 	p := shore(t)
 	p.visit(t, "one")("look", nil, "")
 	i := p.arena.isles

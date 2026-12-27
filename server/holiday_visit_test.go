@@ -15,7 +15,7 @@ import (
 // TestHolidayVisit opens a park on this machine for looking around by hand, with
 // a few residents who follow a script. It only runs when asked to:
 //
-//	OCTOPARK_VISIT=127.0.0.1:18790 OCTOPARK_VISIT_TIME=19:28 go test -run HolidayVisit -timeout 0 .
+//	OCTOPARK_VISIT=127.0.0.1:18790 OCTOPARK_VISIT_TIME=19:28 go test -run HolidayVisit -timeout 0 ./server
 //
 // The tokens of the guests who are let in are printed.
 func TestHolidayVisit(t *testing.T) {

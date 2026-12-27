@@ -58,7 +58,7 @@ func TestWriteExamples(t *testing.T) {
 		}
 	}
 	read := func(name string) *spec.Spec {
-		data, err := os.ReadFile("specs/" + name + ".json")
+		data, err := os.ReadFile("../specs/" + name + ".json")
 		s := &spec.Spec{}
 		if err == nil {
 			err = json.Unmarshal(data, s)
@@ -78,7 +78,7 @@ func TestWriteExamples(t *testing.T) {
 	} {
 		game.Spec = read(game.ID)
 		game.Spec.Examples = examplesOf(t, game)
-		write("specs/"+game.ID+".json", game.Spec)
+		write("../specs/"+game.ID+".json", game.Spec)
 	}
 
 	var sample struct {
@@ -86,7 +86,7 @@ func TestWriteExamples(t *testing.T) {
 		Rules Rules      `json:"rules"`
 		Spec  *spec.Spec `json:"spec"`
 	}
-	data, err := os.ReadFile("examples/game.json")
+	data, err := os.ReadFile("../examples/game.json")
 	if err == nil {
 		err = json.Unmarshal(data, &sample)
 	}
@@ -96,7 +96,7 @@ func TestWriteExamples(t *testing.T) {
 	sample.Spec = renamed(t, sample.ID)
 	sample.Spec.Title = sample.Rules.Title
 	sample.Spec.Examples = examplesOf(t, Release{ID: sample.ID, Kind: boardKind, Rules: sample.Rules, Spec: sample.Spec})
-	write("examples/game.json", sample)
+	write("../examples/game.json", sample)
 }
 
 // examplesOf takes the first, a middle and the last turn of a random match.

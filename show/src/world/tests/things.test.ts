@@ -12,7 +12,7 @@ describe("nameOf", () => {
   it("knows everything in the bag, and the soup, by the name that the server uses", () => {
     const things = JSON.parse(readFileSync(new URL("../../../../internal/life/things.json", import.meta.url), "utf8")) as {id: string; name: string}[];
     assert.deepEqual(things.map(({id}) => [id, nameOf(id)]), things.map(({id, name}) => [id, name]));
-    const life = readFileSync(new URL("../../../../life.go", import.meta.url), "utf8");
+    const life = readFileSync(new URL("../../../../server/life.go", import.meta.url), "utf8");
     assert.equal(nameOf("soup"), life.match(/soupName\s*=\s*"(.+?)"/)![1]);
   });
 });

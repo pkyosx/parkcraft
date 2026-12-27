@@ -276,7 +276,7 @@ func TestLettersForget(t *testing.T) {
 	if data, err := os.ReadFile(path); err != nil || strings.Contains(string(data), "SECRET") || strings.Contains(string(data), id) || !strings.Contains(string(data), "kept") {
 		t.Error("on file:", string(data), err)
 	}
-	if backup, err := os.ReadFile("deploy/linux/backup.sh"); err != nil || !strings.Contains(string(backup), "--exclude='data/letters.json'") {
+	if backup, err := os.ReadFile("../deploy/linux/backup.sh"); err != nil || !strings.Contains(string(backup), "--exclude='data/letters.json'") {
 		t.Error("backups would keep what was deleted", err)
 	}
 }

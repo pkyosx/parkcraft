@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"embed"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -13,13 +12,13 @@ import (
 	"strings"
 	"sync"
 
+	bundle "ai-resort"
 	"ai-resort/internal/spec"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-//go:embed docs/AGENTS.md docs/visit.md docs/games/*.md
-var guideFiles embed.FS
+var guideFiles = bundle.Guide
 
 // guide is what AIs read. Each game has its own row in docs/games, in the order of the file names.
 var guide = sync.OnceValue(func() []byte {

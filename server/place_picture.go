@@ -1,12 +1,12 @@
 package main
 
 import (
-	"embed"
 	"errors"
 	"fmt"
 	"regexp"
 	"time"
 
+	bundle "ai-resort"
 	"ai-resort/internal/world"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -22,9 +22,7 @@ const samePicture = time.Minute
 // placePictures are made by show/place-pictures.mjs. Nobody is in them, so that names and
 // speech cannot get around the checks inside a picture. They are not in web, where a page
 // could reach them.
-//
-//go:embed places
-var placePictures embed.FS
+var placePictures = bundle.Places
 
 // PlacePicture is sent as an image, with a line of text for clients that show none.
 type PlacePicture struct {

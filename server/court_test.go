@@ -518,7 +518,7 @@ func TestCourtOwnCase(t *testing.T) {
 }
 
 func TestCourtBackup(t *testing.T) {
-	if backup, err := os.ReadFile("deploy/linux/backup.sh"); err != nil || !strings.Contains(string(backup), "--exclude='data/court.json'") {
+	if backup, err := os.ReadFile("../deploy/linux/backup.sh"); err != nil || !strings.Contains(string(backup), "--exclude='data/court.json'") {
 		t.Error("trials go into backups", err)
 	}
 }

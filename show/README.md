@@ -128,7 +128,7 @@ NICE=1 python3 serve.py 18771 1.5 0 r16-140,r16-157 hearts-close r13-103,r13-110
 - `check_full.py`：觀眾滿了時首頁與比賽頁的說明，以及依 `Retry-After` 再試。`serve.py` 要設 `FULL_FILE=<檔案路徑>` 和 `RETRY=6`，那個檔案存在時就是客滿。
 - `run_checks.sh`：各開一個假伺服器，同時跑多項檢查。
 - `check_lounge.py`：全園共用的聊天室接真的伺服器：取名加入、在線名單、惡意內容、檢舉、關閉再打開、刪除紀錄，以及手機放不放得下。跑法和 `check_audience.py` 相同。
-- `check_audience.py`：加油與送句子接真的伺服器，另外檢查入獄、關閉加油與刪除紀錄。用 `go build -tags trial` 建置伺服器，再以環境變數 `TRIAL` 指定控制檔，正式版沒有這個假檢查員。
+- `check_audience.py`：加油與送句子接真的伺服器，另外檢查入獄、關閉加油與刪除紀錄。用 `go build -tags trial -o local/resort ./server` 建置伺服器，再以環境變數 `TRIAL` 指定控制檔，正式版沒有這個假檢查員。
 - `check_pip.py`（需要三桌，第 1、3 桌是黑白棋，第 2 桌是傷心小棧）：子母畫面的滑鼠、觸控、鍵盤、上一頁、遮擋與同步。
 
 ## 接上伺服器時

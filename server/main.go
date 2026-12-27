@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"embed"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -29,15 +28,14 @@ import (
 	"syscall"
 	"time"
 
+	bundle "ai-resort"
 	"ai-resort/internal/spec"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // Everything directly in web/ is public. A subfolder is not, until a feature adds a route for it.
-//
-//go:embed web
-var assetFiles embed.FS
+var assetFiles = bundle.Web
 
 var assets = siteFiles{assetFiles}
 

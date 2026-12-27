@@ -2,7 +2,7 @@ package main
 
 import (
 	"crypto/sha256"
-	"embed"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -17,6 +17,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	bundle "ai-resort"
 )
 
 const (
@@ -65,8 +67,7 @@ var (
 //go:embed approved_avatars.json
 var approvedAvatars []byte
 
-//go:embed examples/avatars
-var demoAvatars embed.FS
+var demoAvatars = bundle.DemoAvatars
 
 // ApprovedAvatar is one of our own programs that was reviewed before it came here.
 type ApprovedAvatar struct {

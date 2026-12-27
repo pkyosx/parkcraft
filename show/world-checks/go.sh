@@ -1,6 +1,6 @@
 #!/bin/sh
 # go.sh <pattern>: compiles the server tests once, then runs the matching ones in three parts at the same time.
-cd "$(dirname "$0")/../.." || exit 1
+cd "$(dirname "$0")/../../server" || exit 1
 bin=$(mktemp -d)/server.test
 go test -c -p 2 -o "$bin" . || exit 1
 "$bin" -test.list "$1" | grep '^Test' > "$bin.names"

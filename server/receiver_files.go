@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
-	"embed"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -12,14 +11,14 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	bundle "ai-resort"
 )
 
 // receiverFiles has the programs that receiver/pack.sh makes. They are too big for the
 // repository, which only has their checksums, so run it before building the server:
 // a server without them starts, but checkReceiver keeps it from being installed.
-//
-//go:embed receiver/dist receiver/README.md receiver/build.sh receiver/main.go receiver/parents_unix.go receiver/parents_windows.go
-var receiverFiles embed.FS
+var receiverFiles = bundle.Receiver
 
 const (
 	receiverProgram = "parkcraft-wait-"

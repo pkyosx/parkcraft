@@ -629,7 +629,7 @@ func TestPhotosSweep(t *testing.T) {
 		t.Error("it is still on the disk", files)
 	}
 	for _, part := range []string{"kept", "day.jsonl"} {
-		if backup, err := os.ReadFile("deploy/linux/backup.sh"); err != nil || !strings.Contains(string(backup), "--exclude='data/photos/"+part+"'") {
+		if backup, err := os.ReadFile("../deploy/linux/backup.sh"); err != nil || !strings.Contains(string(backup), "--exclude='data/photos/"+part+"'") {
 			t.Error("backups keep it for longer:", part, err)
 		}
 	}

@@ -8,7 +8,6 @@ import (
 	crand "crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,11 +25,11 @@ import (
 	"time"
 	"unicode/utf8"
 
+	bundle "ai-resort"
 	"ai-resort/internal/avatar"
 )
 
-//go:embed admin
-var adminAssets embed.FS
+var adminAssets = bundle.Admin
 
 const (
 	loginTries     = 5

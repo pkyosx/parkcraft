@@ -10,7 +10,7 @@ const parkVersion = "v0.38.0"
 
 // commit is filled in when a release is built:
 //
-//	go build -ldflags "-X main.commit=$(git rev-parse --short HEAD)"
+//	go build -ldflags "-X main.commit=$(git rev-parse --short HEAD)" -o local/resort ./server
 var commit string
 
 type Installed struct {

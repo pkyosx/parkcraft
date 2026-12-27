@@ -11,7 +11,7 @@ work=$(mktemp -d)
 processor=$(go env GOARCH)
 trap 'git worktree remove --force "$work/next" 2>/dev/null || true; rm -rf -- "$work"' EXIT
 git worktree add -q --detach "$work/next" "$commit"
-sed -i.old 's/^const parkVersion = ".*"/const parkVersion = "v99.1"/' "$work/next/version.go"
+sed -i.old 's/^const parkVersion = ".*"/const parkVersion = "v99.1"/' "$work/next/server/version.go"
 git -C "$work/next" -c user.name=drill -c user.email=drill@example.com commit -qam 'The version of a drill'
 go run ./cmd/pack -commit "$commit" -out "$out/first" >/dev/null
 go run ./cmd/pack -commit "$(git -C "$work/next" rev-parse HEAD)" -out "$out/second" >/dev/null
@@ -41,7 +41,7 @@ changed() { # <name>
 # Broken in four places: the settings of the services, the start, what comes after it, the isolation.
 changed settings <<<'sed -i "s/^ListenStream=.*/ListenStream=nowhere/" deploy/linux/octopark-script.socket'
 changed dead <<<'printf "#!/bin/sh\n[ \"\$1\" != -check-receiver ] || exit 0\nrm -rf /opt/octopark/data/live\necho spoilt >/opt/octopark/data/drill.txt\nexit 1\n" >resort'
-cat >"$work/next/drill.go" <<-'GO'
+cat >"$work/next/server/drill.go" <<-'GO'
 	package main
 
 	import (
@@ -56,7 +56,7 @@ cat >"$work/next/drill.go" <<-'GO'
 		}
 	}
 GO
-(cd "$work/next" && sh receiver/pack.sh && CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$work/short-lived" .)
+(cd "$work/next" && sh receiver/pack.sh && CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$work/short-lived" ./server)
 export short_lived=$work/short-lived
 changed late <<<'cp "$short_lived" resort'
 changed weak <<<'sed -i "s/^PrivateNetwork=yes/PrivateNetwork=no/" deploy/linux/zzzz-isolation.conf'

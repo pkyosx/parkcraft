@@ -134,11 +134,11 @@ func TestStageGuessForgets(t *testing.T) {
 	if kept := loadGuesses(files).Viewers; len(kept) != 1 || kept["stays"] == nil {
 		t.Error("on file:", kept)
 	}
-	page, err := os.ReadFile("web/privacy.html")
+	page, err := os.ReadFile("../web/privacy.html")
 	if err != nil || !strings.Contains(string(page), fmt.Sprintf("%d 天沒有猜", viewerLife/day)) {
 		t.Error("the page about privacy does not say when points are gone", err)
 	}
-	backup, err := os.ReadFile("deploy/linux/backup.sh")
+	backup, err := os.ReadFile("../deploy/linux/backup.sh")
 	if err != nil || !strings.Contains(string(backup), "data/live/guesses.json") {
 		t.Error("guesses go into backups", err)
 	}

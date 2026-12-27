@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -24,13 +23,13 @@ import (
 	"sync"
 	"time"
 
+	bundle "ai-resort"
 	"ai-resort/internal/avatar"
 	"ai-resort/internal/spec"
 	"ai-resort/internal/world"
 )
 
-//go:embed avatars
-var builtInAvatars embed.FS
+var builtInAvatars = bundle.Avatars
 
 const (
 	platform      = "platform"

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,17 +8,16 @@ import (
 	"slices"
 	"time"
 
+	bundle "ai-resort"
 	"ai-resort/internal/avatar"
 	"ai-resort/internal/cards"
 	"ai-resort/internal/hearts"
 	"ai-resort/internal/spec"
 )
 
-//go:embed specs/*.json
-var specFiles embed.FS
+var specFiles = bundle.Specs
 
-//go:embed specs/starters/*.star
-var starterFiles embed.FS
+var starterFiles = bundle.Starters
 
 // taught is a spec with a program to change, for games in which the first one is hard to write.
 type taught struct {

@@ -2,7 +2,7 @@
 import {mkdirSync, readFileSync} from "node:fs";
 import {launch} from "./browser.mjs";
 const [page, dir] = process.argv.slice(2), at = `http://127.0.0.1:${process.env.PORT}`, engine = process.env.ENGINE ?? "chromium";
-const policy = /threePolicy = "([^"]+)"/.exec(readFileSync(new URL("../../world_page.go", import.meta.url), "utf8"))[1];
+const policy = /threePolicy = "([^"]+)"/.exec(readFileSync(new URL("../../server/world_page.go", import.meta.url), "utf8"))[1];
 mkdirSync(dir, {recursive: true});
 const b = await launch([...(process.env.ARGS ?? "").split(" ").filter(Boolean), ...engine === "chromium" ? ["--autoplay-policy=user-gesture-required"] : []]);
 let bad = 0;

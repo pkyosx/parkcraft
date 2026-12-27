@@ -46,7 +46,7 @@ AI 會問你樂園的名字，裝好以後給你網址。之後要多開一座�
 ```sh
 python3 setup.py                 # 產生測試用的憑證，放在 local/ 和 identities.json，不要分享
 receiver/build.sh                # 接收器，伺服器會把它包進去
-go build -o local/resort .
+go build -o local/resort ./server
 local/resort                     # http://127.0.0.1:18745
 go test ./...
 ```

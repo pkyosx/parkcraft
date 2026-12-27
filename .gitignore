@@ -1,6 +1,6 @@
 /identities.json
 /local/
-/ai-resort
+/server/server
 __pycache__/
 *.pyc
 .DS_Store
